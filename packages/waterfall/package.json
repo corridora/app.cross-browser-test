@@ -57,5 +57,14 @@
     "performance"
   ],
   "author": "Cloudflare Inc.",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/corridora/app.cross-browser-test.git",
+    "directory": "packages/waterfall"
+  },
+  "homepage": "https://github.com/corridora/app.cross-browser-test/tree/main/packages/waterfall#readme",
+  "bugs": {
+    "url": "https://github.com/corridora/app.cross-browser-test/issues"
+  }
 }
