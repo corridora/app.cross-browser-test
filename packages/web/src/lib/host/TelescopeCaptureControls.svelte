@@ -32,7 +32,8 @@
 
 <div class="capture-controls">
   {#if section === 'runs'}
-    <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={60} unit="FPS" required {disabled}/>
+    <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={60} unit="FPS" required {disabled}
+      hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
     <CheckboxField hintDisplay="tooltip" label="Debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
   {:else if section === 'throttling'}
     <SelectField hintDisplay="tooltip" label="Device" bind:value={draft.device} {disabled}
