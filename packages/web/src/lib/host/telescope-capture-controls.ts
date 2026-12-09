@@ -1,6 +1,60 @@
 import type { DestinationHeaderRow } from '@corridora/design-system';
 import { parseTelescopeCaptureOptions, type TelescopeCustomMetric } from './telescope-capture-options.ts';
 
+const CHROME_FLAG_CHOICES = [
+  ['--disable-extensions', 'Disable browser extensions'],
+  ['--disable-background-networking', 'Disable background network activity'],
+  ['--disable-renderer-backgrounding', 'Keep renderers active in the background'],
+  ['--disable-background-timer-throttling', 'Keep background timers unthrottled'],
+  ['--disable-backgrounding-occluded-windows', 'Keep covered windows active'],
+  ['--hide-scrollbars', 'Hide page scrollbars'],
+  ['--force-prefers-reduced-motion', 'Emulate reduced motion preference'],
+  ['--force-color-profile=srgb', 'Color profile: sRGB'],
+  ['--force-color-profile=display-p3', 'Color profile: Display P3'],
+  ['--force-color-profile=color-spin-gamma24', 'Color profile: color spin gamma 2.4'],
+  ['--lang=en-US', 'Language: English (United States)'],
+  ['--lang=en-GB', 'Language: English (United Kingdom)'],
+  ['--lang=de-DE', 'Language: German'],
+  ['--lang=es-ES', 'Language: Spanish'],
+  ['--lang=fr-FR', 'Language: French'],
+  ['--lang=ja-JP', 'Language: Japanese'],
+] as const;
+const CUSTOM_CHROME_LANGUAGE = /^--lang=[A-Za-z0-9_.-]{1,100}$/;
+
+/** Read both legacy comma-separated drafts and selected flag pills. */
+export function telescopeChromeFlags(value: string): string[] {
+  return [...new Set(value.split(/[,\n]/).map(flag => flag.trim()).filter(Boolean))];
+}
+
+/** Only known switches and bounded managed language values become choices. */
+export function telescopeChromeFlagOptions(query: string, current: string) {
+  const selected = new Set(telescopeChromeFlags(current));
+  const choices: { value: string; label: string; searchText: string; disabled: boolean }[] = CHROME_FLAG_CHOICES.map(([value, description]) => ({
+    value, label: value, searchText: description, disabled: selected.has(value),
+  }));
+  const language = query.trim();
+  if (CUSTOM_CHROME_LANGUAGE.test(language) && !choices.some(option => option.value === language)) {
+    choices.push({ value: language, label: language, searchText: 'Custom browser language', disabled: selected.has(language) });
+  }
+  return choices;
+}
+
+/** Add a supported flag; language and color profiles each have one active value. */
+export function addTelescopeChromeFlag(current: string, choice: string): string {
+  if (!CHROME_FLAG_CHOICES.some(([flag]) => flag === choice) && !CUSTOM_CHROME_LANGUAGE.test(choice)) return current;
+  const flags = telescopeChromeFlags(current);
+  if (flags.includes(choice)) return current;
+  const name = choice.split('=', 1)[0];
+  const selected = name === '--lang' || name === '--force-color-profile'
+    ? flags.filter(flag => flag.split('=', 1)[0] !== name) : flags;
+  return [...selected, choice].join('\n');
+}
+
+/** Remove one selected flag without changing unrelated choices. */
+export function removeTelescopeChromeFlag(current: string, choice: string): string {
+  return telescopeChromeFlags(current).filter(flag => flag !== choice).join('\n');
+}
+
 export interface TelescopeCaptureDraft {
   device: string; connectionType: string; frameRate: number | undefined; debug: boolean; disableJS: boolean;
   headers: DestinationHeaderRow[]; cookies: string; flags: string; blockDomains: string; block: string; delay: string;

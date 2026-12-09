@@ -8,12 +8,26 @@
   import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import CheckboxField from '@corridora/design-system/components/CheckboxField.svelte';
   import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
+  import Combobox from '@corridora/design-system/components/Combobox.svelte';
+  import FilterList from '@corridora/design-system/components/FilterList.svelte';
+  import FormField from '@corridora/design-system/components/FormField.svelte';
   import { TELESCOPE_CONNECTIONS, type TelescopeDeviceProfile } from './telescope-capture-options.ts';
-  import type { TelescopeCaptureDraft } from './telescope-capture-controls.ts';
+  import { addTelescopeChromeFlag, removeTelescopeChromeFlag, telescopeChromeFlagOptions, telescopeChromeFlags, type TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false }: {
     draft: TelescopeCaptureDraft; section: 'runs' | 'throttling' | 'requests' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
   } = $props();
+  const uid = $props.id();
+  let flagSelection = $state('');
+  let flagQuery = $state('');
+  const selectedFlags = $derived(telescopeChromeFlags(draft.flags));
+  const flagOptions = $derived(telescopeChromeFlagOptions(flagQuery, draft.flags));
+  function addChromeFlag(flag: string) {
+    if (disabled) return;
+    draft.flags = addTelescopeChromeFlag(draft.flags, flag);
+    flagSelection = '';
+    flagQuery = '';
+  }
 </script>
 
 <div class="capture-controls">
@@ -69,7 +83,16 @@
     <CheckboxField hintDisplay="tooltip" label="Disable JavaScript" bind:checked={draft.disableJS} {disabled}/>
     <TextField hintDisplay="tooltip" label="User Agent override" bind:value={draft.userAgent} {disabled} maxlength={2048}/>
     <TextField hintDisplay="tooltip" label="Append to browser User Agent" bind:value={draft.agentExtra} {disabled} maxlength={2048} hint="Takes precedence over the override. Tokens: %TESTID%, %RUN%, %CACHED%, %VERSION%."/>
-    <TextAreaField hintDisplay="tooltip" label="Chrome flags" bind:value={draft.flags} {disabled} hint="Supported managed flags only, separated by commas or new lines: --disable-extensions, --disable-background-networking, --disable-renderer-backgrounding, --disable-background-timer-throttling, --disable-backgrounding-occluded-windows, --hide-scrollbars, --force-prefers-reduced-motion, --force-color-profile=srgb, --lang=en-US."/>
+    <div class="chrome-flags">
+      <FormField id={`${uid}-chrome-flags`} label="Chrome flags" hintDisplay="tooltip"
+        hint="Search supported flags and select one to add it to the configuration. Enter --lang= followed by a language value for another language. Selecting a new language or color profile replaces its previous value.">
+        <Combobox id={`${uid}-chrome-flags`} label="Chrome flags" showLabel={false} bind:value={flagSelection} bind:query={flagQuery}
+          options={flagOptions} {disabled} placeholder="Search and add a Chrome flag…" onchange={addChromeFlag}/>
+      </FormField>
+      <FilterList label="Chrome flag configuration" emptyLabel="No Chrome flags selected"
+        filters={selectedFlags.map(flag => ({ key: flag, label: flag, value: 'Enabled' }))} {disabled}
+        onRemove={flag => { draft.flags = removeTelescopeChromeFlag(draft.flags, flag); }}/>
+    </div>
     <TextAreaField hintDisplay="tooltip" label="Firefox preferences (JSON)" bind:value={draft.firefoxPrefs} {disabled} placeholder={'{"network.trr.mode":2}'} hint="Firefox only. Supported preferences cover TRR mode, tracking protection, disk/memory cache, accepted languages and color scheme."/>
   {:else}
     <Panel title="Variables" variant="nested" subtitle="Script built-ins: %URL%, %HOST%, %ORIGIN%, %TEST_ID%. Use %% for a literal percent sign. Named parameters use %name%.">
@@ -112,6 +135,7 @@
 <style>
   .capture-controls, .parameter, .request-options { display: grid; gap: var(--space-4); min-width: 0; }
   .request-headers { display: grid; gap: var(--space-2); min-width: 0; }
+  .chrome-flags { display: grid; gap: var(--space-2); min-width: 0; }
   .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .request-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
