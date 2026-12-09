@@ -14,7 +14,15 @@ import {
 } from './contracts.js';
 import { generateTestID } from './helpers.js';
 import { parseLocalOptions } from './localOptions.js';
+import {
+  localSensitiveHeaderNames,
+  localSensitiveOptions,
+  redactLocalHeaderText,
+  withoutLocalSensitiveHeaders,
+  type LocalSensitiveOptions,
+} from './localHeaderPrivacy.js';
 import type { LocalStore } from './localStore.js';
+import type { LaunchOptions } from './types.js';
 
 const UUID = z.guid();
 const LEASE_MS = 90_000;
@@ -46,6 +54,7 @@ interface RemoteJob {
   name?: string;
   description?: string;
   options: Record<string, unknown>;
+  sensitiveHeaderNames?: string[];
   requestHash: string;
   idempotencyKey: string;
   execution_state: string;
@@ -209,6 +218,7 @@ async function requestJson(request: Request): Promise<unknown> {
 function publicJob(job: RemoteJob): Record<string, unknown> {
   const {
     options: _options,
+    sensitiveHeaderNames: _sensitiveHeaderNames,
     requestHash: _requestHash,
     idempotencyKey: _key,
     ...publicFields
@@ -270,7 +280,42 @@ export function createLocalAgentController(options: {
       throw new Error('Unsupported local agent metadata version');
     state = parsed;
   } else state = { schemaVersion: 1, agents: {}, jobs: {}, attempts: {} };
-  const persist = (): void => atomicJson(statePath, state);
+  const headerOptions = (job: RemoteJob): LaunchOptions =>
+    job.options as unknown as LaunchOptions;
+  const missingSensitiveHeaders = (job: RemoteJob): boolean => {
+    const names = new Set(localSensitiveHeaderNames(headerOptions(job)));
+    return (job.sensitiveHeaderNames ?? []).some(name => !names.has(name));
+  };
+  const persist = (): void => {
+    const transientOptions = new Map<string, LocalSensitiveOptions>();
+    const jobs = Object.fromEntries(
+      Object.entries(state.jobs).map(([id, job]) => {
+        const optionsForRedaction = localSensitiveOptions(headerOptions(job));
+        transientOptions.set(id, optionsForRedaction);
+        job.sensitiveHeaderNames ??= localSensitiveHeaderNames(
+          headerOptions(job),
+        );
+        job.error = redactLocalHeaderText(job.error, optionsForRedaction);
+        job.delivery_error = redactLocalHeaderText(
+          job.delivery_error,
+          optionsForRedaction,
+        );
+        const options = withoutLocalSensitiveHeaders(headerOptions(job));
+        if (Terminal.safeParse(job.execution_state).success)
+          job.options = options as unknown as Record<string, unknown>;
+        return [id, { ...job, options }];
+      }),
+    );
+    for (const attempt of Object.values(state.attempts)) {
+      const optionsForRedaction = transientOptions.get(attempt.job_id) ?? {};
+      attempt.error = redactLocalHeaderText(attempt.error, optionsForRedaction);
+      attempt.delivery_error = redactLocalHeaderText(
+        attempt.delivery_error,
+        optionsForRedaction,
+      );
+    }
+    atomicJson(statePath, { ...state, jobs });
+  };
 
   function publicationMetadata(
     attempt: Attempt,
@@ -332,9 +377,14 @@ export function createLocalAgentController(options: {
     let changed = false;
     const now = Date.now();
     for (const job of Object.values(state.jobs)) {
-      if (job.execution_state === 'queued' && job.expires_at <= now) {
+      if (
+        job.execution_state === 'queued' &&
+        (job.expires_at <= now || missingSensitiveHeaders(job))
+      ) {
         job.execution_state = 'interrupted';
-        job.error = 'Queue deadline expired';
+        job.error = missingSensitiveHeaders(job)
+          ? 'Sensitive header values are unavailable after restart. Submit a new run with those values.'
+          : 'Queue deadline expired';
         job.updated_at = now;
         changed = true;
       }
@@ -1028,6 +1078,7 @@ export function createLocalAgentController(options: {
             name: parsed.name,
             description: parsed.description,
             options: validated,
+            sensitiveHeaderNames: localSensitiveHeaderNames(normalized),
             requestHash: digest,
             idempotencyKey: key,
             execution_state: 'queued',
@@ -1063,6 +1114,14 @@ export function createLocalAgentController(options: {
           return json({ success: true });
         }
         if (verb === 'retry' && method === 'POST') {
+          if (missingSensitiveHeaders(job))
+            return json(
+              {
+                error:
+                  'Sensitive header values were not saved. Submit a new run with those values.',
+              },
+              409,
+            );
           if (
             !['failed', 'cancelled', 'interrupted'].includes(
               job.execution_state,
@@ -1396,5 +1455,14 @@ export function createLocalAgentController(options: {
       );
     }
   };
-  return { handle, close: () => clearInterval(timer) };
+  return {
+    handle,
+    close: () => {
+      clearInterval(timer);
+      for (const job of Object.values(state.jobs))
+        job.options = withoutLocalSensitiveHeaders(
+          headerOptions(job),
+        ) as unknown as Record<string, unknown>;
+    },
+  };
 }

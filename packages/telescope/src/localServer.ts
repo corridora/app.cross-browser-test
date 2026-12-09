@@ -161,7 +161,8 @@ function sameToken(expected: string | undefined, received: unknown): boolean {
 
 /** Returns a browser-safe job snapshot without disclosing reusable credentials. */
 function publicJob(job: LocalJob): LocalJob {
-  return { ...job, options: reusableLocalOptions(job.options) };
+  const { workerPid: _workerPid, ...snapshot } = job;
+  return { ...snapshot, options: reusableLocalOptions(job.options) };
 }
 
 /** Stops the worker's complete owned process group when graceful cancellation expires. */
@@ -347,6 +348,8 @@ export async function startLocalServer(
       env: { ...localChildEnvironment(), HEADLESS: 'true' },
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
+    job.workerPid = child.pid;
+    update(job);
     let completed = false;
     let workerResult: TestResult | undefined;
     let timedOut = false;
@@ -428,7 +431,11 @@ export async function startLocalServer(
     child.once('exit', (code, signal) => {
       void (async () => {
         try {
-          if (child.pid) await recoverExecutionLease(child.pid);
+          if (child.pid) {
+            await recoverExecutionLease(child.pid);
+            const testId = workerResult?.testId ?? job.testId;
+            if (testId) store.removeTemporaryCapture(testId);
+          }
         } catch (error) {
           finish({
             success: false,

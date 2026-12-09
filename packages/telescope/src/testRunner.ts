@@ -11,6 +11,7 @@ import {
   renameSync,
   statSync,
   createReadStream,
+  chmodSync,
 } from 'fs';
 import path from 'path';
 import url from 'url';
@@ -78,6 +79,11 @@ import { collectCustomMetrics } from './customMetrics.js';
 import { expandTelescopeVariables } from './managedOptions.js';
 import { getPackageVersion } from './packageVersion.js';
 import {
+  capturedOptions,
+  redactSensitiveHeaderValues,
+  sanitizeCapturedHar,
+} from './capturePrivacy.js';
+import {
   isAllowedBrowserURL,
   startAgentBrowserProxy,
 } from './agentBrowserProxy.js';
@@ -113,6 +119,7 @@ class TestRunner {
   readonly resultsRoot: string;
   private readonly startedAt = new Date().toISOString();
   private closeContextPromise?: Promise<void>;
+  private privacyFailure?: Error;
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
   private releaseExecutionLease?: () => Promise<void>;
@@ -140,10 +147,18 @@ class TestRunner {
     this.paths.results = path.join(this.resultsRoot, testID);
     this.paths.filmstrip = path.join(this.paths.results, 'filmstrip');
     mkdirSync(this.resultsRoot, { recursive: true });
-    mkdirSync(this.paths.results, { recursive: false });
+    mkdirSync(this.paths.results, { recursive: false, mode: 0o700 });
+    mkdirSync(this.paths.temporaryContext, { recursive: true, mode: 0o700 });
 
-    this.selectedBrowser.recordHar.path =
-      this.paths['results'] + '/pageload.har';
+    // Keep the browser's unfiltered HAR outside retained artifacts and archives.
+    this.selectedBrowser.recordHar.path = path.join(
+      this.paths.temporaryContext,
+      'capture.har',
+    );
+    this.selectedBrowser.recordHar.content =
+      this.options.captureRequestBodies || this.options.captureResponseBodies
+        ? 'embed'
+        : 'omit';
     this.selectedBrowser.recordVideo.dir = this.paths['results'];
   }
 
@@ -656,15 +671,42 @@ class TestRunner {
     if (this.closeContextPromise) return this.closeContextPromise;
     const context = this.browserInstance;
     if (!context) return;
-    this.closeContextPromise = context
-      .close()
-      .finally(() => this.closeBrowserProxy());
+    this.closeContextPromise = context.close().finally(async () => {
+      try {
+        this.finalizeCapturedHar();
+      } finally {
+        await this.closeBrowserProxy();
+      }
+    });
     try {
       await this.closeContextPromise;
       if (this.browserInstance === context) this.browserInstance = null;
     } catch (error) {
       this.closeContextPromise = undefined;
       throw error;
+    }
+  }
+
+  /** Moves only a privacy-filtered HAR into the retained capture directory. */
+  private finalizeCapturedHar(): void {
+    if (this.privacyFailure) throw this.privacyFailure;
+    const temporary = this.selectedBrowser.recordHar.path;
+    if (!existsSync(temporary)) return;
+    try {
+      chmodSync(temporary, 0o600);
+      const har = sanitizeCapturedHar(
+        JSON.parse(readFileSync(temporary, 'utf8')),
+        this.options,
+      );
+      this.writeJSON('pageload.har', har);
+    } catch {
+      this.privacyFailure = new Error(
+        'Capture privacy filtering failed; no HAR was retained',
+      );
+      rmSync(path.join(this.paths.results, 'pageload.har'), { force: true });
+      throw this.privacyFailure;
+    } finally {
+      rmSync(temporary, { force: true });
     }
   }
 
@@ -964,17 +1006,21 @@ class TestRunner {
    * Save configuration file used to run the test
    */
   async saveConfig(): Promise<void> {
-    const options = { ...this.options };
-    delete options.allowedHosts;
-    delete options.signal;
-    delete options.onProgress;
+    const options = capturedOptions(this.options);
+    const browserConfig = { ...this.selectedBrowser };
+    if (
+      this.options.sensitiveHeaders?.some(
+        name => name.toLowerCase() === 'authorization',
+      )
+    )
+      delete browserConfig.httpCredentials;
     const config: SavedConfig = {
       schemaVersion: 1,
       testId: this.TESTID,
       url: this.testURL,
       date: new Date().toUTCString(),
       options,
-      browserConfig: this.selectedBrowser,
+      browserConfig,
     };
     this.writeJSON('config.json', config);
   }
@@ -984,10 +1030,18 @@ class TestRunner {
     const destination = path.join(this.paths.results, filename);
     const temporary = destination + '.' + crypto.randomUUID() + '.tmp';
     try {
-      writeFileSync(temporary, JSON.stringify(value), {
-        flag: 'wx',
-        mode: 0o600,
-      });
+      writeFileSync(
+        temporary,
+        JSON.stringify(
+          filename === 'console.json'
+            ? redactSensitiveHeaderValues(value, this.options)
+            : value,
+        ),
+        {
+          flag: 'wx',
+          mode: 0o600,
+        },
+      );
       renameSync(temporary, destination);
     } finally {
       rmSync(temporary, { force: true });
@@ -1014,7 +1068,9 @@ class TestRunner {
       status,
       startedAt: this.startedAt,
       ...(status !== 'running' ? { finishedAt: new Date().toISOString() } : {}),
-      ...(error ? { error } : {}),
+      ...(error
+        ? { error: redactSensitiveHeaderValues(error, this.options) }
+        : {}),
       artifacts: {},
     };
     const collect = async (directory: string): Promise<void> => {
@@ -1087,6 +1143,7 @@ class TestRunner {
     if (status === 'passed') this.throwIfAborted();
     this.reportProgress('finalizing');
     await this.closeContext();
+    if (this.privacyFailure) throw this.privacyFailure;
     await this.stopThrottling();
     if (
       !this.isScripted &&
@@ -1136,7 +1193,10 @@ class TestRunner {
           path.resolve(currentDir, './templates/test.ejs'),
           'utf8',
         ).toString();
-        const testHTML = ejs.render(testTemplate, this);
+        const testHTML = ejs.render(testTemplate, {
+          ...this,
+          metrics: redactSensitiveHeaderValues(this.metrics, this.options),
+        });
 
         const htmlPath = this.paths['results'] + '/index.html';
         writeFileSync(htmlPath, testHTML, 'utf8');

@@ -28,6 +28,25 @@ Inside the test folder, the following files are added:
 - `screenshot.png` - A screenshot of the final page load
 - `/filmstrip` - A collection of screenshots during the page load that could be used for a filmstrip
 
+## Capture privacy
+
+Request and response bodies are not retained by default. Enable each direction
+separately with `--captureRequestBodies` and `--captureResponseBodies` (or the
+same boolean options in the Node API). Body sizes, MIME types, status and timing
+measurements remain available when payloads are omitted.
+
+Mark custom headers with `--sensitiveHeaders Authorization,X-Api-Key` or
+`sensitiveHeaders: ['Authorization', 'X-Api-Key']`. The browser sends their
+original values, but saved configuration, HAR files, per-step captures and ZIP
+exports exclude those header records. Header names match without regard to case;
+marking `Cookie` or `Set-Cookie` also removes the matching HAR cookie records.
+Reusable definitions omit marked header values, so enter them again for a new run.
+
+The browser's raw HAR is processed in its private temporary profile and removed
+before retained results are generated. Filtering failures prevent HAR publication,
+archiving and upload. This does not mask screenshots, videos or arbitrary page
+content: use test accounts and review visible content before sharing results.
+
 ## Local workspace
 
 Start the installed run/results UI without cloud services:
@@ -39,8 +58,8 @@ telescope local --resultsDir ./results --port 4321
 The workspace saves definitions, jobs, captures, and delivery history in that
 directory. Closing the browser leaves a job running; reopening the same directory
 retains prior results. Each rerun creates a new capture. Saved definitions omit
-credentials/cookies and sensitive headers; captured request data keeps its normal
-capture contents. The default loopback launch opens the browser with a
+credentials/cookies and sensitive headers; capture privacy options also apply to
+retained request data. The default loopback launch opens the browser with a
 one-time sign-in that expires after two minutes. The terminal prints the
 workspace address without credentials.
 

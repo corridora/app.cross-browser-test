@@ -13,7 +13,18 @@ import {
   TestIdSchema,
 } from './contracts.js';
 import { generateTestID } from './helpers.js';
+import {
+  captureWorkerStopped,
+  removeTemporaryCapture,
+} from './captureTemporaryFiles.js';
 import { redactLocalConfig, reusableLocalOptions } from './localOptions.js';
+import {
+  localSensitiveHeaderNames,
+  localSensitiveOptions,
+  redactLocalHeaderText,
+  withoutLocalSensitiveHeaders,
+  type LocalSensitiveOptions,
+} from './localHeaderPrivacy.js';
 import type {
   LaunchOptions,
   LocalDefinition,
@@ -149,6 +160,7 @@ export class LocalStore {
   private readonly guardDirectory: string;
   private readonly lockToken = crypto.randomUUID();
   private readonly heartbeat: ReturnType<typeof setInterval>;
+  private readonly transientOptions = new Map<string, LocalSensitiveOptions>();
 
   constructor(resultsDir: string) {
     fs.mkdirSync(path.resolve(resultsDir), { recursive: true });
@@ -280,6 +292,7 @@ export class LocalStore {
   /** Releases only this process's workspace lock. */
   close(): void {
     clearInterval(this.heartbeat);
+    this.transientOptions.clear();
     if (
       optionalJson<{ token: string }>(this.lockFile)?.token === this.lockToken
     )
@@ -313,6 +326,12 @@ export class LocalStore {
 
   private recoverJobs(): void {
     for (const job of this.jobs()) {
+      if (
+        job.testId &&
+        TestIdSchema.safeParse(job.testId).success &&
+        captureWorkerStopped(job.workerPid)
+      )
+        this.removeTemporaryCapture(job.testId);
       if (!['queued', 'running', 'finalizing'].includes(job.status)) continue;
       job.status = 'interrupted';
       job.error =
@@ -321,23 +340,59 @@ export class LocalStore {
     }
   }
 
+  /** Removes one stopped worker's validated temporary capture directory. */
+  removeTemporaryCapture(testId: string): void {
+    this.assertLock();
+    removeTemporaryCapture(this.root, testId);
+  }
+
   /** Returns persistent jobs, newest first. */
   jobs(): LocalJob[] {
-    return this.records<LocalJob>('jobs').sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt),
-    );
+    return this.records<LocalJob>('jobs')
+      .map(job => this.executionJob(job))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  private executionJob(job: LocalJob): LocalJob {
+    const options = this.transientOptions.get(job.id);
+    return options
+      ? {
+          ...job,
+          options: {
+            ...job.options,
+            ...options,
+            ...(options.headers
+              ? { headers: { ...job.options.headers, ...options.headers } }
+              : {}),
+          },
+        }
+      : job;
   }
 
   /** Reads one persistent execution job. */
   job(id: string): LocalJob | null {
-    return optionalJson<LocalJob>(this.recordPath('jobs', id));
+    const job = optionalJson<LocalJob>(this.recordPath('jobs', id));
+    return job ? this.executionJob(job) : null;
   }
 
   /** Saves a job state and its capture association atomically per record. */
   saveJob(job: LocalJob): void {
     this.assertLock();
     job.updatedAt = new Date().toISOString();
-    atomicJson(this.recordPath('jobs', job.id), job);
+    const executionOptions = {
+      ...this.transientOptions.get(job.id),
+      ...localSensitiveOptions(job.options),
+    };
+    job.error = redactLocalHeaderText(job.error, executionOptions);
+    const options = withoutLocalSensitiveHeaders(job.options);
+    if (['queued', 'running', 'finalizing'].includes(job.status)) {
+      if (localSensitiveHeaderNames(executionOptions).length)
+        this.transientOptions.set(job.id, executionOptions);
+    } else {
+      this.transientOptions.delete(job.id);
+      job.options = options;
+    }
+    atomicJson(this.recordPath('jobs', job.id), { ...job, options });
     if (job.testId) {
       const filename = this.recordPath('runs', job.testId);
       const previous = optionalJson<Record<string, unknown>>(filename) ?? {};
