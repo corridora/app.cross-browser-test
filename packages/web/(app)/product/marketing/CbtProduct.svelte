@@ -51,8 +51,8 @@
   {/snippet}
 </MarketingHero>
 
-<FeatureSection id="reports" layout="stacked" title="Find the slowness before your users."
-  description="Move from the summary to the requests, resources, and browser messages."
+<FeatureSection id="reports" layout="stacked" title="Find what is slow before your users."
+  description="Drill down from the summary to requests, resources, bottlenecks, and browser messages."
   footnote="Available metrics and artifacts depend on the browser and what each test records.">
   <FeatureGrid columns={3}>
     {#each capabilities as capability (capability.title)}<FeatureCard {...capability} />{/each}
@@ -65,7 +65,7 @@
 
 <TelescopeApiMigration {publicBase} />
 
-<FeatureSection id="getting-started" eyebrow="Choose your next step" title="Explore Cross Browser Test (CBT)."
+<FeatureSection id="getting-started" title="Explore Cross Browser Test (CBT)."
   description="Create a Corridora account to run hosted tests and save reports. The location selector lists the browsers available at each location."
   footnote="Corridora browser testing uses Telescope by Cloudflare.">
   <MarketingActions label="Cross Browser Test (CBT) resources" actions={[
