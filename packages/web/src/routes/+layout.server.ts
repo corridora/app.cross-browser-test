@@ -97,7 +97,7 @@ export const load: LayoutServerLoad = async (event) => {
     sessionError: locals.sessionError,
     authReturnTo: returnTo,
     profileHref: runLocation
-      ? new URL("/settings", env.CORRIDORA_DASHBOARD_URL || "https://app.corridora.ai").href
+      ? new URL("/cbt/profile", env.CORRIDORA_DASHBOARD_URL || "https://app.corridora.ai").href
       : "/cbt/profile",
     apiKeysHref: runLocation
       ? new URL("/platform/keys", env.CORRIDORA_DASHBOARD_URL || "https://app.corridora.ai").href
