@@ -47,7 +47,7 @@
       <fieldset>
         <legend>Request</legend>
         <div class="request-options">
-          <CheckboxField hintDisplay="tooltip" label="Use HTTP auth" bind:checked={draft.authEnabled} {disabled}/>
+          <CheckboxField hintDisplay="tooltip" label="Use HTTP authentication" bind:checked={draft.authEnabled} {disabled}/>
           {#if draft.authEnabled}<div class="fields">
             <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
             <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
