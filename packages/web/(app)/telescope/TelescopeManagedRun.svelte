@@ -350,7 +350,8 @@
                 <legend>Timing</legend>
                 <div class="run-options">
                   <NumberField label="Timeout" bind:value={timeout} min={1} max={120} unit="seconds" required disabled={busy}/>
-                  <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={captureDraft.frameRate} min={1} max={60} unit="FPS" required disabled={busy}/>
+                  <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={captureDraft.frameRate} min={1} max={60} unit="FPS" required disabled={busy}
+                    hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
                 </div>
               </fieldset>
             </div>
