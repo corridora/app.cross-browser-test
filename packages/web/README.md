@@ -137,7 +137,8 @@ Set `CORRIDORA_API_URL` to the shared Corridora API origin (defaults to
 dashboard's `/login`, which defaults to `https://app.corridora.ai/login`. The
 dashboard returns the browser to the selected location with a short-lived,
 single-use sign-in code. The location stores its own host-only session cookie.
-`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. The
+`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. Profile
+opens the central `/cbt/profile` page inside the CBT product layout. The
 private standalone workspace uses the local `/cbt/login` adapter for the
 same Corridora account service.
 
