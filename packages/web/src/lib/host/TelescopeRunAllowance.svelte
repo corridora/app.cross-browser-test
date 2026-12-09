@@ -17,11 +17,11 @@
 
 <div class="allowance" role="status" aria-label="Tests remaining" aria-live="polite" aria-busy={loading}>
   <dl>
-    <div><dt>Tests remaining today <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining today"/></dt><dd>{quota ? remaining(quota.daily) : '—'}</dd></div>
-    <div><dt>Tests remaining this month <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining this month"/></dt><dd>{quota ? remaining(quota.monthly) : '—'}</dd></div>
+    <div><dt>Tests remaining today <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining today"/></dt><dd> {quota ? remaining(quota.daily) : '—'}</dd></div>
+    <div><dt>Tests remaining this month <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining this month"/></dt><dd> {quota ? remaining(quota.monthly) : '—'}</dd></div>
+    {#if loading && !quota}<div><dt>Loading your run allowance…</dt></div>{/if}
+    {#if error && onretry}<div><dt><button type="button" class="btn-secondary btn-sm" onclick={onretry}>Refresh allowance</button></dt></div>{/if}
   </dl>
-  {#if loading && !quota}<p>Loading your run allowance…</p>{:else if error}<p>{error}</p>{/if}
-  {#if error && onretry}<button type="button" class="btn-secondary btn-sm" onclick={onretry}>Refresh allowance</button>{/if}
 </div>
 
 <style>

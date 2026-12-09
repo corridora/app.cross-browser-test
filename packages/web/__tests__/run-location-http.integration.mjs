@@ -525,23 +525,19 @@ test("run repetitions and extras use the selected workspace allowance", {
   await page.goto(origin + "/cbt/run");
   await chooseEssentialOnly(page);
   const balance = page.getByRole("status", { name: "Tests remaining" });
-  await balance
-    .getByText("Could not refresh your run allowance. Limits are checked when you submit.", {
-      exact: true,
-    })
-    .waitFor();
-  assert.deepEqual(await balance.locator("dd").allTextContents(), ["—", "—"]);
+  await balance.getByRole("button", { name: "Refresh allowance", exact: true }).waitFor();
+  assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["—", "—"]);
   allowanceUnavailable = false;
   await balance.getByRole("button", { name: "Refresh allowance", exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === "93",
+    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "93",
   );
   await page.getByRole("combobox", { name: "Workspace", exact: true }).click();
   await page.getByRole("option", { name: "Storefront team", exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === "493",
+    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "493",
   );
-  assert.deepEqual(await balance.locator("dd").allTextContents(), ["493", "4,935"]);
+  assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["493", "4,935"]);
   await page.getByRole("textbox", { name: "URL", exact: true }).fill(run.url);
   await page.getByRole("checkbox", { name: "Repeat view", exact: true }).check();
   await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).check();
@@ -1258,9 +1254,9 @@ test("managed operator location requires an administrator and follows capture pu
       await chooseEssentialOnly(page);
       const allowance = page.getByRole("status", { name: "Tests remaining" });
       await page.waitForFunction(
-        () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === "93",
+        () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "93",
       );
-      assert.deepEqual(await allowance.locator("dd").allTextContents(), ["93", "935"]);
+      assert.deepEqual((await allowance.locator("dd").allTextContents()).map(text => text.trim()), ["93", "935"]);
       const setup = page.getByRole("region", { name: "Test setup", exact: true });
       const charge = setup.getByRole("region", { name: /^Run count breakdown/ });
       const expandCharge = charge.getByRole("button", { name: /^Expand Run count breakdown/ });
