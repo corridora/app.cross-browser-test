@@ -106,6 +106,63 @@ test('an occupied port fails before launching apps and explains how to choose an
   assert.doesNotMatch(output, /dev-server\.mjs|Node\.js|dev server exited/);
 });
 
+test('Chrome flag combobox adds removable pills, replaces singleton values, and submits selected flags', { timeout: 90_000 }, async t => {
+  const { origin } = await startDevelopment(t);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  assert.equal((await page.goto(`${origin}/cbt/locations/local/run`)).status(), 200);
+  await page.getByRole('button', { name: 'Essential only', exact: true }).click();
+  await page.getByRole('heading', { name: 'Privacy preferences', exact: true }).waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
+  await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Browser', exact: true }).click();
+  const browserPanel = page.getByRole('tabpanel', { name: 'Browser', exact: true });
+  const chooser = browserPanel.getByRole('combobox', { name: 'Chrome flags', exact: true });
+  const pills = browserPanel.getByRole('list', { name: 'Chrome flag configuration', exact: true });
+  async function selectFlag(query) {
+    await chooser.fill(query);
+    await chooser.press('ArrowDown');
+    await chooser.press('Enter');
+  }
+  await selectFlag('scrollbars');
+  assert.equal(await pills.getByRole('listitem').count(), 1);
+  await chooser.fill('scrollbars');
+  assert.equal(await page.getByRole('option', { name: '--hide-scrollbars', exact: true }).isDisabled(), true);
+  await chooser.press('Enter');
+  assert.equal(await pills.getByRole('listitem').count(), 1);
+  await selectFlag('--force-color-profile=srgb');
+  await selectFlag('--force-color-profile=display-p3');
+  assert.equal(await pills.getByRole('button', { name: 'Remove --force-color-profile=srgb filter', exact: true }).count(), 0);
+  await selectFlag('--lang=en-US');
+  await selectFlag('--lang=es-MX');
+  assert.equal(await pills.getByRole('button', { name: 'Remove --lang=en-US filter', exact: true }).count(), 0);
+  await chooser.fill('--no-sandbox');
+  assert.equal(await page.getByRole('option', { name: '--no-sandbox', exact: true }).count(), 0);
+  await chooser.press('Enter');
+  await chooser.press('Escape');
+  assert.equal(await pills.getByRole('listitem').count(), 3);
+  await pills.getByRole('button', { name: 'Remove --hide-scrollbars filter', exact: true }).click();
+  assert.equal(await pills.getByRole('listitem').count(), 2);
+  await page.getByRole('tab', { name: 'Runs', exact: true }).click();
+  await page.getByRole('tab', { name: 'Browser', exact: true }).click();
+  assert.equal(await pills.getByRole('listitem').count(), 2);
+  const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
+  await page.getByRole('button', { name: 'Run test', exact: true }).click();
+  const response = await submission;
+  assert.equal(response.status(), 501);
+  assert.deepEqual(response.request().postDataJSON().flags, ['--force-color-profile=display-p3', '--lang=es-MX']);
+  assert.deepEqual(errors, []);
+});
+
 test('npm dev serves production CBT pages and the editable managed run form', { timeout: 120_000 }, async t => {
   const { origin, port } = await startDevelopment(t);
   const repeated = await runLauncher(port);
