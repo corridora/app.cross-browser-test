@@ -1,8 +1,9 @@
+import type { DestinationHeaderRow } from '@corridora/design-system';
 import { parseTelescopeCaptureOptions, type TelescopeCustomMetric } from './telescope-capture-options.ts';
 
 export interface TelescopeCaptureDraft {
   device: string; connectionType: string; frameRate: number | undefined; debug: boolean; disableJS: boolean;
-  headers: string; cookies: string; flags: string; blockDomains: string; block: string; delay: string;
+  headers: DestinationHeaderRow[]; cookies: string; flags: string; blockDomains: string; block: string; delay: string;
   delayUsing: string; firefoxPrefs: string; overrideHost: string; userAgent: string; agentExtra: string;
   authEnabled: boolean; username: string; password: string; authOrigin: string;
   parameters: { name: string; type: 'string' | 'number' | 'boolean'; value: string; secret: boolean }[];
@@ -10,7 +11,7 @@ export interface TelescopeCaptureDraft {
 }
 export function createTelescopeCaptureDraft(): TelescopeCaptureDraft {
   return { device: '', connectionType: '', frameRate: 1, debug: false, disableJS: false,
-    headers: '', cookies: '', flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
+    headers: [], cookies: '', flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
     firefoxPrefs: '', overrideHost: '', userAgent: '', agentExtra: '', authEnabled: false,
     username: '', password: '', authOrigin: '', parameters: [], metricsEnabled: false, customMetrics: [] };
 }
@@ -18,7 +19,17 @@ export function createTelescopeCaptureDraft(): TelescopeCaptureDraft {
 export function parseTelescopeCaptureDraft(draft: TelescopeCaptureDraft, browser?: string) {
   try {
     const values: Record<string, unknown> = {};
-    for (const key of ['headers', 'cookies', 'delay', 'firefoxPrefs', 'overrideHost'] as const) {
+    const headers: Record<string, string> = Object.create(null);
+    const names = new Set<string>();
+    for (const row of draft.headers) {
+      const name = row.key.trim();
+      if (names.has(name.toLowerCase())) throw new Error('Header names must be unique.');
+      if (row.valueMode !== 'replace') throw new Error('Enter a value for every request header.');
+      names.add(name.toLowerCase());
+      headers[name] = row.value;
+    }
+    if (draft.headers.length) values.headers = headers;
+    for (const key of ['cookies', 'delay', 'firefoxPrefs', 'overrideHost'] as const) {
       if (!draft[key].trim()) continue;
       try { values[key] = JSON.parse(draft[key]); } catch { throw new Error(`Enter valid JSON for ${key}.`); }
     }

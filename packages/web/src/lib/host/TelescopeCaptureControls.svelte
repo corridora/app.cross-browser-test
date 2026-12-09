@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DestinationHeaders from '@corridora/design-system/components/DestinationHeaders.svelte';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
   import TextField from '@corridora/design-system/components/TextField.svelte';
@@ -36,7 +37,8 @@
             <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
             <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
           </div>{/if}
-          <TextAreaField hintDisplay="tooltip" label="Headers (JSON)" bind:value={draft.headers} {disabled} placeholder={'{"Accept-Language":"en-US"}'} hint="Sent to the tested website. These are private settings."/>
+          <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}
+            hint="Sent to the tested website. These are private settings. Mark sensitive values to hide them while editing."/>
           <TextAreaField hintDisplay="tooltip" label="Cookies (JSON)" bind:value={draft.cookies} {disabled} placeholder={'[{"name":"preference","value":"compact"}]'} hint="Omitted cookie scope uses each target URL."/>
           <TextAreaField hintDisplay="tooltip" label="Host overrides (JSON)" bind:value={draft.overrideHost} {disabled} placeholder={'{"www.example.com":"staging.example.org"}'} hint="Public DNS hostnames only. Managed address restrictions still apply."/>
         </div>
