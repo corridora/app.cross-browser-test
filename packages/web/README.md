@@ -221,6 +221,10 @@ field. Expanded tab content retains the Throttling height.
 The Runs tab groups Number of runs and Enable debug logging under General,
 and Timeout and Filmstrip frame rate under Timing.
 
+Request headers use the shared `DestinationHeaders` row editor with add/remove
+controls and optional sensitive-value masking. Header rows remain in memory and
+are converted to the existing header map only when validating a run.
+
 The Requests tab groups HTTP auth, headers, cookies, and host overrides under
 Request; blocked domains and URL substrings under Blocks; and response delays
 and their delivery method under Delays.
