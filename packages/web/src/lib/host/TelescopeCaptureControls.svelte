@@ -7,6 +7,7 @@
   import NumberField from '@corridora/design-system/components/NumberField.svelte';
   import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import CheckboxField from '@corridora/design-system/components/CheckboxField.svelte';
+  import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
   import { TELESCOPE_CONNECTIONS, type TelescopeDeviceProfile } from './telescope-capture-options.ts';
   import type { TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false }: {
@@ -37,10 +38,16 @@
             <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
             <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
           </div>{/if}
-          <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}
-            hint="Sent to the tested website. These are private settings. Mark sensitive values to hide them while editing."/>
+          <div class="request-headers">
+            <div class="header-label">Request headers<Tooltip label="About request headers" content="Sent to the tested website. Sensitive headers are used during the test and omitted from stored results."/></div>
+            <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}/>
+          </div>
           <TextAreaField hintDisplay="tooltip" label="Cookies (JSON)" bind:value={draft.cookies} {disabled} placeholder={'[{"name":"preference","value":"compact"}]'} hint="Omitted cookie scope uses each target URL."/>
           <TextAreaField hintDisplay="tooltip" label="Host overrides (JSON)" bind:value={draft.overrideHost} {disabled} placeholder={'{"www.example.com":"staging.example.org"}'} hint="Public DNS hostnames only. Managed address restrictions still apply."/>
+          <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
+            hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
+          <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
+            hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
         </div>
       </fieldset>
       <fieldset>
@@ -104,6 +111,8 @@
 
 <style>
   .capture-controls, .parameter, .request-options { display: grid; gap: var(--space-4); min-width: 0; }
+  .request-headers { display: grid; gap: var(--space-2); min-width: 0; }
+  .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .request-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
   fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }

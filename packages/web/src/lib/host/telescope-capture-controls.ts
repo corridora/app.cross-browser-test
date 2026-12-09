@@ -4,6 +4,7 @@ import { parseTelescopeCaptureOptions, type TelescopeCustomMetric } from './tele
 export interface TelescopeCaptureDraft {
   device: string; connectionType: string; frameRate: number | undefined; debug: boolean; disableJS: boolean;
   headers: DestinationHeaderRow[]; cookies: string; flags: string; blockDomains: string; block: string; delay: string;
+  captureRequestBodies: boolean; captureResponseBodies: boolean;
   delayUsing: string; firefoxPrefs: string; overrideHost: string; userAgent: string; agentExtra: string;
   authEnabled: boolean; username: string; password: string; authOrigin: string;
   parameters: { name: string; type: 'string' | 'number' | 'boolean'; value: string; secret: boolean }[];
@@ -11,7 +12,8 @@ export interface TelescopeCaptureDraft {
 }
 export function createTelescopeCaptureDraft(): TelescopeCaptureDraft {
   return { device: '', connectionType: '', frameRate: 1, debug: false, disableJS: false,
-    headers: [], cookies: '', flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
+    headers: [], cookies: '', captureRequestBodies: false, captureResponseBodies: false,
+    flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
     firefoxPrefs: '', overrideHost: '', userAgent: '', agentExtra: '', authEnabled: false,
     username: '', password: '', authOrigin: '', parameters: [], metricsEnabled: false, customMetrics: [] };
 }
@@ -20,6 +22,7 @@ export function parseTelescopeCaptureDraft(draft: TelescopeCaptureDraft, browser
   try {
     const values: Record<string, unknown> = {};
     const headers: Record<string, string> = Object.create(null);
+    const sensitiveHeaders: string[] = [];
     const names = new Set<string>();
     for (const row of draft.headers) {
       const name = row.key.trim();
@@ -27,15 +30,18 @@ export function parseTelescopeCaptureDraft(draft: TelescopeCaptureDraft, browser
       if (row.valueMode !== 'replace') throw new Error('Enter a value for every request header.');
       names.add(name.toLowerCase());
       headers[name] = row.value;
+      if (row.sensitive) sensitiveHeaders.push(name);
     }
     if (draft.headers.length) values.headers = headers;
+    if (sensitiveHeaders.length) values.sensitiveHeaders = sensitiveHeaders;
     for (const key of ['cookies', 'delay', 'firefoxPrefs', 'overrideHost'] as const) {
       if (!draft[key].trim()) continue;
       try { values[key] = JSON.parse(draft[key]); } catch { throw new Error(`Enter valid JSON for ${key}.`); }
     }
     for (const key of ['flags', 'blockDomains', 'block'] as const) if (draft[key].trim()) values[key] = draft[key].split(/[,\n]/).map(value => value.trim()).filter(Boolean);
     for (const key of ['device', 'connectionType', 'userAgent', 'agentExtra'] as const) if (draft[key]) values[key] = draft[key];
-    Object.assign(values, { frameRate: draft.frameRate, debug: draft.debug, disableJS: draft.disableJS, delayUsing: draft.delayUsing });
+    Object.assign(values, { frameRate: draft.frameRate, debug: draft.debug, disableJS: draft.disableJS, delayUsing: draft.delayUsing,
+      captureRequestBodies: draft.captureRequestBodies, captureResponseBodies: draft.captureResponseBodies });
     if (draft.authEnabled) values.auth = { username: draft.username, password: draft.password, ...(draft.authOrigin ? { origin: draft.authOrigin } : {}) };
     if (draft.parameters.length) {
       const parameters: Record<string, unknown> = Object.create(null);

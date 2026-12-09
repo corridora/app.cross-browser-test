@@ -1,6 +1,6 @@
 // Snapshot of the shared managed CBT contract; keep changes synchronized.
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 1;
+export const TELESCOPE_OPTIONS_VERSION = 2;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -36,6 +36,9 @@ export interface TelescopeCustomMetric {
 export interface TelescopeCaptureOptions {
   device?: string;
   headers?: Record<string, string>;
+  sensitiveHeaders?: string[];
+  captureRequestBodies?: boolean;
+  captureResponseBodies?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -57,6 +60,9 @@ export interface TelescopeCaptureOptions {
 export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   "device",
   "headers",
+  "sensitiveHeaders",
+  "captureRequestBodies",
+  "captureResponseBodies",
   "cookies",
   "flags",
   "blockDomains",
@@ -176,6 +182,12 @@ export function parseTelescopeCaptureOptions(
         headers[name] = text(item, "Header value", 8192, true);
       }
       if (Object.keys(headers).length) result.headers = headers;
+    } else if (key === "sensitiveHeaders") {
+      const names = list(value, "Sensitive headers", 50, 128);
+      if (names.some((name) => !/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/.test(name)))
+        fail("Sensitive headers must be valid HTTP header names.");
+      const sensitiveHeaders = [...new Set(names.map((name) => name.toLowerCase()))];
+      if (sensitiveHeaders.length) result.sensitiveHeaders = sensitiveHeaders;
     } else if (key === "cookies") {
       const entries = Array.isArray(value) ? value : [value];
       if (entries.length > 50) fail("Use at most 50 cookies.");
@@ -318,7 +330,12 @@ export function parseTelescopeCaptureOptions(
       if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 60)
         fail("Filmstrip frame rate must be from 1 to 60 FPS.");
       if (value !== 1) result.frameRate = value;
-    } else if (key === "debug" || key === "disableJS") {
+    } else if (
+      key === "debug" ||
+      key === "disableJS" ||
+      key === "captureRequestBodies" ||
+      key === "captureResponseBodies"
+    ) {
       if (typeof value !== "boolean") fail(`${key} must be true or false.`);
       if (value) result[key] = true;
     } else if (key === "auth") {

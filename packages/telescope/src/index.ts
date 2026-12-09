@@ -7,6 +7,10 @@ import { log, normalizeUrlScheme, isHttpUrl } from './helpers.js';
 import { normalizeCLIConfig } from './config.js';
 import { DEFAULT_OPTIONS } from './defaultOptions.js';
 import {
+  assertSensitiveAuthorizationUrl,
+  redactSensitiveHeaderValues,
+} from './capturePrivacy.js';
+import {
   PositiveIntSchema,
   PositiveFloatSchema,
   CookiesSchema,
@@ -15,6 +19,7 @@ import {
   FirefoxPrefsSchema,
   OverrideHostSchema,
   DelaySchema,
+  SensitiveHeadersSchema,
 } from './schemas.js';
 import { parseWithSchema, parseCLIOption } from './validation.js';
 import { getPackageVersion } from './packageVersion.js';
@@ -154,6 +159,13 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     parameters: options.parameters,
     customMetrics: options.customMetrics,
     disableJS: options.disableJS,
+    sensitiveHeaders: options.sensitiveHeaders,
+    captureRequestBodies: options.captureRequestBodies,
+    captureResponseBodies: options.captureResponseBodies,
+  });
+  assertSensitiveAuthorizationUrl({
+    url: options.url,
+    sensitiveHeaders: measurements.sensitiveHeaders,
   });
   if (
     options.resultsDir !== undefined &&
@@ -168,6 +180,13 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     ...(measurements.customMetrics
       ? { customMetrics: measurements.customMetrics }
       : {}),
+    sensitiveHeaders:
+      measurements.sensitiveHeaders ?? DEFAULT_OPTIONS.sensitiveHeaders,
+    captureRequestBodies:
+      measurements.captureRequestBodies ?? DEFAULT_OPTIONS.captureRequestBodies,
+    captureResponseBodies:
+      measurements.captureResponseBodies ??
+      DEFAULT_OPTIONS.captureResponseBodies,
     baseline: options.baseline ?? DEFAULT_OPTIONS.baseline,
   };
   if (
@@ -294,7 +313,7 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
       success: false,
       error: config.signal?.aborted
         ? 'Test cancelled'
-        : (error as Error).message,
+        : redactSensitiveHeaderValues((error as Error).message, config),
       testId: Runner.TESTID,
       resultsPath: Runner.paths.results,
     };
@@ -304,7 +323,10 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
       await Runner.cleanup();
     } catch (error) {
       if (!executionFailed) {
-        const message = `Capture cleanup failed: ${(error as Error).message}`;
+        const message = redactSensitiveHeaderValues(
+          `Capture cleanup failed: ${(error as Error).message}`,
+          config,
+        );
         await Runner.writeResultManifest('failed', message).catch(
           () => undefined,
         );
@@ -411,6 +433,28 @@ export default function browserAgent(): void {
         '-h, --headers <object>',
         'Any custom headers to apply to requests',
       ).argParser(v => parseJSON('--headers', v, HeadersSchema)),
+    )
+    .addOption(
+      new Option(
+        '--sensitiveHeaders <names>',
+        'Comma-separated header names to use without retaining their values',
+      ).argParser(v =>
+        parseJSON(
+          '--sensitiveHeaders',
+          JSON.stringify(v.split(',').map(name => name.trim())),
+          SensitiveHeadersSchema,
+        ),
+      ),
+    )
+    .option(
+      '--captureRequestBodies',
+      'Capture request bodies in private results',
+      DEFAULT_OPTIONS.captureRequestBodies,
+    )
+    .option(
+      '--captureResponseBodies',
+      'Capture response bodies in private results',
+      DEFAULT_OPTIONS.captureResponseBodies,
     )
     .addOption(
       new Option(

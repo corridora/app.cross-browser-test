@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { normalizeCLIConfig } from './config.js';
+import { assertSensitiveAuthorizationUrl } from './capturePrivacy.js';
 import { normalizeUrlScheme } from './helpers.js';
 import { parseTelescopeCaptureOptions } from './managedOptions.js';
 import { DeclarativeScriptStepsSchema } from './managedScenario.js';
@@ -10,6 +11,7 @@ import {
   DelaySchema,
   FirefoxPrefsSchema,
   HeadersSchema,
+  SensitiveHeadersSchema,
   OverrideHostSchema,
 } from './schemas.js';
 import type { CustomDeviceDescriptor, LaunchOptions } from './types.js';
@@ -59,6 +61,9 @@ const localOptionsSchema = z
       .optional(),
     cpuThrottle: z.number().positive().max(100).optional(),
     headers: HeadersSchema.optional(),
+    sensitiveHeaders: SensitiveHeadersSchema.optional(),
+    captureRequestBodies: z.boolean().optional(),
+    captureResponseBodies: z.boolean().optional(),
     cookies: CookiesSchema.optional(),
     auth: z.union([AuthSchema, z.literal(false)]).optional(),
     firefoxPrefs: FirefoxPrefsSchema.optional(),
@@ -90,6 +95,10 @@ export function parseLocalOptions(input: unknown): LaunchOptions {
   if (!['http:', 'https:'].includes(url.protocol)) {
     throw new Error('The target must use HTTP or HTTPS');
   }
+  assertSensitiveAuthorizationUrl({
+    url: normalizedUrl,
+    sensitiveHeaders: parsed.sensitiveHeaders,
+  });
   const {
     args,
     device,
@@ -152,6 +161,9 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
     'height',
     'timeout',
     'repeatView',
+    'captureRequestBodies',
+    'captureResponseBodies',
+    'sensitiveHeaders',
     'scriptTimeout',
     'frameRate',
     'connectionType',
@@ -173,10 +185,14 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
     const value = options[key];
     if (value !== undefined) Object.assign(safe, { [key]: value });
   }
+  const sensitiveHeaders = new Set(
+    options.sensitiveHeaders?.map(name => name.toLowerCase()),
+  );
   if (options.headers) {
     safe.headers = Object.fromEntries(
       Object.entries(options.headers).filter(
         ([key]) =>
+          !sensitiveHeaders.has(key.toLowerCase()) &&
           !/(authorization|cookie|token|secret|api[-_]?key)/i.test(key),
       ),
     );

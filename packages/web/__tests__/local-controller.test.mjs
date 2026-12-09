@@ -179,6 +179,31 @@ test("output paths and uploads cannot be added to local test options", async () 
   }
 });
 
+test("local submissions preserve body capture choices and sensitive header execution values", async () => {
+  for (const [captureRequestBodies, captureResponseBodies] of [[false, false], [true, false], [false, true], [true, true]]) {
+    const options = {
+      url: "https://example.com/",
+      headers: { "X-Private": "execution-fixture", "Accept-Language": "en-US" },
+      sensitiveHeaders: ["x-private"],
+      captureRequestBodies,
+      captureResponseBodies,
+    };
+    let submitted;
+    const response = await proxyLocalController(
+      request("jobs", "POST", { options }),
+      "jobs",
+      environment,
+      true,
+      async (_url, init) => {
+        submitted = JSON.parse(init.body).options;
+        return json({ job: { id: jobId, status: "queued" } }, 202);
+      },
+    );
+    assert.equal(response.status, 202);
+    assert.deepEqual(submitted, options);
+  }
+});
+
 test("imports, forwarding, enrollment, deletion, and path escapes have no proxy route", async () => {
   for (const [path, method] of [
     ["session", "GET"],

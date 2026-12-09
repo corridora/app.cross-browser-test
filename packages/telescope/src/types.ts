@@ -117,7 +117,7 @@ export interface BrowserConfigOptions {
   channel?: BrowserChannel;
   headless: boolean;
   viewport: { width: number; height: number };
-  recordHar: { path: string };
+  recordHar: { path: string; content?: 'embed' | 'omit' };
   recordVideo: { dir: string; size: { width: number; height: number } };
   args?: string[];
   ignoreDefaultArgs?: string[];
@@ -183,6 +183,12 @@ export interface LaunchOptions {
   lighthouse?: boolean;
   browser?: BrowserName;
   headers?: Record<string, string>;
+  /** Header names whose values are used by the browser but omitted from captures. */
+  sensitiveHeaders?: string[];
+  /** Retain request payloads in HAR artifacts; disabled by default. */
+  captureRequestBodies?: boolean;
+  /** Retain response payloads in HAR artifacts; disabled by default. */
+  captureResponseBodies?: boolean;
   cookies?: Cookie | Cookie[];
   args?: string[];
   blockDomains?: string[];
@@ -219,6 +225,9 @@ export interface LaunchOptions {
  */
 export interface DefaultOptions {
   resultsDir: string;
+  captureRequestBodies: boolean;
+  captureResponseBodies: boolean;
+  sensitiveHeaders: string[];
   baseline: boolean;
   browser: BrowserName;
   width?: number;
@@ -476,6 +485,8 @@ export interface LocalJob {
   createdAt: string;
   updatedAt: string;
   status: LocalJobStatus;
+  /** Supervising controller records the worker to scope abandoned-file recovery. */
+  workerPid?: number;
   options: LaunchOptions;
   testId?: string;
   resultsPath?: string;
@@ -1111,6 +1122,12 @@ export interface CLIOptions {
   lighthouse?: boolean;
   browser?: string;
   headers?: Record<string, string>;
+  /** Header names whose values are used by the browser but omitted from captures. */
+  sensitiveHeaders?: string[];
+  /** Retain request payloads in HAR artifacts; disabled by default. */
+  captureRequestBodies?: boolean;
+  /** Retain response payloads in HAR artifacts; disabled by default. */
+  captureResponseBodies?: boolean;
   cookies?: Cookie | Cookie[];
   flags?: string[];
   blockDomains?: string[];
@@ -1243,6 +1260,12 @@ export interface TelescopeCustomMetric {
 export interface TelescopeCaptureOptions {
   device?: string;
   headers?: Record<string, string>;
+  /** Header names whose values are used by the browser but omitted from captures. */
+  sensitiveHeaders?: string[];
+  /** Retain request payloads in HAR artifacts; disabled by default. */
+  captureRequestBodies?: boolean;
+  /** Retain response payloads in HAR artifacts; disabled by default. */
+  captureResponseBodies?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];

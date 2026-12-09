@@ -46,6 +46,12 @@ export function normalizeCLIConfig(options: CLIOptions): LaunchOptions {
   const config: LaunchOptions = {
     url: options.url,
     resultsDir: options.resultsDir ?? DEFAULT_OPTIONS.resultsDir,
+    captureRequestBodies:
+      options.captureRequestBodies ?? DEFAULT_OPTIONS.captureRequestBodies,
+    captureResponseBodies:
+      options.captureResponseBodies ?? DEFAULT_OPTIONS.captureResponseBodies,
+    sensitiveHeaders:
+      options.sensitiveHeaders ?? DEFAULT_OPTIONS.sensitiveHeaders,
     script: options.script,
     scriptTimeout: options.scriptTimeout,
     baseline: options.baseline ?? DEFAULT_OPTIONS.baseline,
