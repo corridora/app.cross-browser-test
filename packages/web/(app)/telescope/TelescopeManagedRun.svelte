@@ -396,46 +396,50 @@
 {:else}
   {@const savedHref = run && !groupedRuns.length ? savedResultHref(run) : undefined}
   <Panel title={run?.name || 'Test progress'}>
-    <AuthFeedback message={error} tone="error"/>
-    <p>Workspace: {workspaceName}</p>
-    <TelescopeRunAllowance {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
-    {#if loading}<p role="status">Loading test status…</p>{/if}
-    {#if run?.publicResult === true && (active || run.publication?.status === 'pending')}
-      <p>The public link will appear after the saved report is available.</p>
-    {/if}
-    {#if run}
-      <div aria-live="polite" class="progress">
-        {@render runStatus(run, !groupedRuns.length)}
-        <p class="target">{run.url} · {browsers.find(option => option.value === run?.browser)?.label ?? run.browser}</p>
-        {#if run.repeatView}<p class="target">Each run includes a first view and a repeat view.</p>{/if}
-        {#each groupedRuns as child, index (child.id)}
-          {@const childHref = savedResultHref(child)}
-          <Panel title={`Run ${child.runNumber ?? index + 1}`} variant="nested">
-            <p class="target">{child.url}</p>
-            {@render runStatus(child, true)}
-            {#if childHref}
-              <ButtonGroup label={`Run ${child.runNumber ?? index + 1} result`} align="start">
-                <a href={childHref} data-tone="primary" data-sveltekit-reload>View saved result</a>
-              </ButtonGroup>
-            {/if}
-          </Panel>
-        {/each}
-      </div>
-    {/if}
-    <ButtonGroup label="Test progress actions" align="start">
-      {#if run && active && !run.cancelRequested}
-        <button type="button" disabled={busy} onclick={cancel}>{groupedRuns.length ? 'Cancel unfinished runs' : 'Cancel run'}</button>
+    <div class="test-progress">
+      <AuthFeedback message={error} tone="error"/>
+      <p>Workspace: {workspaceName}</p>
+      <TelescopeRunAllowance {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
+      {#if loading}<p role="status">Loading test status…</p>{/if}
+      {#if run?.publicResult === true && (active || run.publication?.status === 'pending')}
+        <p>The public link will appear after the saved report is available.</p>
       {/if}
-      {#if error && !loading}<button type="button" disabled={busy} onclick={checkStatus}>Check again</button>{/if}
-      {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View saved result</a>{/if}
-      <a href={page.data.runTestHref}>Run another test</a>
-      <a href={resultsHref}>Workspace results</a>
-    </ButtonGroup>
+      {#if run}
+        <div aria-live="polite" class="progress">
+          {@render runStatus(run, !groupedRuns.length)}
+          <p class="target">{run.url} · {browsers.find(option => option.value === run?.browser)?.label ?? run.browser}</p>
+          {#if run.repeatView}<p class="target">Each run includes a first view and a repeat view.</p>{/if}
+          {#each groupedRuns as child, index (child.id)}
+            {@const childHref = savedResultHref(child)}
+            <Panel title={`Run ${child.runNumber ?? index + 1}`} variant="nested">
+              <div class="progress">
+                <p class="target">{child.url}</p>
+                {@render runStatus(child, true)}
+                {#if childHref}
+                  <ButtonGroup label={`Run ${child.runNumber ?? index + 1} result`} align="start">
+                    <a href={childHref} data-tone="primary" data-sveltekit-reload>View saved result</a>
+                  </ButtonGroup>
+                {/if}
+              </div>
+            </Panel>
+          {/each}
+        </div>
+      {/if}
+      <ButtonGroup label="Test progress actions" align="start">
+        {#if run && active && !run.cancelRequested}
+          <button type="button" disabled={busy} onclick={cancel}>{groupedRuns.length ? 'Cancel unfinished runs' : 'Cancel run'}</button>
+        {/if}
+        {#if error && !loading}<button type="button" disabled={busy} onclick={checkStatus}>Check again</button>{/if}
+        {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View saved result</a>{/if}
+        <a href={page.data.runTestHref}>Run another test</a>
+        <a href={resultsHref}>Workspace results</a>
+      </ButtonGroup>
+    </div>
   </Panel>
 {/if}
 
 <style>
-  form, .options, .fields, .runs-fields, .run-options, .throttling-fields, .emulation-fields, .viewport-fields, .progress { display: grid; gap: var(--space-4); }
+  form, .options, .fields, .runs-fields, .run-options, .throttling-fields, .emulation-fields, .viewport-fields, .test-progress, .progress, .run-status { display: grid; gap: var(--space-4); }
   .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
   p, ul { color: var(--muted); }
   .legend-help { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -447,5 +451,7 @@
   .run-submit-action :global(button) { width: 100%; }
   .charge-note { margin-bottom: 0; }
   .target { margin: 0; overflow-wrap: anywhere; }
+  .test-progress p { margin: 0; }
+  .run-status :global(.badge) { justify-self: start; }
   @media (max-width: 700px) { .fields, .viewport-fields { grid-template-columns: 1fr; } }
 </style>
