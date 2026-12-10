@@ -414,7 +414,7 @@
             {@render runStatus(child, true)}
             {#if childHref}
               <ButtonGroup label={`Run ${child.runNumber ?? index + 1} result`} align="start">
-                <a href={childHref} data-tone="primary" data-sveltekit-reload>View saved result</a>
+                <a href={childHref} data-tone="primary" data-sveltekit-reload>View result</a>
               </ButtonGroup>
             {/if}
           </Panel>
@@ -426,7 +426,7 @@
         <button type="button" disabled={busy} onclick={cancel}>{groupedRuns.length ? 'Cancel unfinished runs' : 'Cancel run'}</button>
       {/if}
       {#if error && !loading}<button type="button" disabled={busy} onclick={checkStatus}>Check again</button>{/if}
-      {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View saved result</a>{/if}
+      {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View result</a>{/if}
       <a href={page.data.runTestHref}>Run another test</a>
       <a href={resultsHref}>Workspace results</a>
     </ButtonGroup>
