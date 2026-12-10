@@ -1,7 +1,8 @@
 <script lang="ts">
   import TelescopeBrand from '../../../src/lib/host/TelescopeBrand.svelte';
   import MarketingFooter from '@corridora/design-system/components/MarketingFooter.svelte';
-  import { common, footer, routes } from './site7-copy.ts';
+  import { common, footer } from './site7-copy.ts';
+  import { routes } from './routes.ts';
   import { liveLink } from './pages.ts';
 
   let { publicBase = '', productBrand = false }: { publicBase?: string; productBrand?: boolean } = $props();
@@ -17,24 +18,24 @@
   const columns = $derived([
     { heading: 'CBT', links: [
       { label: 'Home', href: routes.telescopeApp },
-      { label: 'Pricing', href: hrefFor('/cbt/plans') },
-      { label: 'Features', href: hrefFor('/cbt/features') },
-      { label: 'Terms and Conditions', href: 'https://corridora.ai/terms' },
-      { label: 'Docs', href: hrefFor('/cbt/docs') },
+      { label: 'Pricing', href: hrefFor(routes.telescopePlans) },
+      { label: 'Features', href: hrefFor(routes.telescopeFeatures) },
+      { label: 'Terms and Conditions', href: routes.publicTerms },
+      { label: 'Docs', href: hrefFor(routes.telescopeDocs) },
     ] },
     { heading: 'Freebin', links: [
-      { label: 'Home', href: 'https://corridora.ai/freebin' },
-      { label: 'Pricing', href: 'https://corridora.ai/freebin/pricing' },
-      { label: 'Features', href: 'https://corridora.ai/freebin/#capabilities' },
-      { label: 'Terms and Conditions', href: 'https://corridora.ai/terms' },
-      { label: 'Docs', href: 'https://corridora.ai/freebin/docs' },
+      { label: 'Home', href: routes.freebin },
+      { label: 'Pricing', href: routes.freebinPricing },
+      { label: 'Features', href: routes.freebinFeatures },
+      { label: 'Terms and Conditions', href: routes.publicTerms },
+      { label: 'Docs', href: routes.freebinDocs },
     ] },
     { heading: 'Corridora', links: [
       { label: 'Home', href: hrefFor(routes.home) },
     ] },
     { heading: 'Company', links: [
       { label: 'Blog', href: hrefFor(routes.blog) },
-      { label: 'Contact us', href: 'https://corridora.ai/contact' },
+      { label: 'Contact us', href: routes.publicContact },
     ] },
   ]);
   const bottomLink = $derived.by(() => {

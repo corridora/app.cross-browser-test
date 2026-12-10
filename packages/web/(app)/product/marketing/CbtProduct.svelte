@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { routes } from './routes.ts';
   import CtaBand from '@corridora/design-system/components/CtaBand.svelte';
   import EvidencePanel from '@corridora/design-system/components/EvidencePanel.svelte';
   import FeatureCard from '@corridora/design-system/components/FeatureCard.svelte';
@@ -10,8 +11,8 @@
   import waterfallCapture from './request-waterfall.png';
   import TelescopeApiMigration from './TelescopeApiMigration.svelte';
 
-  const cbtAppHref = 'https://app.corridora.ai/cbt';
-  let { runHref = `${cbtAppHref}/locations`, publicBase = '' }: { runHref?: string; publicBase?: string } = $props();
+  const cbtAppHref = routes.telescopeApp;
+  let { runHref = routes.telescopeRun, publicBase = '' }: { runHref?: string; publicBase?: string } = $props();
   const publicHref = (path: string) => publicBase && path.startsWith('/')
     ? new URL(path, publicBase).href : path;
 
