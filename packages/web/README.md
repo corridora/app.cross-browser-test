@@ -240,6 +240,8 @@ height set by Throttling.
 Results lists start with a Filters panel and omit the separate page heading.
 The central Completed tab retains List/Grid views with a saved browser preference;
 Failed and Pending remain lists. Both Completed layouts use the same 25-row page.
+CBT page compositions omit duplicate page-heading banners. Test progress links each
+completed child run with **View result** and provides **All results** for the current workspace.
 
 ## Result report components
 
