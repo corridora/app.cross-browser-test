@@ -118,12 +118,9 @@ test('built Telescope reuses account pages and fixed Corridora account actions l
       });
       assert.ok(JSON.stringify(exports).includes('/consent-probe'), 'a current grant permits an actual RUM trace');
 
-      const documentId = await page.evaluate(() => window.fixtureDocument);
-      await page.getByLabel('Account: Telescope account fixture', { exact: true }).click();
-      await page.getByRole('link', { name: 'Profile', exact: true }).click();
+      await page.goto(origin + '/cbt/profile');
       await page.waitForURL(origin + '/cbt/profile');
       await status().getByText('Allowed', { exact: true }).waitFor();
-      assert.equal(await page.evaluate(() => window.fixtureDocument), documentId, 'profile navigation keeps the same browser controller');
       await noFloatingOpener();
       await page.reload();
       await status().getByText('Allowed', { exact: true }).waitFor();

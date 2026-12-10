@@ -33,7 +33,7 @@
     : routePath === '/cbt' ? 'home' : undefined);
   const sharedOrigin = base.startsWith('/cbt/locations/');
   const account = $derived(user ? {
-    name: accountName, email: user.email, profileHref: page.data.profileHref, apiKeysHref: page.data.apiKeysHref,
+    name: accountName, email: user.email, apiKeysHref: page.data.apiKeysHref,
     avatarUrl: user.has_avatar ? sharedOrigin ? '/settings/avatar' : runLocation ? undefined : '/cbt/profile/avatar' : undefined,
     onLogout: sharedOrigin ? undefined : async (signal: AbortSignal) => {
       const response = await fetch('/cbt/auth-api/logout', { method: 'POST', credentials: 'same-origin',
