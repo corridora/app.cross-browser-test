@@ -896,12 +896,12 @@ test("mounted run location gates pages and assets and uses central sign-in and s
       };
       await page.route(`${centralOrigin}/**`, async (route) => {
         const { pathname, search } = new URL(route.request().url());
-        if (pathname === "/cbt/locations") {
+        if (pathname === "/cbt/results") {
           centralNavigation = route.request().isNavigationRequest();
           assert.equal(search, scope);
           return route.fulfill({
             contentType: "text/html",
-            body: `<h1>Select location</h1><a href="${path}${scope}">Configure test</a>`,
+            body: `<h1>Results</h1><a href="${path}${scope}">Configure test</a>`,
           });
         }
         if (pathname === `${mountedBase}/managed-api/runs`) {
@@ -966,8 +966,8 @@ test("mounted run location gates pages and assets and uses central sign-in and s
       assert.equal(await visibility.isChecked(), false);
       await page.goForward();
       await page.waitForURL(centralOrigin + progress + scope);
-      await page.getByRole("link", { name: "Run another test", exact: true }).click();
-      await page.getByRole("heading", { name: "Select location" }).waitFor();
+      await page.getByRole("link", { name: "All results", exact: true }).click();
+      await page.getByRole("heading", { name: "Results" }).waitFor();
       assert.ok(centralNavigation);
       await page.getByRole("link", { name: "Configure test", exact: true }).click();
       assert.equal(await visibility.isChecked(), false);
@@ -1013,7 +1013,7 @@ test("mounted run location gates pages and assets and uses central sign-in and s
       await page.getByText("Failed", { exact: true }).waitFor();
       assert.equal(await page.getByRole("link", { name: "View saved result" }).count(), 0);
       assert.equal(
-        await page.getByRole("link", { name: "Workspace results" }).getAttribute("href"),
+        await page.getByRole("link", { name: "All results" }).getAttribute("href"),
         centralUrl,
       );
       await page.reload();
@@ -1440,13 +1440,13 @@ test("managed operator location requires an administrator and follows capture pu
       const secondReport = page.getByRole("region", { name: "Run 2", exact: true });
       await secondReport.getByText("Running", { exact: true }).waitFor();
       assert.equal(
-        await firstReport.getByRole("link", { name: "View saved result" }).getAttribute("href"),
+        await firstReport.getByRole("link", { name: "View result" }).getAttribute("href"),
         `${centralUrl}/${resultId(jobId)}`,
       );
-      assert.equal(await secondReport.getByRole("link", { name: "View saved result" }).count(), 0);
+      assert.equal(await secondReport.getByRole("link", { name: "View result" }).count(), 0);
       await secondReport.getByText("Uploaded", { exact: true }).waitFor();
       assert.equal(
-        await secondReport.getByRole("link", { name: "View saved result" }).getAttribute("href"),
+        await secondReport.getByRole("link", { name: "View result" }).getAttribute("href"),
         `${centralUrl}/${resultId(siblingId)}`,
       );
       assert.equal(checks, 2);
