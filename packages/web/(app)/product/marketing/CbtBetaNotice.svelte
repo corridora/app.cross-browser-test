@@ -1,5 +1,5 @@
 <header class="cbt-beta-notice">
-  <h1>Test runs are free during the Beta period</h1>
+  <h1>Registered users have Pro access throughout the beta, and runs within the Pro plan limits are free.</h1>
 </header>
 
 <style>
@@ -15,6 +15,8 @@
   h1 {
     margin: 0;
     font-size: var(--font-size-title);
+    font-style: italic;
     line-height: var(--line-height-lead);
+    text-align: center;
   }
 </style>
