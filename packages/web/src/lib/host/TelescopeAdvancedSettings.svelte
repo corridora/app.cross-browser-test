@@ -76,11 +76,6 @@
 <style>
   .advanced-settings { min-width: 0; }
   .settings { display: grid; gap: var(--space-3); min-width: 0; }
-  .tab-panels { position: relative; min-width: 0; }
-  .cx-tab-panel { position: absolute; inset: 0; overflow: auto; }
+  .tab-panels, .cx-tab-panel { min-width: 0; }
   .cx-tab-panel:not([hidden]) { display: grid; align-content: start; gap: var(--space-4); }
-  /* Keep Throttling in flow to size every tab, including at narrower widths. */
-  .cx-tab-panel[data-advanced-tab='throttling'] { position: relative; overflow: visible; }
-  /* Override the shared [hidden] display rule while keeping the reference invisible. */
-  .cx-tab-panel[data-advanced-tab='throttling'][hidden] { display: block !important; visibility: hidden; pointer-events: none; }
 </style>

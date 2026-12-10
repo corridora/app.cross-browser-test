@@ -271,9 +271,9 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   const viewportBounds = await throttlingFieldsets.nth(0).boundingBox();
   const emulationBounds = await throttlingFieldsets.nth(1).boundingBox();
   assert.ok(emulationBounds.y >= viewportBounds.y + viewportBounds.height, 'Advanced fieldsets stack vertically.');
-  const settingsHeight = (await page.locator('.advanced-settings').boundingBox()).height;
   await page.getByRole('tab', { name: 'Browser', exact: true }).click();
-  assert.equal((await page.locator('.advanced-settings').boundingBox()).height, settingsHeight);
+  assert.ok(await page.getByRole('tabpanel', { name: 'Browser', exact: true })
+    .evaluate(element => element.scrollHeight <= element.clientHeight + 1));
   await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
   const help = page.getByRole('button', { name: 'About CPU slowdown', exact: true });
   await help.focus();
