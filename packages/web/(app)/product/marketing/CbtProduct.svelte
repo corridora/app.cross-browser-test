@@ -15,7 +15,7 @@
   const publicHref = (path: string) => publicBase && path.startsWith('/')
     ? new URL(path, publicBase).href : path;
 
-  const description = 'Inspect how a page loads in a real browser. Cross Browser Test (CBT) combines performance metrics, request waterfalls, screenshots, and console output in one report.';
+  const description = 'Inspect how a page loads in a real browser. Cross Browser Test (CBT) is in beta and combines performance metrics, request waterfalls, screenshots, and console output in one report.';
   const actions = $derived([
     { label: 'Run Test', href: runHref, tone: 'primary' as const },
     { label: 'View demo report', href: `${cbtAppHref}/demo` },
