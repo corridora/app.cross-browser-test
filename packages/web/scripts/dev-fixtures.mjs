@@ -1,5 +1,6 @@
 import { createServer } from 'node:https';
 import { devices } from 'playwright';
+import { randomUUID } from 'node:crypto';
 
 export const DEVELOPMENT_SESSION = 'cbt-local-development';
 export const DEVELOPMENT_USER = '00000000-0000-4000-8000-000000000001';
@@ -9,6 +10,11 @@ const profiles = Object.entries(devices).map(([name, device]) => ({
   width: device.viewport.width, height: device.viewport.height, isMobile: device.isMobile,
 }));
 const sharedReports = new Set();
+const plannedFeatures = [
+  { id: 'b37a0000-0000-4000-8000-000000000001', title: 'Scripting', description: 'Automate multi-step browser journeys.', status: 'testing' },
+  { id: 'b37a0000-0000-4000-8000-000000000002', title: 'Bulk testing', description: 'Submit multiple URLs and browser configurations together.', status: 'planned' },
+  { id: 'b37a0000-0000-4000-8000-000000000003', title: 'Lighthouse audits', description: 'Run a Lighthouse audit alongside your browser capture.', status: 'testing' },
+].map(feature => ({ ...feature, upvotes: 0, downvotes: 0, vote: 0 }));
 export const DEVELOPMENT_JOURNEY = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000902';
 export const DEVELOPMENT_REPORT = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000901';
 
@@ -32,6 +38,37 @@ export function developmentApi(request, response) {
   }
   if (path === '/web/api/v1/cbt/locations')
     return json({ locations: [{ slug: 'local', access: 'account', queueLength: 0 }] });
+  const featureBase = '/web/api/v1/cbt/planned-features';
+  if (path === featureBase && request.method === 'GET') {
+    const offset = Number(new URL(request.url, 'https://localhost').searchParams.get('offset')) || 0;
+    return json({ features: plannedFeatures.slice(offset, offset + 50), total: plannedFeatures.length, limit: 50, offset, hasMore: offset + 50 < plannedFeatures.length });
+  }
+  if ((path === featureBase && request.method === 'POST') || (path.startsWith(featureBase + '/') && request.method === 'PUT')) {
+    if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`)) return json({ error: 'unauthorized' }, 401);
+    if (request.headers.cookie.includes(`${DEVELOPMENT_SESSION}-demo`)) return json({ error: 'demo_readonly' }, 403);
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
+    request.on('end', () => {
+      let input;
+      try { input = JSON.parse(body); } catch { return json({ error: 'invalid_json' }, 400); }
+      if (request.method === 'POST') {
+        const title = typeof input.title === 'string' ? input.title.trim().replace(/ +/g, ' ') : '';
+        if (title.length < 3 || title.length > 200 || /[\u0000-\u001f\u007f]/.test(title)) return json({ message: 'Describe your feature in 3–200 characters on one line.' }, 400);
+        if (plannedFeatures.some(feature => feature.title.toLowerCase() === title.toLowerCase())) return json({ message: 'That feature is already listed. Vote for it instead.' }, 409);
+        const feature = { id: randomUUID(), title, description: '', status: 'requested', upvotes: 0, downvotes: 0, vote: 0 };
+        plannedFeatures.push(feature);
+        return json({ id: feature.id }, 201);
+      }
+      const feature = plannedFeatures.find(feature => path === `${featureBase}/${feature.id}/vote`);
+      if (!feature) return json({ error: 'feature_not_found' }, 404);
+      if (![-1, 0, 1].includes(input.vote)) return json({ error: 'invalid_vote' }, 400);
+      feature.upvotes = input.vote === 1 ? 1 : 0;
+      feature.downvotes = input.vote === -1 ? 1 : 0;
+      feature.vote = input.vote;
+      return json({ saved: true, vote: feature.vote });
+    });
+    return;
+  }
   if (path === '/web/api/v1/cbt/quota') {
     const now = new Date();
     return json({ quota: {

@@ -16,6 +16,7 @@
     active, account, loginHref, registrationHref, notice, children, footer,
     homeHref = '/cbt', runHref = TELESCOPE_RUN_HREF, resultsHref = '/cbt/results', demoHref,
     publicBase = CORPORATE_ORIGIN, fullWidth = false, additionalNavigation = [],
+    plannedFeaturesHref = routes.telescopePlannedFeatures,
   }: {
     active?: 'home' | 'run' | 'results' | 'demo' | 'docs' | 'plans' | 'features';
     account?: ComponentProps<typeof AccountMenu>['account'];
@@ -31,6 +32,7 @@
     publicBase?: string;
     fullWidth?: boolean;
     additionalNavigation?: MarketingLink[];
+    plannedFeaturesHref?: string;
   } = $props();
 
   const navigation = $derived([
@@ -40,6 +42,7 @@
     ...(demoHref ? [{ label: 'Demo', href: demoHref, current: active === 'demo' }] : []),
     { label: 'Pricing', href: `${publicBase}/cbt/plans`, current: active === 'plans' },
     { label: 'Docs', href: `${publicBase}/cbt/docs`, current: active === 'docs' },
+    { label: 'Planned features', href: plannedFeaturesHref },
     ...additionalNavigation,
   ]);
   const actions = $derived<MarketingAction[]>(account ? [] : [
