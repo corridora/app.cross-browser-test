@@ -64,6 +64,10 @@ test('request capture privacy controls default off and preserve execution-only h
   for (const product of ['CBT', 'Freebin']) {
     assert.deepEqual(await footer.getByRole('navigation', { name: product, exact: true }).getByRole('link').allTextContents(), ['Home', 'Pricing', 'Features', 'Terms and Conditions', 'Docs']);
   }
+  const freebinFooter = footer.getByRole('navigation', { name: 'Freebin', exact: true });
+  for (const [label, href] of [['Home', 'https://corridora.ai/freebin'], ['Pricing', 'https://corridora.ai/freebin/pricing'], ['Features', 'https://corridora.ai/freebin/#capabilities'], ['Docs', 'https://corridora.ai/freebin/docs']]) {
+    assert.equal(await freebinFooter.getByRole('link', { name: label, exact: true }).getAttribute('href'), href);
+  }
   const cbtFooter = footer.getByRole('navigation', { name: 'CBT', exact: true });
   assert.equal(await cbtFooter.getByRole('link', { name: 'Docs', exact: true }).getAttribute('href'), 'https://corridora.ai/cbt/docs');
   assert.equal(await cbtFooter.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://corridora.ai/terms');

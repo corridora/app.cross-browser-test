@@ -23,11 +23,11 @@
       { label: 'Docs', href: hrefFor('/cbt/docs') },
     ] },
     { heading: 'Freebin', links: [
-      { label: 'Home', href: 'https://freebin.org/' },
-      { label: 'Pricing', href: 'https://freebin.org/pricing' },
-      { label: 'Features', href: 'https://freebin.org/#capabilities' },
+      { label: 'Home', href: 'https://corridora.ai/freebin' },
+      { label: 'Pricing', href: 'https://corridora.ai/freebin/pricing' },
+      { label: 'Features', href: 'https://corridora.ai/freebin/#capabilities' },
       { label: 'Terms and Conditions', href: 'https://corridora.ai/terms' },
-      { label: 'Docs', href: 'https://freebin.org/docs' },
+      { label: 'Docs', href: 'https://corridora.ai/freebin/docs' },
     ] },
     { heading: 'Corridora', links: [
       { label: 'Home', href: hrefFor(routes.home) },
