@@ -22,12 +22,12 @@
 
 <svelte:head>
   <title>Cross Browser Test (CBT) plans | Corridora</title>
-  <meta name="description" content="Compare daily and monthly Cross Browser Test (CBT) run-unit allowances for Corridora Free, Pro, Business, and Enterprise plans.">
+  <meta name="description" content="Compare planned anonymous Free testing with IP-based allowances and Registered, Pro, Business, and Enterprise Cross Browser Test (CBT) plans.">
 </svelte:head>
 
 <MarketingHero
   titleLines={['Cross Browser Test (CBT) plans']}
-  descriptionLines={['Create a Corridora account to run hosted tests. Tests you start in the browser or submit with a Corridora API key use the same workspace allowance.']}
+  descriptionLines={['Anonymous Free testing is planned, with allowances counted per IP address. Registered and paid plans use a Corridora account and share workspace allowances across browser and API tests.']}
   breadcrumb={[{ label: 'Cross Browser Test (CBT)', href: '/cbt' }, { label: 'Plans' }]}
   actions={[
     { label: 'Create account', href: signupHref, tone: 'primary' },
@@ -56,7 +56,8 @@
   tone="sunken"
   title="How run units count"
   description={[
-    'Runs count toward the allowance for the Personal or organization workspace you choose.',
+    'Planned anonymous Free tests will count toward daily and monthly allowances for the requesting IP address.',
+    'Registered and paid runs count toward the allowance for the Personal or organization workspace you choose.',
     'A managed test uses one unit per first view, one per repeat view, and one for each scripted navigation in each view. Click and wait steps use no extra units.',
     'The run form shows the total before you submit. Corridora reserves the full amount when it accepts the request, including for runs that fail, are cancelled, or skip steps. Repeating a saved test reserves units for the new request.',
   ]}
