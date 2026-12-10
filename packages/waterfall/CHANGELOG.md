@@ -1,5 +1,12 @@
 # @corridora/waterfall
 
+## 0.1.3
+
+### Patch Changes
+
+- ef0cd9f: Add copy controls to General and Timing values in resource details and drawers,
+  with keyboard access, clipboard feedback and wrapping for long header values.
+
 ## 0.1.2
 
 ### Patch Changes

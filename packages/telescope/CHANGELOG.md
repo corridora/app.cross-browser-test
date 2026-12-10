@@ -1,5 +1,11 @@
 # @corridora/cross-browser-test.agent
 
+## 1.3.0
+
+### Minor Changes
+
+- 4092eb9: Make request and response body capture opt-in and omit explicitly sensitive headers from saved configuration, HAR artifacts, and capture archives while preserving them for browser execution.
+
 ## 1.2.2
 
 ### Patch Changes
