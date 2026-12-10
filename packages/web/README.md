@@ -368,6 +368,6 @@ release lockfile. Run this from the unpacked release directory.
 
 ```sh
 docker build -f Dockerfile.run-location -t cbt-run-location:local \
-  --secret id=cbt-design-system,src=/absolute/path/corridora-design-system-0.1.0.tgz \
-  --secret id=cbt-waterfall,src=/absolute/path/corridora-waterfall-0.1.1.tgz .
+  --secret id=cbt-design-system,src=/absolute/path/corridora-design-system-0.1.1-rc.0.tgz \
+  --secret id=cbt-waterfall,src=/absolute/path/corridora-waterfall-0.1.3.tgz .
 ```
