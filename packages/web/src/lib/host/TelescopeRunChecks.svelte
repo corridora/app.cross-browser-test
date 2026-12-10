@@ -14,7 +14,7 @@
 <fieldset class="run-checks">
   <legend>Extra</legend>
   <div class="checks">
-    <TelescopeAuditOptions bind:checked={lighthouse} {disabled}/>
+    <TelescopeAuditOptions bind:checked={lighthouse} disabled/>
     <TelescopeRunCheck label="Repeat view" bind:checked={repeatView} {disabled}
       hint="Run again with a warm browser cache. Each repeat view uses one additional run unit."/>
     <TelescopePublicResultField bind:checked={publicResult} {disabled}/>

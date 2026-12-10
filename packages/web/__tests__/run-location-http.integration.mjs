@@ -540,20 +540,20 @@ test("run repetitions and extras use the selected workspace allowance", {
   assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["493", "4,935"]);
   await page.getByRole("textbox", { name: "URL", exact: true }).fill(run.url);
   await page.getByRole("checkbox", { name: "Repeat view", exact: true }).check();
-  await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).check();
+  assert.equal(await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), true);
   await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
   const charge = page.getByRole("region", { name: /^Run count breakdown/ });
   assert.equal(await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).getAttribute("aria-expanded"), "false");
   await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).click();
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "1", "3"]);
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "0", "2"]);
   await page.getByRole("spinbutton", { name: "Number of runs" }).fill("2");
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "1", "5"]);
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "4"]);
   await page.getByRole("button", { name: "Run test", exact: true }).click();
   await page.waitForURL((url) => url.pathname === `/cbt/runs/${jobId}`);
   assert.equal(submitted.url, run.url);
   assert.equal(submitted.runCount, 2);
   assert.equal(submitted.repeatView, true);
-  assert.equal(submitted.lighthouse, true);
+  assert.equal(submitted.lighthouse, undefined);
   assert.equal(submitted.publicResult, false);
 });
 
@@ -1282,7 +1282,7 @@ test("managed operator location requires an administrator and follows capture pu
       const tabs = advanced.getByRole("tablist", { name: "Advanced settings", exact: true });
       const runsTab = tabs.getByRole("tab", { name: "Runs", exact: true });
       const throttlingTab = tabs.getByRole("tab", { name: "Throttling", exact: true });
-      const scriptingTab = tabs.getByRole("tab", { name: "Scripting (coming soon)", exact: true });
+      const scriptingTab = tabs.getByRole("tab", { name: "Scripting (Undergoing internal testing)", exact: true });
       assert.equal(await summary.getAttribute("aria-expanded"), "false");
       assert.equal(
         await page.getByRole("combobox", { name: "Browser", exact: true }).isVisible(),
@@ -1301,8 +1301,9 @@ test("managed operator location requires an administrator and follows capture pu
         ["Run Lighthouse audit", "Repeat view", "Make test public"],
       );
       assert.equal(await extras.getByRole("checkbox").count(), 3);
+      assert.equal(await extras.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), true);
       const helpText = [
-        ["Run Lighthouse audit", "One additional run unit per submitted test group. Audits the starting page separately in Chromium with a desktop preset and simulated throttling."],
+        ["Run Lighthouse audit", "Undergoing internal testing"],
         ["Repeat view", "Run again with a warm browser cache. Each repeat view uses one additional run unit."],
         ["Make test public", "Anyone with the link can view the report’s metrics and captured visuals."],
       ];
@@ -1337,15 +1338,15 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await runsTab.getAttribute("aria-selected"), "true");
       assert.equal(await throttling.isVisible(), false);
       assert.equal(await scripting.isVisible(), false);
-      for (const tab of [
-        scriptingTab,
-        tabs.getByRole("tab", { name: "Bulk testing (coming soon)", exact: true }),
+      for (const [tab, description] of [
+        [scriptingTab, "Undergoing internal testing"],
+        [tabs.getByRole("tab", { name: "Bulk testing (In development)", exact: true }), "In development"],
       ]) {
         assert.equal(await tab.isDisabled(), true);
         await tab.hover();
         const tooltip = page.getByRole("tooltip");
         await tooltip.waitFor({ state: "visible" });
-        assert.equal((await tooltip.textContent()).trim(), "Coming soon");
+        assert.equal((await tooltip.textContent()).trim(), description);
         await tab.click({ force: true });
         assert.equal(await runsTab.getAttribute("aria-selected"), "true");
       }
