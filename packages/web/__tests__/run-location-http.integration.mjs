@@ -955,7 +955,7 @@ test("mounted run location gates pages and assets and uses central sign-in and s
         publicLink,
       );
       assert.equal(
-        await page.getByRole("link", { name: "View saved result" }).getAttribute("href"),
+        await page.getByRole("link", { name: "View result" }).getAttribute("href"),
         publicLink + scope,
       );
       await page.getByRole("button", { name: "Copy Public report link" }).click();
@@ -1011,7 +1011,7 @@ test("mounted run location gates pages and assets and uses central sign-in and s
       await page.getByRole("button", { name: "Run test", exact: true }).click();
       await page.waitForURL(centralOrigin + progress);
       await page.getByText("Failed", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("link", { name: "View saved result" }).count(), 0);
+      assert.equal(await page.getByRole("link", { name: "View result" }).count(), 0);
       assert.equal(
         await page.getByRole("link", { name: "All results" }).getAttribute("href"),
         centralUrl,
@@ -1085,7 +1085,7 @@ test("a signed-in retry keeps the same request ID and links to the saved result"
   await page.getByText("Completed", { exact: true }).waitFor();
   await page.getByText("Uploaded", { exact: true }).waitFor();
   assert.equal(
-    await page.getByRole("link", { name: "View saved result" }).getAttribute("href"),
+    await page.getByRole("link", { name: "View result" }).getAttribute("href"),
     `${centralUrl}/${resultId}`,
   );
   assert.equal(
@@ -1171,7 +1171,7 @@ test("managed operator location requires an administrator and follows capture pu
       await chooseEssentialOnly(page);
       await page.getByText("Completed", { exact: true }).waitFor();
       await page.getByText("Uploading to Corridora", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("link", { name: "View saved result" }).count(), 0);
+      assert.equal(await page.getByRole("link", { name: "View result" }).count(), 0);
       assert.equal(
         await page.getByRole("textbox", { name: "Public report link", exact: true }).count(),
         0,
@@ -1181,7 +1181,7 @@ test("managed operator location requires an administrator and follows capture pu
       await page.getByText("Uploaded", { exact: true }).waitFor();
       await page.getByText("Saved to your Corridora account.", { exact: true }).waitFor();
       assert.equal(
-        await page.getByRole("link", { name: "View saved result" }).getAttribute("href"),
+        await page.getByRole("link", { name: "View result" }).getAttribute("href"),
         `${centralUrl}/${resultId}?view=owner`,
       );
       assert.equal(
