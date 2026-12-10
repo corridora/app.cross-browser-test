@@ -30,6 +30,7 @@
   const authPage = $derived(/^\/cbt\/(login|signup|verify|accept-invite|forgot-password|reset-password|logout)(\/|$)/.test(routePath));
   const active = $derived(/^\/cbt\/(?:runs?|locations)(\/|$)/.test(routePath) ? 'run'
     : /^\/cbt\/results(\/|$)/.test(routePath) ? 'results'
+    : routePath === '/cbt/plans' ? 'plans'
     : routePath === '/cbt' ? 'home' : undefined);
   const sharedOrigin = base.startsWith('/cbt/locations/');
   const account = $derived(user ? {
