@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
+  import '../../../(app)/product/marketing/cbt-beta.css';
   import TelescopeBrand from './TelescopeBrand.svelte';
   import cbtLogo from '../contracts/assets/cbt.svg';
   import AccountMenu from '@corridora/design-system/components/AccountMenu.svelte';
@@ -47,7 +48,7 @@
 
 <svelte:head><link rel="icon" type="image/svg+xml" href={cbtLogo} /></svelte:head>
 
-<div class="telescope-chrome">
+<div class="telescope-chrome" class:cbt-beta-screen={active === 'run' || active === 'results' || active === 'demo'}>
   <a class="skip-link" href="#telescope-content">Skip to content</a>
   <MarketingHeader brandName="Corridora" {homeHref} homeLabel="Cross Browser Test (CBT) home"
     {navigation} {actions} navigationLabel="Cross Browser Test (CBT) navigation"
