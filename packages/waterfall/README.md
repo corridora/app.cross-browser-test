@@ -185,6 +185,9 @@ When the JS bundle is loaded the element gains:
   The drawer icon opens the same details in a right-side drawer. Close the drawer
   with ×, Escape, or a click outside it; focus returns to its button. Both controls
   support keyboard activation. Clicking the resource row also toggles inline details.
+- **Copy values** — copy icons beside General and Timing values copy the displayed
+  text, including units. Header copy icons copy the complete `name: value` line.
+  Both inline details and drawers provide keyboard access and copy/retry feedback.
 
 ## Theming
 

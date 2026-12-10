@@ -1024,6 +1024,66 @@ export class WaterfallChart extends HTMLElement {
 
     const body = el('div', { className: 'wf-panel-body' });
 
+    const copyStatus = el('span', {
+      className: 'wf-copy-status',
+      role: 'status',
+    });
+    panel.appendChild(copyStatus);
+
+    const copyButton = (className: string, subject: string, value: string) => {
+      const copyIcon =
+        '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>';
+      const label = `Copy ${subject}`;
+      const copy = iconButton(`wf-copy-button ${className}`, label, copyIcon);
+      const icon = copy.querySelector('svg')!;
+      let reset: ReturnType<typeof setTimeout> | undefined;
+      let copying = false;
+      copy.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        if (copying) return;
+        copying = true;
+        clearTimeout(reset);
+        copyStatus.textContent = '';
+        try {
+          await navigator.clipboard.writeText(value);
+          icon.innerHTML = '<path d="m5 12 4 4L19 6"/>';
+          copy.dataset.copyState = 'copied';
+          copy.title = 'Copied!';
+          copy.setAttribute('aria-label', `Copied ${subject}`);
+          copyStatus.textContent = `Copied ${subject}.`;
+        } catch {
+          icon.innerHTML = '<path d="M12 4v10m0 4v2"/>';
+          copy.dataset.copyState = 'error';
+          copy.title = 'Could not copy. Try again.';
+          copy.setAttribute('aria-label', `Retry copying ${subject}`);
+          copyStatus.textContent = `Could not copy ${subject}. Try again or select the text to copy manually.`;
+        } finally {
+          copying = false;
+          reset = setTimeout(() => {
+            icon.innerHTML = copyIcon;
+            delete copy.dataset.copyState;
+            copy.title = label;
+            copy.setAttribute('aria-label', label);
+          }, 2000);
+        }
+      });
+      return copy;
+    };
+
+    const appendValue = (
+      row: HTMLElement,
+      className: string,
+      label: string,
+      value: string,
+    ) => {
+      const group = el('span', { className: 'wf-copyable-value' });
+      group.append(
+        el('span', { className }, value),
+        copyButton('wf-copy-value', label, value),
+      );
+      row.appendChild(group);
+    };
+
     const section = (title: string, content: HTMLElement): HTMLElement => {
       const s = el('div', { className: 'wf-panel-section' });
       s.appendChild(el('div', { className: 'wf-section-title' }, title));
@@ -1045,7 +1105,7 @@ export class WaterfallChart extends HTMLElement {
     for (const [k, v] of infoRows) {
       const row = el('div', { className: 'wf-info-row' });
       row.appendChild(el('span', { className: 'wf-info-key' }, k));
-      row.appendChild(el('span', { className: 'wf-info-val' }, v));
+      appendValue(row, 'wf-info-val', k, v);
       generalWrap.appendChild(row);
     }
     body.appendChild(section('General', generalWrap));
@@ -1099,22 +1159,14 @@ export class WaterfallChart extends HTMLElement {
       lbl.appendChild(el('span', { className: `wf-timing-swatch ${cls}` }));
       lbl.appendChild(document.createTextNode(label));
       row.appendChild(lbl);
-      row.appendChild(el('span', { className: 'wf-timing-val' }, fmtMs(val)));
+      appendValue(row, 'wf-timing-val', label, fmtMs(val));
       timingWrap.appendChild(row);
     }
     const totalRow = el('div', { className: 'wf-timing-row wf-timing-total' });
     totalRow.appendChild(el('span', { className: 'wf-timing-label' }, 'Total'));
-    totalRow.appendChild(
-      el('span', { className: 'wf-timing-val' }, fmtMs(entry.time)),
-    );
+    appendValue(totalRow, 'wf-timing-val', 'Total', fmtMs(entry.time));
     timingWrap.appendChild(totalRow);
     body.appendChild(section('Timings', timingWrap));
-
-    const copyStatus = el('span', {
-      className: 'wf-copy-status',
-      role: 'status',
-    });
-    panel.appendChild(copyStatus);
 
     // Headers (older static HTML may not include header data)
     const headersSection = (
@@ -1133,42 +1185,11 @@ export class WaterfallChart extends HTMLElement {
           const tr = el('tr');
           tr.appendChild(el('td', {}, h.name));
           tr.appendChild(el('td', {}, h.value));
-          const copyIcon =
-            '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>';
-          const label = `Copy header ${h.name}`;
-          const copy = iconButton('wf-copy-header', label, copyIcon);
-          const icon = copy.querySelector('svg')!;
-          let reset: ReturnType<typeof setTimeout> | undefined;
-          let copying = false;
-          copy.addEventListener('click', async (event) => {
-            event.stopPropagation();
-            if (copying) return;
-            copying = true;
-            clearTimeout(reset);
-            copyStatus.textContent = '';
-            try {
-              await navigator.clipboard.writeText(`${h.name}: ${h.value}`);
-              icon.innerHTML = '<path d="m5 12 4 4L19 6"/>';
-              copy.dataset.copyState = 'copied';
-              copy.title = 'Copied!';
-              copy.setAttribute('aria-label', `Copied header ${h.name}`);
-              copyStatus.textContent = `Copied header ${h.name}.`;
-            } catch {
-              icon.innerHTML = '<path d="M12 4v10m0 4v2"/>';
-              copy.dataset.copyState = 'error';
-              copy.title = 'Could not copy. Try again.';
-              copy.setAttribute('aria-label', `Retry copying header ${h.name}`);
-              copyStatus.textContent = `Could not copy header ${h.name}. Try again or select the header text to copy manually.`;
-            } finally {
-              copying = false;
-              reset = setTimeout(() => {
-                icon.innerHTML = copyIcon;
-                delete copy.dataset.copyState;
-                copy.title = label;
-                copy.setAttribute('aria-label', label);
-              }, 2000);
-            }
-          });
+          const copy = copyButton(
+            'wf-copy-header',
+            `header ${h.name}`,
+            `${h.name}: ${h.value}`,
+          );
           const action = el('td', { className: 'wf-header-action' });
           action.appendChild(copy);
           tr.appendChild(action);
