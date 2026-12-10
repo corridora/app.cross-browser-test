@@ -1,3 +1,4 @@
+import { redactSensitiveHeaderValues } from './capturePrivacy.js';
 import crypto from 'crypto';
 import {
   copyFileSync,
@@ -31,6 +32,7 @@ import type {
   HarData,
   HarEntry,
   LayoutShift,
+  LaunchOptions,
   LCPEvent,
   NavigationTiming,
   PaintTiming,
@@ -144,14 +146,26 @@ export async function loadTestScript(
   return value as TestScript;
 }
 
-function atomicJSON(filename: string, value: unknown): void {
+function atomicJSON(
+  filename: string,
+  value: unknown,
+  options: LaunchOptions,
+): void {
   mkdirSync(path.dirname(filename), { recursive: true });
   const temporary = filename + '.' + crypto.randomUUID() + '.tmp';
   try {
-    writeFileSync(temporary, JSON.stringify(value), {
-      flag: 'wx',
-      mode: 0o600,
-    });
+    writeFileSync(
+      temporary,
+      JSON.stringify(
+        filename.endsWith('/console.json')
+          ? redactSensitiveHeaderValues(value, options)
+          : value,
+      ),
+      {
+        flag: 'wx',
+        mode: 0o600,
+      },
+    );
     renameSync(temporary, filename);
   } finally {
     rmSync(temporary, { force: true });
@@ -397,7 +411,7 @@ export async function executeScript(
   const resourceBinding = '__telescopeResources' + suffix;
   const persist = (): void => {
     scenario.durationMs = performance.now() - started;
-    atomicJSON(scenarioPath, scenario);
+    atomicJSON(scenarioPath, scenario, runner.options);
   };
   const addResources = (origin: number, values: ResourceTiming[]): void => {
     for (const resource of values) {
@@ -646,7 +660,10 @@ export async function executeScript(
         failure ??= error;
         active = undefined;
         result.status = runner.options.signal?.aborted ? 'cancelled' : 'failed';
-        result.error = errorMessage(error);
+        result.error = redactSensitiveHeaderValues(
+          errorMessage(error),
+          runner.options,
+        );
         throw error;
       } finally {
         result.durationMs = (actionFinished ?? performance.now()) - start;
@@ -681,10 +698,12 @@ export async function executeScript(
         atomicJSON(
           path.join(runner.paths.results, result.artifactBase, 'metrics.json'),
           capture.metrics,
+          runner.options,
         );
         atomicJSON(
           path.join(runner.paths.results, result.artifactBase, 'console.json'),
           capture.console,
+          runner.options,
         );
         atomicJSON(
           path.join(
@@ -693,6 +712,7 @@ export async function executeScript(
             'resources.json',
           ),
           [],
+          runner.options,
         );
         const screenshot = path.join(
           runner.paths.results,
@@ -740,7 +760,10 @@ export async function executeScript(
   } catch (error) {
     failure ??= error;
     scenario.status = runner.options.signal?.aborted ? 'cancelled' : 'failed';
-    scenario.error = errorMessage(failure);
+    scenario.error = redactSensitiveHeaderValues(
+      errorMessage(failure),
+      runner.options,
+    );
     for (const step of scenario.steps) {
       if (step.status === 'pending') step.status = 'skipped';
       else if (step.status === 'running') {
@@ -817,6 +840,7 @@ export async function executeScript(
               'metrics.json',
             ),
             capture.metrics,
+            runner.options,
           );
         }
         capture.result.artifacts = await descriptors(
@@ -923,9 +947,10 @@ function finalizeStepArtifacts(
     const id = entry.request.headers.find(
       header => header.name.toLowerCase() === 'x-telescope-id',
     )?.value;
-    const owner = runner.options.repeatView
-      ? timedHarOwner(entry, requestsByURL.get(entry.request.url) ?? [])
-      : id && headerOwners.get(id);
+    const owner =
+      runner.options.repeatView || !id
+        ? timedHarOwner(entry, requestsByURL.get(entry.request.url) ?? [])
+        : headerOwners.get(id);
     if (!owner) continue;
     const entries = entriesByOwner.get(owner) ?? [];
     entries.push(entry);
@@ -998,18 +1023,27 @@ function finalizeStepArtifacts(
       unmatchedSessionResourceCount: unmatched.length,
     };
     const base = path.join(runner.paths.results, step.artifactBase);
-    atomicJSON(path.join(base, 'metrics.json'), metrics);
+    atomicJSON(path.join(base, 'metrics.json'), metrics, runner.options);
     atomicJSON(
       path.join(base, 'resources.json'),
       scopedResources.get(step.id) ?? [],
+      runner.options,
     );
-    atomicJSON(path.join(base, 'console.json'), capture.console);
-    atomicJSON(path.join(base, 'pageload.har'), {
-      ...har,
-      log: { ...har.log, pages, entries },
-    });
+    atomicJSON(
+      path.join(base, 'console.json'),
+      capture.console,
+      runner.options,
+    );
+    atomicJSON(
+      path.join(base, 'pageload.har'),
+      {
+        ...har,
+        log: { ...har.log, pages, entries },
+      },
+      runner.options,
+    );
   }
-  atomicJSON(filename, har);
+  atomicJSON(filename, har, runner.options);
 }
 
 /** Generates an escaped, self-contained journey report that opens from disk. */

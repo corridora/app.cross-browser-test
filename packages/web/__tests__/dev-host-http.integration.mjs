@@ -19,19 +19,7 @@ async function runLauncher(port) {
   return { code, output };
 }
 
-test('an occupied port fails before launching apps and explains how to choose another port', { timeout: 10_000 }, async t => {
-  const occupied = createServer(socket => socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
-  occupied.listen(0, '127.0.0.1');
-  await once(occupied, 'listening');
-  t.after(() => occupied.close());
-  const { code, output } = await runLauncher(occupied.address().port);
-  assert.equal(code, 1);
-  assert.match(output, /already in use/);
-  assert.match(output, /npm run dev -- --port/);
-  assert.doesNotMatch(output, /dev-server\.mjs|Node\.js|dev server exited/);
-});
-
-test('npm dev serves production CBT pages and the editable managed run form', { timeout: 120_000 }, async t => {
+async function startDevelopment(t) {
   const reservation = createServer();
   reservation.listen(0, '127.0.0.1');
   await once(reservation, 'listening');
@@ -51,6 +39,132 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
     assert.ok(attempt < 200, logs);
     await delay(250);
   }
+  return { origin, port };
+}
+
+test('request capture privacy controls default off and preserve execution-only header metadata', { timeout: 90_000 }, async t => {
+  const { origin } = await startDevelopment(t);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  assert.equal((await page.goto(`${origin}/cbt/locations/local/run`)).status(), 200);
+  const privacy = page.getByRole('heading', { name: 'Privacy preferences', exact: true });
+  await privacy.waitFor();
+  await page.getByRole('button', { name: 'Essential only', exact: true }).click();
+  await privacy.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
+  await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+  const requests = page.getByRole('tabpanel', { name: 'Requests', exact: true });
+  const requestBodies = requests.getByRole('checkbox', { name: 'Capture request bodies', exact: true });
+  const responseBodies = requests.getByRole('checkbox', { name: 'Capture response bodies', exact: true });
+  assert.equal(await requestBodies.isChecked(), false);
+  assert.equal(await responseBodies.isChecked(), false);
+  await requestBodies.check();
+  assert.equal(await responseBodies.isChecked(), false);
+  await requestBodies.uncheck();
+  await responseBodies.check();
+  await requests.getByRole('button', { name: 'Add header', exact: true }).click();
+  await requests.getByRole('textbox', { name: 'Header 1 name', exact: true }).fill('X-Private');
+  await requests.getByRole('textbox', { name: 'Header 1 value', exact: true }).fill('sensitive-fixture');
+  await requests.getByRole('checkbox', { name: 'Sensitive', exact: true }).check();
+  assert.equal(await requests.getByLabel('Header 1 value', { exact: true }).getAttribute('type'), 'password');
+  await page.getByRole('tab', { name: 'Runs', exact: true }).click();
+  await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+  assert.equal(await requestBodies.isChecked(), false);
+  assert.equal(await responseBodies.isChecked(), true);
+  const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
+  await page.getByRole('button', { name: 'Run test', exact: true }).click();
+  const response = await submission;
+  assert.equal(response.status(), 501);
+  const submitted = response.request().postDataJSON();
+  assert.equal(Boolean(submitted.captureRequestBodies), false);
+  assert.equal(submitted.captureResponseBodies, true);
+  assert.deepEqual(submitted.headers, { 'X-Private': 'sensitive-fixture' });
+  assert.deepEqual(submitted.sensitiveHeaders, ['x-private']);
+  await page.getByText('Local development uses fixture data. Browser tests are not executed or submitted to production.', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('an occupied port fails before launching apps and explains how to choose another port', { timeout: 10_000 }, async t => {
+  const occupied = createServer(socket => socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
+  occupied.listen(0, '127.0.0.1');
+  await once(occupied, 'listening');
+  t.after(() => occupied.close());
+  const { code, output } = await runLauncher(occupied.address().port);
+  assert.equal(code, 1);
+  assert.match(output, /already in use/);
+  assert.match(output, /npm run dev -- --port/);
+  assert.doesNotMatch(output, /dev-server\.mjs|Node\.js|dev server exited/);
+});
+
+test('Chrome flag combobox adds removable pills, replaces singleton values, and submits selected flags', { timeout: 90_000 }, async t => {
+  const { origin } = await startDevelopment(t);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  assert.equal((await page.goto(`${origin}/cbt/locations/local/run`)).status(), 200);
+  await page.getByRole('button', { name: 'Essential only', exact: true }).click();
+  await page.getByRole('heading', { name: 'Privacy preferences', exact: true }).waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
+  await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Browser', exact: true }).click();
+  const browserPanel = page.getByRole('tabpanel', { name: 'Browser', exact: true });
+  const chooser = browserPanel.getByRole('combobox', { name: 'Chrome flags', exact: true });
+  const pills = browserPanel.getByRole('list', { name: 'Chrome flag configuration', exact: true });
+  async function selectFlag(query) {
+    await chooser.fill(query);
+    await chooser.press('ArrowDown');
+    await chooser.press('Enter');
+  }
+  await selectFlag('scrollbars');
+  assert.equal(await pills.getByRole('listitem').count(), 1);
+  await chooser.fill('scrollbars');
+  assert.equal(await page.getByRole('option', { name: '--hide-scrollbars', exact: true }).isDisabled(), true);
+  await chooser.press('Enter');
+  assert.equal(await pills.getByRole('listitem').count(), 1);
+  await selectFlag('--force-color-profile=srgb');
+  await selectFlag('--force-color-profile=display-p3');
+  assert.equal(await pills.getByRole('button', { name: 'Remove --force-color-profile=srgb filter', exact: true }).count(), 0);
+  await selectFlag('--lang=en-US');
+  await selectFlag('--lang=es-MX');
+  assert.equal(await pills.getByRole('button', { name: 'Remove --lang=en-US filter', exact: true }).count(), 0);
+  await chooser.fill('--no-sandbox');
+  assert.equal(await page.getByRole('option', { name: '--no-sandbox', exact: true }).count(), 0);
+  await chooser.press('Enter');
+  await chooser.press('Escape');
+  assert.equal(await pills.getByRole('listitem').count(), 3);
+  await pills.getByRole('button', { name: 'Remove --hide-scrollbars filter', exact: true }).click();
+  assert.equal(await pills.getByRole('listitem').count(), 2);
+  await page.getByRole('tab', { name: 'Runs', exact: true }).click();
+  await page.getByRole('tab', { name: 'Browser', exact: true }).click();
+  assert.equal(await pills.getByRole('listitem').count(), 2);
+  const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
+  await page.getByRole('button', { name: 'Run test', exact: true }).click();
+  const response = await submission;
+  assert.equal(response.status(), 501);
+  assert.deepEqual(response.request().postDataJSON().flags, ['--force-color-profile=display-p3', '--lang=es-MX']);
+  assert.deepEqual(errors, []);
+});
+
+test('npm dev serves production CBT pages and the editable managed run form', { timeout: 120_000 }, async t => {
+  const { origin, port } = await startDevelopment(t);
   const repeated = await runLauncher(port);
   assert.equal(repeated.code, 0, repeated.output);
   assert.match(repeated.output, /CBT is already running/);

@@ -7,6 +7,10 @@ import type { DefaultOptions } from './types.js';
  */
 export const DEFAULT_OPTIONS: DefaultOptions = {
   resultsDir: './results',
+  // Payload collection is opt-in for each direction.
+  captureRequestBodies: false,
+  captureResponseBodies: false,
+  sensitiveHeaders: [],
   // Run Baseline compatibility analysis
   baseline: false,
   // Browser engine to use for testing

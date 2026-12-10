@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DestinationHeaders from '@corridora/design-system/components/DestinationHeaders.svelte';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
   import TextField from '@corridora/design-system/components/TextField.svelte';
@@ -6,17 +7,33 @@
   import NumberField from '@corridora/design-system/components/NumberField.svelte';
   import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import CheckboxField from '@corridora/design-system/components/CheckboxField.svelte';
+  import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
+  import Combobox from '@corridora/design-system/components/Combobox.svelte';
+  import FilterList from '@corridora/design-system/components/FilterList.svelte';
+  import FormField from '@corridora/design-system/components/FormField.svelte';
   import { TELESCOPE_CONNECTIONS, type TelescopeDeviceProfile } from './telescope-capture-options.ts';
-  import type { TelescopeCaptureDraft } from './telescope-capture-controls.ts';
+  import { addTelescopeChromeFlag, removeTelescopeChromeFlag, telescopeChromeFlagOptions, telescopeChromeFlags, type TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false }: {
     draft: TelescopeCaptureDraft; section: 'runs' | 'throttling' | 'requests' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
   } = $props();
+  const uid = $props.id();
+  let flagSelection = $state('');
+  let flagQuery = $state('');
+  const selectedFlags = $derived(telescopeChromeFlags(draft.flags));
+  const flagOptions = $derived(telescopeChromeFlagOptions(flagQuery, draft.flags));
+  function addChromeFlag(flag: string) {
+    if (disabled) return;
+    draft.flags = addTelescopeChromeFlag(draft.flags, flag);
+    flagSelection = '';
+    flagQuery = '';
+  }
 </script>
 
 <div class="capture-controls">
   {#if section === 'runs'}
-    <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={60} unit="FPS" required {disabled}/>
+    <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={60} unit="FPS" required {disabled}
+      hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
     <CheckboxField hintDisplay="tooltip" label="Debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
   {:else if section === 'throttling'}
     <SelectField hintDisplay="tooltip" label="Device" bind:value={draft.device} {disabled}
@@ -30,15 +47,22 @@
       <fieldset>
         <legend>Request</legend>
         <div class="request-options">
-          <CheckboxField hintDisplay="tooltip" label="Use HTTP auth" bind:checked={draft.authEnabled} {disabled}/>
+          <CheckboxField hintDisplay="tooltip" label="Use HTTP authentication" bind:checked={draft.authEnabled} {disabled}/>
           {#if draft.authEnabled}<div class="fields">
             <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
             <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
             <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
           </div>{/if}
-          <TextAreaField hintDisplay="tooltip" label="Headers (JSON)" bind:value={draft.headers} {disabled} placeholder={'{"Accept-Language":"en-US"}'} hint="Sent to the tested website. These are private settings."/>
+          <div class="request-headers">
+            <div class="header-label">Request headers<Tooltip label="About request headers" content="Sent to the tested website. Sensitive headers are used during the test and omitted from stored results."/></div>
+            <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}/>
+          </div>
           <TextAreaField hintDisplay="tooltip" label="Cookies (JSON)" bind:value={draft.cookies} {disabled} placeholder={'[{"name":"preference","value":"compact"}]'} hint="Omitted cookie scope uses each target URL."/>
           <TextAreaField hintDisplay="tooltip" label="Host overrides (JSON)" bind:value={draft.overrideHost} {disabled} placeholder={'{"www.example.com":"staging.example.org"}'} hint="Public DNS hostnames only. Managed address restrictions still apply."/>
+          <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
+            hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
+          <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
+            hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
         </div>
       </fieldset>
       <fieldset>
@@ -60,7 +84,16 @@
     <CheckboxField hintDisplay="tooltip" label="Disable JavaScript" bind:checked={draft.disableJS} {disabled}/>
     <TextField hintDisplay="tooltip" label="User Agent override" bind:value={draft.userAgent} {disabled} maxlength={2048}/>
     <TextField hintDisplay="tooltip" label="Append to browser User Agent" bind:value={draft.agentExtra} {disabled} maxlength={2048} hint="Takes precedence over the override. Tokens: %TESTID%, %RUN%, %CACHED%, %VERSION%."/>
-    <TextAreaField hintDisplay="tooltip" label="Chrome flags" bind:value={draft.flags} {disabled} hint="Supported managed flags only, separated by commas or new lines: --disable-extensions, --disable-background-networking, --disable-renderer-backgrounding, --disable-background-timer-throttling, --disable-backgrounding-occluded-windows, --hide-scrollbars, --force-prefers-reduced-motion, --force-color-profile=srgb, --lang=en-US."/>
+    <div class="chrome-flags">
+      <FormField id={`${uid}-chrome-flags`} label="Chrome flags" hintDisplay="tooltip"
+        hint="Search supported flags and select one to add it to the configuration. Enter --lang= followed by a language value for another language. Selecting a new language or color profile replaces its previous value.">
+        <Combobox id={`${uid}-chrome-flags`} label="Chrome flags" showLabel={false} bind:value={flagSelection} bind:query={flagQuery}
+          options={flagOptions} {disabled} placeholder="Search and add a Chrome flag…" onchange={addChromeFlag}/>
+      </FormField>
+      <FilterList label="Chrome flag configuration" emptyLabel="No Chrome flags selected"
+        filters={selectedFlags.map(flag => ({ key: flag, label: flag, value: 'Enabled' }))} {disabled}
+        onRemove={flag => { draft.flags = removeTelescopeChromeFlag(draft.flags, flag); }}/>
+    </div>
     <TextAreaField hintDisplay="tooltip" label="Firefox preferences (JSON)" bind:value={draft.firefoxPrefs} {disabled} placeholder={'{"network.trr.mode":2}'} hint="Firefox only. Supported preferences cover TRR mode, tracking protection, disk/memory cache, accepted languages and color scheme."/>
   {:else}
     <Panel title="Variables" variant="nested" subtitle="Script built-ins: %URL%, %HOST%, %ORIGIN%, %TEST_ID%. Use %% for a literal percent sign. Named parameters use %name%.">
@@ -102,6 +135,9 @@
 
 <style>
   .capture-controls, .parameter, .request-options { display: grid; gap: var(--space-4); min-width: 0; }
+  .request-headers { display: grid; gap: var(--space-2); min-width: 0; }
+  .chrome-flags { display: grid; gap: var(--space-2); min-width: 0; }
+  .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
   .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .request-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
   fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }

@@ -18,6 +18,11 @@ export const CookiesSchema = z.union([z.array(CookieSchema), CookieSchema]);
 
 export const HeadersSchema = z.record(z.string(), z.string());
 
+export const SensitiveHeadersSchema = z
+  .array(z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/))
+  .max(50)
+  .transform(names => [...new Set(names.map(name => name.toLowerCase()))]);
+
 export const AuthSchema = z.object({
   username: z.string(),
   password: z.string(),

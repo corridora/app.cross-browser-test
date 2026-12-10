@@ -137,7 +137,8 @@ Set `CORRIDORA_API_URL` to the shared Corridora API origin (defaults to
 dashboard's `/login`, which defaults to `https://app.corridora.ai/login`. The
 dashboard returns the browser to the selected location with a short-lived,
 single-use sign-in code. The location stores its own host-only session cookie.
-`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. The
+`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. Profile
+opens the central `/cbt/profile` page inside the CBT product layout. The
 private standalone workspace uses the local `/cbt/login` adapter for the
 same Corridora account service.
 
@@ -169,8 +170,11 @@ the shared gateway must provide that routing. Use the same hostname consistently
 
 CBT owns its page compositions in `(app)/`. SvelteKit route adapters in
 `src/routes/` supply route data and render them. The app imports components,
-styles, and fonts from the installed `@corridora/design-system` library. CBT panel
-headers use `var(--dashboard-blue-wash)` through the shared `--panel-header-bg` token.
+styles, and fonts from the installed `@corridora/design-system` library. Panel and
+subpanel headers inherit the shared `--panel-header-bg` token, which uses `var(--info-bg)`.
+
+The Run Test workspace selector is hidden when Personal is the only choice.
+Active organization memberships add workspace choices and make the selector visible.
 
 The CBT home lede owns its composition in `(app)/product/marketing/CbtProduct.svelte`.
 Corporate and the dashboard consume that source through `$cbt-marketing`, rather
@@ -221,6 +225,10 @@ field. Expanded tab content retains the Throttling height.
 The Runs tab groups Number of runs and Enable debug logging under General,
 and Timeout and Filmstrip frame rate under Timing.
 
+Request headers use the shared `DestinationHeaders` row editor with add/remove
+controls and optional sensitive-value masking. Header rows remain in memory and
+are converted to the existing header map only when validating a run.
+
 The Requests tab groups HTTP auth, headers, cookies, and host overrides under
 Request; blocked domains and URL substrings under Blocks; and response delays
 and their delivery method under Delays.
@@ -232,6 +240,8 @@ height set by Throttling.
 Results lists start with a Filters panel and omit the separate page heading.
 The central Completed tab retains List/Grid views with a saved browser preference;
 Failed and Pending remain lists. Both Completed layouts use the same 25-row page.
+CBT page compositions omit duplicate page-heading banners. Test progress links each
+completed child run with **View result** and provides **All results** for the current workspace.
 
 ## Result report components
 

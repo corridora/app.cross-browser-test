@@ -1,6 +1,9 @@
 import { fetchLocalController, type ControllerOperation } from "./telemetry.ts";
 import { localBrowserInventory, type BrowserEnvironment } from "./browser-inventory.ts";
-import type { TelescopeDeviceProfile } from "../shared/telescope-capture-options.ts";
+import {
+  TELESCOPE_OPTIONS_VERSION,
+  type TelescopeDeviceProfile,
+} from "../shared/telescope-capture-options.ts";
 
 type ControllerEnvironment = BrowserEnvironment & {
   TELESCOPE_LOCAL_CONTROLLER_URL?: string;
@@ -30,6 +33,9 @@ const JOB_OPTIONS = new Set([
   "connectionType",
   "cpuThrottle",
   "headers",
+  "sensitiveHeaders",
+  "captureRequestBodies",
+  "captureResponseBodies",
   "cookies",
   "auth",
   "firefoxPrefs",
@@ -169,7 +175,7 @@ export async function managedAgentMetadata(
           }))
       : [];
     return {
-      optionsVersion: data.optionsVersion === 1 ? 1 : 0,
+      optionsVersion: data.optionsVersion === TELESCOPE_OPTIONS_VERSION ? TELESCOPE_OPTIONS_VERSION : 0,
       ...(typeof data.agentVersion === "string" && /^[a-zA-Z0-9.+_-]{1,80}$/.test(data.agentVersion)
         ? { agentVersion: data.agentVersion }
         : {}),

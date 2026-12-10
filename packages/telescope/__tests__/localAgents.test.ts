@@ -296,6 +296,126 @@ describe('Filesystem remote-agent execution protocol', () => {
     vi.restoreAllMocks();
   });
 
+  it('delivers marked headers to the agent without saving their values and requires re-entry for retries', async () => {
+    const agent = await register(await enroll());
+    const submitted = await call<{ jobId: string }>('/api/runs', {
+      headers: { 'idempotency-key': crypto.randomUUID() },
+      body: {
+        agentId: agent.id,
+        options: {
+          url: TARGET,
+          browser: 'chromium',
+          headers: {
+            'X-Private-Value': 'private-agent-fixture',
+            'X-Environment': 'staging',
+          },
+          auth: {
+            username: 'private-agent-user',
+            password: 'private-agent-password',
+          },
+          cookies: [
+            { name: 'session', value: 'private-agent-cookie', url: TARGET },
+          ],
+          sensitiveHeaders: [
+            'x-private-value',
+            'X-Response-Secret',
+            'Authorization',
+            'Cookie',
+          ],
+          captureResponseBodies: true,
+        },
+      },
+    });
+    expect(submitted.status).toBe(202);
+    const filename = path.join(store.metadataRoot, 'remote', 'controller.json');
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-fixture',
+    );
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-user',
+    );
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-password',
+    );
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-cookie',
+    );
+    const assigned = await claim(agent);
+    expect(assigned.options.headers).toEqual({
+      'X-Private-Value': 'private-agent-fixture',
+      'X-Environment': 'staging',
+    });
+    expect(assigned.options.captureResponseBodies).toBe(true);
+    expect(assigned.options.auth).toEqual({
+      username: 'private-agent-user',
+      password: 'private-agent-password',
+    });
+    expect(assigned.options.cookies).toEqual([
+      { name: 'session', value: 'private-agent-cookie', url: TARGET },
+    ]);
+    const event = await call('/api/agents/event', {
+      token: agent.token,
+      headers: leaseHeaders(agent, assigned),
+      body: {
+        sequence: 1,
+        executionState: 'failed',
+        error:
+          'Header private-agent-fixture and private-agent-password and private-agent-cookie rejected',
+        noArtifacts: true,
+      },
+    });
+    expect(event.status).toBe(200);
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-fixture',
+    );
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-password',
+    );
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-agent-cookie',
+    );
+    const retry = await call<{ error: string }>(
+      `/api/runs/${submitted.body.jobId}/retry`,
+      { body: {} },
+    );
+    expect(retry.status).toBe(409);
+    expect(retry.body.error).toMatch(/not saved.*new run/i);
+  });
+
+  it('interrupts queued private-header jobs after restart instead of running without their values', async () => {
+    const agent = await register(await enroll());
+    const submitted = await call<{ jobId: string }>('/api/runs', {
+      headers: { 'idempotency-key': crypto.randomUUID() },
+      body: {
+        agentId: agent.id,
+        options: {
+          url: TARGET,
+          browser: 'chromium',
+          auth: {
+            username: 'restart-private-user',
+            password: 'restart-private-password',
+          },
+          cookies: [
+            { name: 'session', value: 'restart-private-cookie', url: TARGET },
+          ],
+          sensitiveHeaders: ['Authorization', 'Cookie'],
+        },
+      },
+    });
+    expect(submitted.status).toBe(202);
+    controller.close();
+    store.close();
+    open();
+    const status = await call<JobStatus>(`/api/runs/${submitted.body.jobId}`);
+    expect(status.body.job.execution_state).toBe('interrupted');
+    const retry = await call<{ error: string }>(
+      `/api/runs/${submitted.body.jobId}/retry`,
+      { body: {} },
+    );
+    expect(retry.status).toBe(409);
+    expect(retry.body.error).toMatch(/not saved.*new run/i);
+  });
+
   it('requires administrative enrollment and keeps credentials out of durable public metadata', async () => {
     expect(
       (
