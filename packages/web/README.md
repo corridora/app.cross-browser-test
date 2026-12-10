@@ -170,8 +170,11 @@ the shared gateway must provide that routing. Use the same hostname consistently
 
 CBT owns its page compositions in `(app)/`. SvelteKit route adapters in
 `src/routes/` supply route data and render them. The app imports components,
-styles, and fonts from the installed `@corridora/design-system` library. CBT panel
-headers use `var(--dashboard-blue-wash)` through the shared `--panel-header-bg` token.
+styles, and fonts from the installed `@corridora/design-system` library. Panel and
+subpanel headers inherit the shared `--panel-header-bg` token, which uses `var(--info-bg)`.
+
+The Run Test workspace selector is hidden when Personal is the only choice.
+Active organization memberships add workspace choices and make the selector visible.
 
 The CBT home lede owns its composition in `(app)/product/marketing/CbtProduct.svelte`.
 Corporate and the dashboard consume that source through `$cbt-marketing`, rather
