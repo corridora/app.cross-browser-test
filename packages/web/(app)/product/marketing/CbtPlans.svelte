@@ -14,7 +14,8 @@
   const signupHref = new URL('/signup?product=cbt&redirect=%2Fcbt%2Flocations', 'https://app.corridora.ai/login').href;
 
   const tiers = [
-    { label: 'Free', values: ['10', '50', '60 days'] },
+    { label: 'Free', values: ['5', '25', '3 days'] },
+    { label: 'Registered', values: ['25', '100', '60 days'] },
     { label: 'Pro', values: ['100', '1,000', '13 months'] },
     { label: 'Business', values: ['500', '5,000', '13 months'] },
     { label: 'Enterprise', values: ['Contact us', 'Contact us', 'Contact us'] },
