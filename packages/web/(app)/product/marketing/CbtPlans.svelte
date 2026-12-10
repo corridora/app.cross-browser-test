@@ -8,6 +8,7 @@
   let { data }: { data: { introductoryProEnds: number | null } } = $props();
   let expiredInBrowser = $state(false);
   const introductoryPro = $derived(data.introductoryProEnds !== null && !expiredInBrowser);
+  const introductoryProTitle = 'CBT Pro plans free through March 31, 2027';
   onMount(() => { expiredInBrowser = data.introductoryProEnds !== null && Date.now() >= data.introductoryProEnds; });
 
   const signupHref = new URL('/signup?product=cbt&redirect=%2Fcbt%2Flocations', 'https://app.corridora.ai/login').href;
@@ -37,7 +38,7 @@
 />
 
 {#if introductoryPro}
-  <FeatureSection title="CBT Pro plans free through March 31, 2027"/>
+  <FeatureSection title={introductoryProTitle} highlight={introductoryProTitle}/>
 {/if}
 
 <FeatureSection
