@@ -15,6 +15,13 @@ import type { Har } from '../src/har.js';
 const har: Har = JSON.parse(
   readFileSync(new URL('../public/demo.har', import.meta.url), 'utf8'),
 );
+// Keep the full value copyable when its visual presentation has to wrap.
+const resourceUrl = new URL(har.log.entries[0]!.request.url);
+resourceUrl.searchParams.set(
+  'copy-value',
+  'A long value with spaces, & symbols and "quotes". '.repeat(12),
+);
+har.log.entries[0]!.request.url = resourceUrl.href;
 // Exercise duplicate names and HTML-sensitive values through SSR and the DOM.
 har.log.entries[0]!.request.headers.push({
   name: 'x-test',
@@ -142,7 +149,7 @@ for (const mode of ['progressive', 'interactive']) {
       await page.keyboard.press('Tab');
       expect(
         await drawer
-          .locator('.wf-copy-header')
+          .locator('.wf-copy-button')
           .first()
           .evaluate((el) => el === document.activeElement),
       ).toBe(true);
@@ -162,28 +169,101 @@ for (const mode of ['progressive', 'interactive']) {
       ).toBe(true);
     });
 
-    it('reports clipboard failure and allows retry', async () => {
+    it('copies displayed General and Timing values with the keyboard in both views', async () => {
       await page.evaluate(() => {
-        let calls = 0;
+        const target = window as unknown as { copiedValues: string[] };
+        target.copiedValues = [];
         Object.defineProperty(navigator, 'clipboard', {
           configurable: true,
           value: {
-            writeText: async () => {
-              if (++calls === 1) throw new Error('Permission denied');
+            writeText: async (text: string) => {
+              target.copiedValues.push(text);
             },
           },
         });
       });
-      await page.locator('.wf-expand').first().click();
-      const panel = page.locator('.wf-panel');
-      const copy = panel.locator('.wf-copy-header').first();
-      await copy.click();
-      expect(await copy.getAttribute('data-copy-state')).toBe('error');
-      expect(await panel.locator('[role="status"]').textContent()).toContain(
-        'Could not copy',
-      );
-      await copy.click();
-      expect(await copy.getAttribute('data-copy-state')).toBe('copied');
+      const resource = page.locator('.wf-row').first();
+      await resource.locator('.wf-expand').click();
+      let copiedCount = 0;
+      for (const view of ['inline', 'drawer']) {
+        if (view === 'drawer')
+          await resource.locator('.wf-open-drawer').click();
+        const panel =
+          view === 'inline'
+            ? resource.locator('.wf-panel')
+            : page.locator('.wf-drawer .wf-panel');
+        const values = panel.locator('.wf-info-row, .wf-timing-row');
+        expect(await panel.locator('.wf-info-row').count()).toBe(7);
+        expect(await panel.locator('.wf-timing-row').count()).toBeGreaterThan(
+          1,
+        );
+        expect(await values.first().locator('.wf-info-val').textContent()).toBe(
+          har.log.entries[0]!.request.url,
+        );
+        for (const value of await values.all()) {
+          const label = (await value
+            .locator('.wf-info-key, .wf-timing-label')
+            .textContent())!.trim();
+          const displayed = (await value
+            .locator('.wf-info-val, .wf-timing-val')
+            .textContent())!;
+          const button = value.locator('.wf-copy-value');
+          expect(await button.getAttribute('aria-label')).toBe(`Copy ${label}`);
+          await button.focus();
+          await page.keyboard.press(copiedCount % 2 === 0 ? 'Enter' : ' ');
+          await page.waitForFunction(
+            ({ expected, count }) => {
+              const copied = (window as unknown as { copiedValues: string[] })
+                .copiedValues;
+              return copied.length === count + 1 && copied[count] === expected;
+            },
+            { expected: displayed, count: copiedCount++ },
+          );
+          expect(await button.getAttribute('data-copy-state')).toBe('copied');
+          expect(await panel.locator('[role="status"]').textContent()).toBe(
+            `Copied ${label}.`,
+          );
+          expect(
+            await resource.locator('.wf-expand').getAttribute('aria-expanded'),
+          ).toBe('true');
+          if (view === 'drawer')
+            expect(await page.getByRole('dialog').isVisible()).toBe(true);
+        }
+      }
+    });
+
+    it('reports clipboard failures and allows retry for headers and values', async () => {
+      const resource = page.locator('.wf-row').first();
+      await resource.locator('.wf-expand').click();
+      for (const view of ['inline', 'drawer']) {
+        if (view === 'drawer')
+          await resource.locator('.wf-open-drawer').click();
+        const panel =
+          view === 'inline'
+            ? resource.locator('.wf-panel')
+            : page.locator('.wf-drawer .wf-panel');
+        for (const selector of ['.wf-copy-header', '.wf-copy-value']) {
+          await page.evaluate(() => {
+            let calls = 0;
+            Object.defineProperty(navigator, 'clipboard', {
+              configurable: true,
+              value: {
+                writeText: async () => {
+                  if (++calls === 1) throw new Error('Permission denied');
+                },
+              },
+            });
+          });
+          const copy = panel.locator(selector).first();
+          await copy.click();
+          expect(await copy.getAttribute('data-copy-state')).toBe('error');
+          expect(
+            await panel.locator('[role="status"]').textContent(),
+          ).toContain('Could not copy');
+          await copy.click();
+          expect(await copy.getAttribute('data-copy-state')).toBe('copied');
+        }
+      }
     });
 
     it('expands in place with Enter and collapses with Space, keeping native list semantics', async () => {
