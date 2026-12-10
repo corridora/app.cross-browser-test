@@ -175,6 +175,11 @@ CBT owns its page compositions in `(app)/`. SvelteKit route adapters in
 styles, and fonts from the installed `@corridora/design-system` library. Panel and
 subpanel headers inherit the shared `--panel-header-bg` token, which uses `var(--info-bg)`.
 
+The Planned features navigation link opens the central `/cbt/planned-features`
+page. Signed-in users can request features and upvote/downvote entries there;
+the central API stores one vote per user and feature. Combined local development
+uses isolated, in-memory feature and vote fixtures.
+
 The Run Test workspace selector is hidden when Personal is the only choice.
 Active organization memberships add workspace choices and make the selector visible.
 

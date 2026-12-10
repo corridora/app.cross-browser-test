@@ -54,6 +54,7 @@
 </script>
 
 <TelescopeChrome {active} {homeHref} runHref={page.data.runTestHref} {resultsHref} {demoHref} {account}
+  plannedFeaturesHref={runLocation ? new URL('/cbt/planned-features', resultsHref).href : 'https://app.corridora.ai/cbt/planned-features'}
   loginHref={page.data.loginHref} registrationHref={runLocation ? page.data.registrationHref : undefined} {additionalNavigation}>
   {#snippet footer()}<CorporateFooter publicBase="https://corridora.ai" productBrand/>{/snippet}
   {#snippet notice()}

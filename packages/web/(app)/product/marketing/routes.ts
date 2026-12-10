@@ -49,5 +49,6 @@ export const routes = {
   telescopeFeatures: '/cbt/features',
   telescopeDocs: '/cbt/docs',
   telescopeDemo: `${CBT_APP_BASE}/demo`,
+  telescopePlannedFeatures: `${CBT_APP_BASE}/planned-features`,
   telescopeRun: `${CBT_APP_BASE}/locations`,
 } as const;
