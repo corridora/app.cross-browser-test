@@ -1274,13 +1274,13 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await start.evaluate(button => button.closest('.run-submit-action').previousElementSibling.tagName), 'FIELDSET');
       await expandCharge.click();
       assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "0", "0", "0", "1"]);
-      const runs = page.getByRole("tabpanel", { name: "Runs", exact: true });
+      const runs = page.getByRole("tabpanel", { name: "General", exact: true });
       const throttling = page.getByRole("tabpanel", { name: "Throttling", exact: true });
       const scripting = page.getByRole("tabpanel", { name: "Scripting", exact: true });
       const summary = page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true });
       const advanced = page.locator(".advanced-settings");
       const tabs = advanced.getByRole("tablist", { name: "Advanced settings", exact: true });
-      const runsTab = tabs.getByRole("tab", { name: "Runs", exact: true });
+      const runsTab = tabs.getByRole("tab", { name: "General", exact: true });
       const throttlingTab = tabs.getByRole("tab", { name: "Throttling", exact: true });
       const scriptingTab = tabs.getByRole("tab", { name: "Scripting (Undergoing internal testing)", exact: true });
       assert.equal(await summary.getAttribute("aria-expanded"), "false");
@@ -1328,7 +1328,7 @@ test("managed operator location requires an administrator and follows capture pu
       await page.getByRole("textbox", { name: "Test name" }).fill(run.name);
       await summary.click();
       assert.deepEqual(await tabs.getByRole("tab").allTextContents(), [
-        "Runs",
+        "General",
         "Throttling",
         "Requests",
         "Browser",

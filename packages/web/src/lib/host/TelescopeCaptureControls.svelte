@@ -11,11 +11,18 @@
   import Combobox from '@corridora/design-system/components/Combobox.svelte';
   import FilterList from '@corridora/design-system/components/FilterList.svelte';
   import FormField from '@corridora/design-system/components/FormField.svelte';
+  import TelescopeCpuOptions from './TelescopeCpuOptions.svelte';
+  import { TELESCOPE_MAX_RUN_COUNT, TELESCOPE_MAX_VIEWPORT_DIMENSION, TELESCOPE_MAX_CPU_THROTTLE } from '../shared/telescope-run-options.ts';
   import { TELESCOPE_CONNECTIONS, type TelescopeDeviceProfile } from './telescope-capture-options.ts';
   import { addTelescopeChromeFlag, removeTelescopeChromeFlag, telescopeChromeFlagOptions, telescopeChromeFlags, type TelescopeCaptureDraft } from './telescope-capture-controls.ts';
-  let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false }: {
-    draft: TelescopeCaptureDraft; section: 'runs' | 'throttling' | 'requests' | 'browser' | 'scripting';
+  let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false,
+    runCount = $bindable<number | undefined>(), timeout = $bindable<number | undefined>(),
+    width = $bindable<number | undefined>(), height = $bindable<number | undefined>(),
+    cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true }: {
+    draft: TelescopeCaptureDraft; section: 'general' | 'throttling' | 'requests' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
+    runCount?: number; timeout?: number; width?: number; height?: number;
+    cpuThrottle?: number; cpuEmulationAvailable?: boolean;
   } = $props();
   const uid = $props.id();
   let flagSelection = $state('');
@@ -31,42 +38,82 @@
 </script>
 
 <div class="capture-controls">
-  {#if section === 'runs'}
-    <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={60} unit="FPS" required {disabled}
-      hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
-    <CheckboxField hintDisplay="tooltip" label="Debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
-  {:else if section === 'throttling'}
-    <SelectField hintDisplay="tooltip" label="Device" bind:value={draft.device} {disabled}
-      options={[{ value: '', label: 'Browser default' }, ...devices.map(device => ({ value: device.name, label: `${device.name} · ${device.width} × ${device.height}` }))]}
-      hint={illustrative ? 'Illustrative Playwright profiles. Emulation does not use a physical device.' : 'Installed Playwright profiles. Safari uses WebKit on Linux; emulation does not use a physical device.'}/>
-    <SelectField hintDisplay="tooltip" label="Browser Network profile" bind:value={draft.connectionType} {disabled}
-      options={[{ value: '', label: 'No throttling' }, ...TELESCOPE_CONNECTIONS.map(value => ({ value, label: value.toUpperCase() }))]}
-      hint="Chromium browser emulation. Host CPU and RAM budgets are managed by the location."/>
-  {:else if section === 'requests'}
-    <div class="request-fields">
+  {#if section === 'general'}
+    <fieldset>
+      <legend>Capture</legend>
+      <div class="capture-options">
+        <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
+          hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
+        <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
+          hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
+      </div>
+    </fieldset>
+    <div class="runs-fields">
       <fieldset>
-        <legend>Request</legend>
-        <div class="request-options">
-          <CheckboxField hintDisplay="tooltip" label="Use HTTP authentication" bind:checked={draft.authEnabled} {disabled}/>
-          {#if draft.authEnabled}<div class="fields">
-            <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
-            <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
-            <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
-          </div>{/if}
-          <div class="request-headers">
-            <div class="header-label">Request headers<Tooltip label="About request headers" content="Sent to the tested website. Sensitive headers are used during the test and omitted from stored results."/></div>
-            <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}/>
-          </div>
-          <TextAreaField hintDisplay="tooltip" label="Cookies (JSON)" bind:value={draft.cookies} {disabled} placeholder={'[{"name":"preference","value":"compact"}]'} hint="Omitted cookie scope uses each target URL."/>
-          <TextAreaField hintDisplay="tooltip" label="Host overrides (JSON)" bind:value={draft.overrideHost} {disabled} placeholder={'{"www.example.com":"staging.example.org"}'} hint="Public DNS hostnames only. Managed address restrictions still apply."/>
-          <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
-            hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
-          <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
-            hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
+        <legend>General</legend>
+        <div class="run-options">
+          <NumberField label="Number of runs" bind:value={runCount} min={1} max={TELESCOPE_MAX_RUN_COUNT} required {disabled}/>
+          <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
         </div>
       </fieldset>
       <fieldset>
-        <legend>Blocks</legend>
+        <legend>Timing</legend>
+        <div class="run-options">
+          <NumberField label="Timeout" bind:value={timeout} min={1} max={120} unit="seconds" required {disabled}/>
+          <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={10} unit="FPS" required {disabled}
+            hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
+        </div>
+      </fieldset>
+    </div>
+  {:else if section === 'throttling'}
+    <div class="throttling-fields">
+      <fieldset>
+        <legend><span class="legend-help">Viewport <Tooltip content="Each dimension overrides the device profile or browser default independently." label="About Viewport"/></span></legend>
+        <div class="viewport-fields">
+          <NumberField label="Width" bind:value={width} min={1} max={TELESCOPE_MAX_VIEWPORT_DIMENSION} unit="px" {disabled}/>
+          <NumberField label="Height" bind:value={height} min={1} max={TELESCOPE_MAX_VIEWPORT_DIMENSION} unit="px" {disabled}/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Emulation</legend>
+        <div class="emulation-fields">
+          <TelescopeCpuOptions bind:value={cpuThrottle} available={cpuEmulationAvailable} max={TELESCOPE_MAX_CPU_THROTTLE} {disabled}/>
+          <SelectField hintDisplay="tooltip" label="Device" bind:value={draft.device} {disabled}
+            options={[{ value: '', label: 'Browser default' }, ...devices.map(device => ({ value: device.name, label: `${device.name} · ${device.width} × ${device.height}` }))]}
+            hint={illustrative ? 'Illustrative Playwright profiles. Emulation does not use a physical device.' : 'Installed Playwright profiles. Safari uses WebKit on Linux; emulation does not use a physical device.'}/>
+          <SelectField hintDisplay="tooltip" label="Browser Network profile" bind:value={draft.connectionType} {disabled}
+            options={[{ value: '', label: 'No throttling' }, ...TELESCOPE_CONNECTIONS.map(value => ({ value, label: value.toUpperCase() }))]}
+            hint="Chromium browser emulation. Host CPU and RAM budgets are managed by the location."/>
+        </div>
+      </fieldset>
+    </div>
+  {:else if section === 'requests'}
+    <div class="request-fields">
+      <fieldset>
+        <legend>Authentication</legend>
+        <CheckboxField hintDisplay="tooltip" label="Use HTTP authentication" bind:checked={draft.authEnabled} {disabled}/>
+        <div class="fields">
+          <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
+          <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
+          <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Request Headers</legend>
+        <div class="request-headers">
+          <div class="header-label">Request headers<Tooltip label="About request headers" content="Sent to the tested website. Sensitive headers are used during the test and omitted from stored results."/></div>
+          <DestinationHeaders label="Request headers" bind:rows={draft.headers} {disabled} maxHeaders={50}/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Request</legend>
+        <div class="request-options">
+          <TextAreaField hintDisplay="tooltip" label="Cookies (JSON)" bind:value={draft.cookies} {disabled} placeholder={'[{"name":"preference","value":"compact"}]'} hint="Omitted cookie scope uses each target URL."/>
+          <TextAreaField hintDisplay="tooltip" label="Host overrides (JSON)" bind:value={draft.overrideHost} {disabled} placeholder={'{"www.example.com":"staging.example.org"}'} hint="Public DNS hostnames only. Managed address restrictions still apply."/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Blocking</legend>
         <div class="request-options">
           <TextAreaField hintDisplay="tooltip" label="Domains" bind:value={draft.blockDomains} {disabled} hint="Exact hostnames to block, separated by commas or new lines."/>
           <TextAreaField hintDisplay="tooltip" label="URLs" bind:value={draft.block} {disabled} hint="Request URL substring matches to block, separated by commas or new lines."/>
@@ -134,7 +181,10 @@
 </div>
 
 <style>
-  .capture-controls, .parameter, .request-options { display: grid; gap: var(--space-4); min-width: 0; }
+  .capture-controls, .parameter, .request-options, .runs-fields, .run-options, .throttling-fields, .emulation-fields, .viewport-fields, .capture-options { display: grid; gap: var(--space-4); min-width: 0; }
+  .runs-fields, .throttling-fields { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .viewport-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legend-help { display: inline-flex; align-items: center; gap: var(--space-2); }
   .request-headers { display: grid; gap: var(--space-2); min-width: 0; }
   .chrome-flags { display: grid; gap: var(--space-2); min-width: 0; }
   .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
@@ -144,5 +194,5 @@
   legend { padding-inline: var(--space-1); color: var(--ink); font-size: var(--font-size-ui); font-weight: 600; }
   .parameter { border-block-end: 1px solid var(--line); padding-block: var(--space-3); }
   button { justify-self: start; }
-  @media (max-width: 650px) { .fields { grid-template-columns: 1fr; } }
+  @media (max-width: 650px) { .fields, .viewport-fields { grid-template-columns: 1fr; } }
 </style>

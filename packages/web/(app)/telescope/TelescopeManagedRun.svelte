@@ -4,15 +4,11 @@
   import { page } from '$app/state';
   import AuthFeedback from '@corridora/design-system/components/AuthFeedback.svelte';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
-  import CheckboxField from '@corridora/design-system/components/CheckboxField.svelte';
-  import NumberField from '@corridora/design-system/components/NumberField.svelte';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import StatusBadge from '@corridora/design-system/components/StatusBadge.svelte';
   import TextField from '@corridora/design-system/components/TextField.svelte';
   import TelescopeBulkOptions from '../../src/lib/host/TelescopeBulkOptions.svelte';
-  import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
-  import TelescopeCpuOptions from '../../src/lib/host/TelescopeCpuOptions.svelte';
   import TelescopeAdvancedSettings from '../../src/lib/host/TelescopeAdvancedSettings.svelte';
   import TelescopeRunChecks from '../../src/lib/host/TelescopeRunChecks.svelte';
   import TelescopeRunCharge from '../../src/lib/host/TelescopeRunCharge.svelte';
@@ -337,43 +333,9 @@
           </ButtonGroup>
         </div>
         <TelescopeAdvancedSettings>
-          {#snippet runs()}
-            <div class="runs-fields">
-              <fieldset>
-                <legend>General</legend>
-                <div class="run-options">
-                  <NumberField label="Number of runs" bind:value={runCount} min={1} max={TELESCOPE_MAX_RUN_COUNT} required disabled={busy}/>
-                  <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={captureDraft.debug} disabled={busy} hint="Configuration credentials are excluded from debug logs."/>
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend>Timing</legend>
-                <div class="run-options">
-                  <NumberField label="Timeout" bind:value={timeout} min={1} max={120} unit="seconds" required disabled={busy}/>
-                  <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={captureDraft.frameRate} min={1} max={60} unit="FPS" required disabled={busy}
-                    hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
-                </div>
-              </fieldset>
-            </div>
-          {/snippet}
-          {#snippet throttling()}
-            <div class="throttling-fields">
-              <fieldset>
-                <legend><span class="legend-help">Viewport <Tooltip content="Each dimension overrides the device profile or browser default independently." label="About Viewport"/></span></legend>
-                <div class="viewport-fields">
-                  <NumberField label="Width" bind:value={width} min={1} max={TELESCOPE_MAX_VIEWPORT_DIMENSION} unit="px" disabled={busy}/>
-                  <NumberField label="Height" bind:value={height} min={1} max={TELESCOPE_MAX_VIEWPORT_DIMENSION} unit="px" disabled={busy}/>
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend>Emulation</legend>
-                <div class="emulation-fields">
-                  <TelescopeCpuOptions bind:value={cpuThrottle} available={cpuEmulationAvailable} max={TELESCOPE_MAX_CPU_THROTTLE} disabled={busy}/>
-                  <TelescopeCaptureControls section="throttling" bind:draft={captureDraft} devices={agent.devices} disabled={busy}/>
-                </div>
-              </fieldset>
-            </div>
-          {/snippet}
+          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout disabled={busy}/>{/snippet}
+          {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
+            bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
           {#snippet requests()}<TelescopeCaptureControls section="requests" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet browser()}<TelescopeCaptureControls section="browser" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet scripting()}
@@ -438,19 +400,14 @@
 {/if}
 
 <style>
-  form, .options, .fields, .runs-fields, .run-options, .throttling-fields, .emulation-fields, .viewport-fields, .test-progress, .progress, .run-status { display: grid; gap: var(--space-4); }
+  form, .options, .fields, .test-progress, .progress, .run-status { display: grid; gap: var(--space-4); }
   .fields { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-  p, ul { color: var(--muted); }
-  .legend-help { display: inline-flex; align-items: center; gap: var(--space-2); }
-  .viewport-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .runs-fields, .throttling-fields { grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .throttling-fields p { margin: 0; }
-  fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
+  p { color: var(--muted); }
   .options :global(.cx-tooltip:has(> .cx-tooltip-trigger)) { vertical-align: super; top: -0.4em; }
   .run-submit-action :global(button) { width: 100%; }
   .charge-note { margin-bottom: 0; }
   .target { margin: 0; overflow-wrap: anywhere; }
   .test-progress p { margin: 0; }
   .run-status :global(.badge) { justify-self: start; }
-  @media (max-width: 700px) { .fields, .viewport-fields { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) { .fields { grid-template-columns: 1fr; } }
 </style>
