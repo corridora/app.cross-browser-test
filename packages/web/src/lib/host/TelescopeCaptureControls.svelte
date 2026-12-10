@@ -39,20 +39,20 @@
 
 <div class="capture-controls">
   {#if section === 'general'}
-    <fieldset>
-      <legend>Capture</legend>
-      <div class="capture-options">
-        <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
-          hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
-        <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
-          hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
-      </div>
-    </fieldset>
     <div class="runs-fields">
       <fieldset>
-        <legend>General</legend>
+        <legend>Runs</legend>
         <div class="run-options">
           <NumberField label="Number of runs" bind:value={runCount} min={1} max={TELESCOPE_MAX_RUN_COUNT} required {disabled}/>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Capture</legend>
+        <div class="capture-options">
+          <CheckboxField hintDisplay="tooltip" label="Capture request bodies" bind:checked={draft.captureRequestBodies} {disabled}
+            hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
+          <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
+            hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
           <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
         </div>
       </fieldset>
@@ -95,7 +95,7 @@
         <div class="fields">
           <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
           <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
-          <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} {disabled} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin."/>
+          <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin. Enabled once Bulk testing is finished." disabled={true}/>
         </div>
       </fieldset>
       <fieldset>
@@ -188,7 +188,7 @@
   .request-headers { display: grid; gap: var(--space-2); min-width: 0; }
   .chrome-flags { display: grid; gap: var(--space-2); min-width: 0; }
   .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
-  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+  .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
   .request-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
   fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
   legend { padding-inline: var(--space-1); color: var(--ink); font-size: var(--font-size-ui); font-weight: 600; }
