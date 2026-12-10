@@ -304,8 +304,8 @@
   {@const savedHref = includeResult ? savedResultHref(item) : undefined}
   {@const shareHref = includeResult ? publicResultHref(item) : undefined}
   <div class="run-status">
-    <StatusBadge label={runStatusLabels[item.status]} tone={item.status === 'passed' ? 'good' : item.status === 'failed' ? 'critical' : 'neutral'}/>
-    {#if includeResult && item.publication?.status === 'pending'}<StatusBadge label="Uploading to Corridora" tone="info"/>{/if}
+    <StatusBadge label={runStatusLabels[item.status]} tone={item.status === 'passed' ? 'good' : item.status === 'failed' ? 'critical' : 'neutral'}  progress={item.status === 'running'}/>
+    {#if includeResult && item.publication?.status === 'pending'}<StatusBadge label="Uploading to Corridora" tone="info" progress={true}/>{/if}
     {#if includeResult && item.publication?.status === 'saved'}<StatusBadge label="Uploaded" tone="good"/>{/if}
     {#if savedHref}<p>{workspace ? `Saved to ${workspaceName}.` : 'Saved to your Corridora account.'}</p>{/if}
     {#if item.cancelRequested && isActive(item)}<p>Cancellation requested.</p>{/if}
