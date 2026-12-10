@@ -66,7 +66,7 @@ test('request capture privacy controls default off and preserve execution-only h
   }
   const cbtFooter = footer.getByRole('navigation', { name: 'CBT', exact: true });
   assert.equal(await cbtFooter.getByRole('link', { name: 'Docs', exact: true }).getAttribute('href'), 'https://corridora.ai/cbt/docs');
-  assert.equal(await cbtFooter.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://freebin.org/terms');
+  assert.equal(await cbtFooter.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://corridora.ai/terms');
   assert.equal(await footer.getByRole('navigation', { name: 'Company', exact: true }).getByRole('link', { name: 'Contact us', exact: true }).getAttribute('href'), 'https://corridora.ai/contact');
 
   await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');

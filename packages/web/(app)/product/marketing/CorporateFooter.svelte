@@ -19,14 +19,14 @@
       { label: 'Home', href: routes.telescopeApp },
       { label: 'Pricing', href: hrefFor('/cbt/plans') },
       { label: 'Features', href: hrefFor('/cbt/features') },
-      { label: 'Terms and Conditions', href: 'https://freebin.org/terms' },
+      { label: 'Terms and Conditions', href: 'https://corridora.ai/terms' },
       { label: 'Docs', href: hrefFor('/cbt/docs') },
     ] },
     { heading: 'Freebin', links: [
       { label: 'Home', href: 'https://freebin.org/' },
       { label: 'Pricing', href: 'https://freebin.org/pricing' },
       { label: 'Features', href: 'https://freebin.org/#capabilities' },
-      { label: 'Terms and Conditions', href: 'https://freebin.org/terms' },
+      { label: 'Terms and Conditions', href: 'https://corridora.ai/terms' },
       { label: 'Docs', href: 'https://freebin.org/docs' },
     ] },
     { heading: 'Corridora', links: [
