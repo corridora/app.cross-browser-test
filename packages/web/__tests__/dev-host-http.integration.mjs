@@ -235,7 +235,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
     await page.evaluate(() => { document.activeElement?.blur(); });
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'runs-desktop.png'), fullPage: true });
   }
-  assert.equal(await page.getByRole('tab', { name: 'Scripting (coming soon)', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('tab', { name: 'Scripting (Undergoing internal testing)', exact: true }).isDisabled(), true);
   await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
   await page.getByRole('group', { name: 'Emulation', exact: true }).waitFor();
   const throttlingFieldsets = page.locator('.throttling-fields > fieldset');

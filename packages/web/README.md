@@ -125,7 +125,9 @@ The shared design-system controls put Lighthouse, repeat view, and public sharin
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **#runs**, **Throttling**,
 **Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
-with **Coming soon** tooltips. Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emulation** fieldset. The
+with **Undergoing internal testing** and **In development** tooltips, respectively.
+Lighthouse is disabled with an **Undergoing internal testing** tooltip.
+Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emulation** fieldset. The
 charge panel totals repetitions, repeat views, and Lighthouse audits before
 submission. It sits below the setup options with **Run test** in its header.
 Advanced settings use a

@@ -20,20 +20,21 @@
     { id: 'throttling', label: 'Throttling', content: throttling, disabled: false },
     ...(requests ? [{ id: 'requests', label: 'Requests', content: requests, disabled: false }] : []),
     ...(browser ? [{ id: 'browser', label: 'Browser', content: browser, disabled: false }] : []),
-    { id: 'scripting', label: 'Scripting', ariaLabel: 'Scripting (coming soon)', content: scripting, disabled: true },
-    ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: 'Bulk testing (coming soon)', content: bulk, disabled: true }] : []),
+    { id: 'scripting', label: 'Scripting', ariaLabel: 'Scripting (Undergoing internal testing)', unavailableHint: 'Undergoing internal testing', content: scripting, disabled: true },
+    ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: 'Bulk testing (In development)', unavailableHint: 'In development', content: bulk, disabled: true }] : []),
   ]);
   let activeTab = $state('runs');
   let expanded = $state(false);
-  let comingSoonAnchor = $state<HTMLButtonElement | null>(null);
-  let comingSoonOpen = $state(false);
+  let unavailableAnchor = $state<HTMLButtonElement | null>(null);
+  let unavailableOpen = $state(false);
+  const unavailableHint = $derived(tabs.find(tab => unavailableAnchor?.id === `${idPrefix}-tab-${tab.id}`)?.unavailableHint ?? '');
   let revealingInvalid = false;
 
   // Use tab-bar hover events to show help for native disabled buttons.
-  function showComingSoon(event: Event) {
+  function showUnavailable(event: Event) {
     if (!(event.target instanceof Element) || event.target.closest('[role="tooltip"]')) return;
-    comingSoonAnchor = event.target.closest<HTMLButtonElement>('[role="tab"]:disabled');
-    comingSoonOpen = Boolean(comingSoonAnchor);
+    unavailableAnchor = event.target.closest<HTMLButtonElement>('[role="tab"]:disabled');
+    unavailableOpen = Boolean(unavailableAnchor);
   }
 
   function revealInvalid(event: Event) {
@@ -53,11 +54,11 @@
 <div class="advanced-settings" oninvalidcapture={revealInvalid}>
   <SubPanel title="Advanced settings" collapsible bind:expanded>
   <div class="settings">
-    <div class="advanced-tabs" role="presentation" onpointerover={showComingSoon}
-      onpointerleave={() => comingSoonOpen = false} onfocusin={showComingSoon}
-      onfocusout={() => comingSoonOpen = false}>
+    <div class="advanced-tabs" role="presentation" onpointerover={showUnavailable}
+      onpointerleave={() => unavailableOpen = false} onfocusin={showUnavailable}
+      onfocusout={() => unavailableOpen = false}>
       <Tabs {tabs} bind:value={activeTab} label="Advanced settings" {idPrefix} externalPanels/>
-      <Tooltip content="Coming soon" anchorElement={comingSoonAnchor} bind:open={comingSoonOpen} trigger={emptyTrigger}/>
+      <Tooltip content={unavailableHint} anchorElement={unavailableAnchor} bind:open={unavailableOpen} trigger={emptyTrigger}/>
     </div>
     <div class="tab-panels">
       {#each tabs as tab (tab.id)}
