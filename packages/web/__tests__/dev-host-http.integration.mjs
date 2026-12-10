@@ -60,10 +60,14 @@ test('request capture privacy controls default off and preserve execution-only h
   await page.getByRole('button', { name: 'Essential only', exact: true }).click();
   await privacy.waitFor({ state: 'hidden' });
   const footer = page.locator('footer');
-  assert.deepEqual(await footer.getByRole('navigation').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), ['CBT', 'Resources', 'Company']);
-  assert.equal(await footer.getByRole('link', { name: 'Docs', exact: true }).getAttribute('href'), 'https://corridora.ai/cbt/docs');
-  assert.equal(await footer.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://freebin.org/terms');
-  assert.equal(await footer.getByRole('link', { name: 'Demo report', exact: true }).count(), 1);
+  assert.deepEqual(await footer.getByRole('navigation').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))), ['CBT', 'Freebin', 'Corridora', 'Company']);
+  for (const product of ['CBT', 'Freebin']) {
+    assert.deepEqual(await footer.getByRole('navigation', { name: product, exact: true }).getByRole('link').allTextContents(), ['Home', 'Pricing', 'Features', 'Terms and Conditions', 'Docs']);
+  }
+  const cbtFooter = footer.getByRole('navigation', { name: 'CBT', exact: true });
+  assert.equal(await cbtFooter.getByRole('link', { name: 'Docs', exact: true }).getAttribute('href'), 'https://corridora.ai/cbt/docs');
+  assert.equal(await cbtFooter.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://freebin.org/terms');
+  assert.equal(await footer.getByRole('navigation', { name: 'Company', exact: true }).getByRole('link', { name: 'Contact us', exact: true }).getAttribute('href'), 'https://corridora.ai/contact');
 
   await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
