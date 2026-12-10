@@ -1,5 +1,6 @@
 <script module lang="ts">
-  export const TELESCOPE_RUN_HREF = 'https://app.corridora.ai/cbt/locations';
+  import { routes, CORPORATE_ORIGIN } from '../../../(app)/product/marketing/routes.ts';
+  export const TELESCOPE_RUN_HREF = routes.telescopeRun;
 </script>
 
 <script lang="ts">
@@ -14,7 +15,7 @@
   let {
     active, account, loginHref, registrationHref, notice, children, footer,
     homeHref = '/cbt', runHref = TELESCOPE_RUN_HREF, resultsHref = '/cbt/results', demoHref,
-    publicBase = 'https://corridora.ai', fullWidth = false, additionalNavigation = [],
+    publicBase = CORPORATE_ORIGIN, fullWidth = false, additionalNavigation = [],
   }: {
     active?: 'home' | 'run' | 'results' | 'demo' | 'docs' | 'plans' | 'features';
     account?: ComponentProps<typeof AccountMenu>['account'];

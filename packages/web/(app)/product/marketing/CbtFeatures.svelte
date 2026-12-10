@@ -5,7 +5,8 @@
   import MarketingActions from '@corridora/design-system/components/MarketingActions.svelte';
   import MarketingHero from '@corridora/design-system/components/MarketingHero.svelte';
   import PricingTable from '@corridora/design-system/components/PricingTable.svelte';
-  const TELESCOPE_DEMO_HREF = 'https://app.corridora.ai/cbt/demo';
+  import { routes } from './routes.ts';
+  const TELESCOPE_DEMO_HREF = routes.telescopeDemo;
   import summaryPreview from './results-summary.png';
   import { agentComparison, resultComparison } from './telescope-comparison.ts';
   import TelescopeApiMigration from './TelescopeApiMigration.svelte';
