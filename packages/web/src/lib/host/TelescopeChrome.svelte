@@ -37,6 +37,7 @@
     { label: 'Run Test', href: runHref, current: active === 'run' },
     { label: 'Results', href: resultsHref, current: active === 'results' },
     ...(demoHref ? [{ label: 'Demo', href: demoHref, current: active === 'demo' }] : []),
+    { label: 'Pricing', href: `${publicBase}/cbt/plans`, current: active === 'plans' },
     { label: 'Docs', href: `${publicBase}/cbt/docs`, current: active === 'docs' },
     ...additionalNavigation,
   ]);
