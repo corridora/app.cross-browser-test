@@ -41,7 +41,8 @@
 <MarketingHero titleLines={['See how your', 'page loads.']} highlight="page loads"
   descriptionLines={[description]} {actions}
   breadcrumb={[{ label: 'Corridora', href: publicHref('/') }, { label: 'Cross Browser Test (CBT)' }]}
-  foundationItems={['Real browser captures', 'Request-level detail', 'Built on Telescope by Cloudflare']}>
+  foundationItems={['Real browser captures', 'Request-level detail', 'Built on Telescope by Cloudflare']}
+  eyebrow="BETA">
   {#snippet visual()}
     <EvidencePanel label="Request waterfall" tag="Real browser capture" title="Where did the time go?"
       observation="Root document request is blocking later requests.">
