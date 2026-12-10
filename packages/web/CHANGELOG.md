@@ -1,5 +1,52 @@
 # @corridora/crossbrowsertest.web
 
+## 0.0.3
+
+### Patch Changes
+
+- 97fc541: Use the shared collapsible subpanel for Run Test advanced settings.
+- 97fc541: Use the dashboard blue wash token for CBT panel header backgrounds.
+- df4c99d: Order Browser settings with Disable JavaScript first, followed by User Agent override, appended User Agent, Chrome flags, and Firefox preferences.
+- 02cf65c: Keep the CBT product composition and waterfall asset in CBT, consumed directly by corporate and the dashboard.
+- 7a193e6: Select supported Chrome flags from a searchable combobox and manage the configuration with removable pills. Language and color profile choices replace their previous values.
+- 57e02fc: Move Run charges into a collapsed final Test setup subpanel and place the full-width Run test action directly under Extra.
+- df0c047: Disable the Scripting and Bulk testing tabs and explain their availability with Coming soon tooltips.
+- 9bf18a0: Cover Completed-only List/Grid switching, saved layout preference, comparison selection, pagination, and responsive grid cards in the local browser checks.
+- 0b04f6b: Use the shared destination header row editor for CBT request headers.
+- 39c2721: Preserve the development account when opening the demo and verify direct sample-report access without a separate demo sign-in.
+- 34210bb: Handle repeated dev launches without duplicate servers and report occupied ports before starting either app.
+- 05eeb57: Group CPU slowdown, Device, and Browser Network profile in an Emulation fieldset on the Throttling tab.
+- fe631d2: Shorten the run setup URL label and group its extra options in a fieldset with tooltip help.
+
+  Remove the agent package version and upload destination fields from the runs tab.
+
+- cd7e70d: Explain filmstrip frames per second beside the Run Test frame rate control.
+- 97fc541: Remove the redundant product eyebrow from the CBT home lede.
+- 97fc541: Arrange Extra options inline across Test setup and raise label help icons to superscript positions.
+- b93c52e: Place Viewport and Emulation beside each other on the Throttling tab, stacking them on narrow screens.
+- 3538d1a: Show Run Test setup notes through Tooltip components beside their labels.
+- 86971ed: Make the default development command serve the live site's central CBT pages and managed Run Test form with isolated local fixture data.
+- 02cf65c: Own public CBT features, plans, comparison data, and plan metadata in product page components reused by corporate.
+- 97fc541: Replace the home page's illustrative waterfall with a screenshot of recorded Chromium requests.
+- 501e42f: Add a first/repeat-view development report and browser coverage for artifact caching, stable report tabs, header loading progress, per-page Insights, and journey capture details.
+- f240b63: Move HTTP authentication to the top of Requests and show its controls without a nested panel.
+- 97fc541: Group Requests options into Request, Blocks, and Delays fieldsets.
+- dbbc408: Start the standalone results list with Filters and remove its separate page heading.
+- 83f09c3: Simplify test progress navigation and remove duplicate page headings while preserving scoped result links.
+- 213f97b: Add opt-in Test Results fixtures and browser checks for tabs, fixed choices, URL-only filtering, time ranges, 25-row pages, and private/public report sharing confirmation.
+- 97fc541: Rename the run charge subpanel to Run count breakdown and show the calculated total runs in its header.
+- 97fc541: Remove the separate page heading from Run Test.
+- 21b0cda: Move Run charge below the setup options with Run test in its header, and style Advanced settings as a subpanel whose tabs retain the Throttling height.
+
+  Refresh the design-system package from source revision 98052b4.
+
+- 1a52b24: Use consistent vertical spacing throughout Test progress, including grouped runs.
+- 437e8ba: Rename the run-count tab to Runs and group run count/debug logging under General and timeout/frame rate under Timing.
+- f4030f2: Rename the run settings tab to #runs.
+- 97fc541: Stack Advanced settings fieldsets vertically across Runs, Throttling, and Requests.
+- Updated dependencies [ef0cd9f]
+  - @corridora/waterfall@0.1.3
+
 ## 0.0.2
 
 ### Patch Changes
