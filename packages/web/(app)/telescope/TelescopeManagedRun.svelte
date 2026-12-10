@@ -430,7 +430,7 @@
           <button type="button" disabled={busy} onclick={cancel}>{groupedRuns.length ? 'Cancel unfinished runs' : 'Cancel run'}</button>
         {/if}
         {#if error && !loading}<button type="button" disabled={busy} onclick={checkStatus}>Check again</button>{/if}
-        {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View saved result</a>{/if}
+        {#if savedHref}<a href={savedHref} data-tone="primary" data-sveltekit-reload>View result</a>{/if}
         <a href={resultsHref}>All results</a>
       </ButtonGroup>
     </div>
