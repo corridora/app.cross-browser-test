@@ -30,6 +30,7 @@
     { heading: common.footerCompanyHeading, links: [
       { label: common.pageLabels.about, href: routes.about },
       { label: common.pageLabels.blog, href: routes.blog },
+      { label: 'Terms and Conditions', href: 'https://freebin.org/terms' },
     ] },
   ].map(column => ({ ...column, links: column.links.filter(link => isLiveHref(link.href))
     .map(link => ({ ...link, href: hrefFor(link.href) })) })).filter(column => column.links.length > 0));
