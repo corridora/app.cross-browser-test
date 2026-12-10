@@ -5,8 +5,8 @@
   import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
 
-  let { runs, throttling, scripting, bulk, requests, browser }: {
-    runs: Snippet;
+  let { general, throttling, scripting, bulk, requests, browser }: {
+    general: Snippet;
     throttling: Snippet;
     scripting: Snippet;
     bulk?: Snippet;
@@ -16,14 +16,14 @@
 
   const idPrefix = $props.id();
   const tabs = $derived([
-    { id: 'runs', label: 'Runs', content: runs, disabled: false },
+    { id: 'general', label: 'General', content: general, disabled: false },
     { id: 'throttling', label: 'Throttling', content: throttling, disabled: false },
     ...(requests ? [{ id: 'requests', label: 'Requests', content: requests, disabled: false }] : []),
     ...(browser ? [{ id: 'browser', label: 'Browser', content: browser, disabled: false }] : []),
     { id: 'scripting', label: 'Scripting', ariaLabel: 'Scripting (Undergoing internal testing)', unavailableHint: 'Undergoing internal testing', content: scripting, disabled: true },
     ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: 'Bulk testing (In development)', unavailableHint: 'In development', content: bulk, disabled: true }] : []),
   ]);
-  let activeTab = $state('runs');
+  let activeTab = $state('general');
   let expanded = $state(false);
   let unavailableAnchor = $state<HTMLButtonElement | null>(null);
   let unavailableOpen = $state(false);

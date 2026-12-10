@@ -123,7 +123,7 @@ the scheduler always enforces the current plan allowance when accepting work.
 
 The shared design-system controls put Lighthouse, repeat view, and public sharing
 in an **Extra** fieldset below the URL, with their descriptions available through
-question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **#runs**, **Throttling**,
+question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,
 **Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
 with **Undergoing internal testing** and **In development** tooltips, respectively.
 Lighthouse is disabled with an **Undergoing internal testing** tooltip.
@@ -231,16 +231,20 @@ Advanced settings uses the shared collapsible SubPanel component, starts
 collapsed, and opens the appropriate tab when form validation finds an invalid
 field. Expanded tab content retains the Throttling height.
 
-The Runs tab groups Number of runs and Enable debug logging under General,
-and Timeout and Filmstrip frame rate under Timing.
+The General tab groups request/response body capture under Capture, Number of
+runs and Enable debug logging under General, and Timeout and Filmstrip frame
+rate under Timing. `TelescopeCaptureControls` renders these fields and the
+Throttling fields, with bindings back to the managed form's state for validation,
+run charging, and submission. Installed device profiles come from the location.
 
 Request headers use the shared `DestinationHeaders` row editor with add/remove
 controls and optional sensitive-value masking. Header rows remain in memory and
 are converted to the existing header map only when validating a run.
 
-The Requests tab groups HTTP auth, headers, cookies, and host overrides under
-Request; blocked domains and URL substrings under Blocks; and response delays
-and their delivery method under Delays.
+The Requests tab groups HTTP auth under Authentication, headers under Request
+Headers, cookies and host overrides under Request, blocked domains and URL
+substrings under Blocking, and response delays and their delivery method under
+Delays. Request and response body capture are configured in General.
 
 All Advanced settings fieldsets stack vertically, including General/Timing,
 Viewport/Emulation, and Request/Blocks/Delays. The expanded tabs retain the shared
