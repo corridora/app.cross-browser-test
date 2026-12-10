@@ -7,6 +7,7 @@
   import TelescopeOperations from './TelescopeOperations.svelte';
   import TelescopeLocal from './TelescopeLocal.svelte';
   import TelescopeManagedRun from './TelescopeManagedRun.svelte';
+  import CbtBetaNotice from '../product/marketing/CbtBetaNotice.svelte';
   import { useTelescope } from './workspace.svelte.ts';
 
   const workspace = useTelescope();
@@ -26,6 +27,10 @@
 </script>
 
 <svelte:head><title>{title} — Cross Browser Test (CBT) — Corridora</title></svelte:head>
+
+{#if selectingLocation || view === 'run'}
+  <CbtBetaNotice />
+{/if}
 
 {#if page.data.localControllerEnabled && view === 'results' && id && workspace.isBrowserResult(id) && result}
   <TelescopeReport {result}/>

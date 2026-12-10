@@ -212,7 +212,8 @@ in browser storage; the current sample records reset on reload or with **Reset
 Cross Browser Test (CBT) data**. Example empty and unavailable states use `_state=empty` and
 `_state=error` on Cross Browser Test (CBT) subpages.
 
-Run Test begins with Test setup and omits the separate page heading.
+Run Test and location selection show a shared header: **Test runs are free during
+the Beta period**. Test setup follows the header on Run Test.
 
 Run count breakdown shows the calculated total runs in its header and is the
 last subpanel inside Test setup and starts collapsed; invalid
