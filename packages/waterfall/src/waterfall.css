@@ -1077,13 +1077,14 @@ waterfall-chart:not(:defined) .wf-filters .wf-filter-btn:first-child {
   vertical-align: top;
   word-break: break-all;
   color: var(--wf-text);
+  white-space: pre-wrap;
 }
 .wf-headers-table td:first-child {
   width: 38%;
   color: var(--wf-muted);
   font-weight: 500;
   padding-right: 0.625rem;
-  white-space: nowrap;
+  white-space: prewrap;
   word-break: normal;
 }
 
