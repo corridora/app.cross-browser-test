@@ -1,23 +1,55 @@
-# Cross Browser Test (CBT) UI
+# Corridora Cross Browser Test — Web UI
 
-Cross Browser Test (CBT) is a SvelteKit application built on Telescope by Cloudflare. The app
-keeps Corridora's components, typography, theme tokens, forms, tables, metric
-cards, and HAR waterfall. It contains only the Cross Browser Test (CBT) workspace and its page
-directory.
+This package is the SvelteKit web application distributed by Corridora for
+Cross Browser Test (CBT). It combines Corridora's components, account integration,
+and page compositions with browser-testing and report functionality derived from
+[Telescope by Cloudflare](https://github.com/cloudflare/telescope). The original
+Telescope packages and repository are the work of Cloudflare and the upstream
+contributors. Corridora maintains this fork and its changes; upstream attribution
+is preserved in [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
-From the repository root, install released dependencies and start development:
+The UI uses Corridora's typography, theme tokens, forms, tables, metric cards,
+and the shared HAR waterfall. Source paths and APIs that retain the Telescope
+name identify the existing integration contracts.
+
+Start development from `packages/web` with `npm run dev`, or from the repository
+root with `npm run dev -w packages/web`. Open `http://127.0.0.1:5173/cbt`.
+The dev host serves the same central CBT landing, location selector, and results
+components as the live site from the sibling `app.corridora/src/web/dash` checkout.
+It mounts this package's current managed Run Test form at
+`/cbt/locations/local/run`, with normal Vite hot reload. `/cbt/run` redirects there.
+
+Install dependencies in both applications first:
 
 ```sh
 npm ci --ignore-scripts
-npm run build -w packages/waterfall
+npm ci --prefix ../app.corridora/src/web/dash
 npm run dev -w packages/web
 ```
 
-Open `http://localhost:5173/cbt`. The app root redirects to `/cbt`;
-`/preview` lists the workspace pages and resource-state examples. Its **Test run
-result** entry opens `/preview/cbt/result`, a single completed sample run
-with all report tabs. This local design example uses illustrative data. The
-public hosted demo opens the Corridora demo dashboard. [CBT demo](https://app.corridora.ai/cbt/demo)
+Set `CBT_DASHBOARD_PATH` to the dashboard directory if the checkout is elsewhere.
+`npm run dev -- --port 5180` selects another local port; `--open` opens the site.
+Starting it again reports the existing CBT server without launching duplicate
+apps. If a different app owns the port, the command reports that conflict before
+startup and gives the command for choosing another port.
+Node and OpenSSL are required. Both Vite servers and the fixture API listen only
+on loopback. The API uses a temporary local certificate trusted only by the dev
+processes. The dev host supplies a local developer identity, empty saved history,
+and sample quota. Set `CBT_DEV_HISTORY_FIXTURES=true` to populate all three Test
+Results tabs with local sample rows for filter and pagination review, plus a
+private report at `/cbt/results/2026_12_08_12_00_00_00000000-0000-4000-8000-000000000901?view=owner`
+for reviewing the Share confirmation. Visibility changes stay in fixture memory. The report ending in `000000000902`
+provides first/repeat views for reviewing retained headers, cached artifacts,
+per-page Insights, journey details, and stable tab layouts. Submissions show an explicit fixture message; no browser tests
+are executed or submitted to production. Stopping the command stops its child
+servers and removes the temporary certificate.
+
+`npm run dev:standalone` retains the isolated app and legacy design preview for
+controller/auth integration work. Its `/preview/cbt/result` route renders one
+synthetic report without a browser runner. Use production configuration with
+this standalone command when working against a local controller.
+Run `npm run test:dev:routes -w packages/web` to check the combined development
+host in Chrome, including page navigation, assets, field help, and fixture isolation.
 
 Build and run the production app:
 
@@ -90,18 +122,23 @@ refresh every 30 seconds and on focus. An unavailable balance stays unknown;
 the scheduler always enforces the current plan allowance when accepting work.
 
 The shared design-system controls put Lighthouse, repeat view, and public sharing
-below the URL. Advanced settings have **# runs**, **Throttling**, **Scripting**,
-and **Bulk testing** tabs. CPU slowdown uses an explicit nested panel. The script
-text spans the full panel width; **Add step** opens a dialog and commits only a
-valid confirmed action. The charge panel includes every URL, repetition, repeat
-view, scripted navigation, and Lighthouse audit before submission.
+in an **Extra** fieldset below the URL, with their descriptions available through
+question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **#runs**, **Throttling**,
+**Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
+with **Coming soon** tooltips. Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emulation** fieldset. The
+charge panel totals repetitions, repeat views, and Lighthouse audits before
+submission. It sits below the setup options with **Run test** in its header.
+Advanced settings use a
+collapsible subpanel; all tabs keep the Throttling tab's height, with longer
+content scrolling inside the panel.
 
 Set `CORRIDORA_API_URL` to the shared Corridora API origin (defaults to
 `http://127.0.0.1:3001`). Hosted run locations send sign-in to the configured
 dashboard's `/login`, which defaults to `https://app.corridora.ai/login`. The
 dashboard returns the browser to the selected location with a short-lived,
 single-use sign-in code. The location stores its own host-only session cookie.
-`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. The
+`CORRIDORA_DASHBOARD_URL` also supplies the account menu destinations. Profile
+opens the central `/cbt/profile` page inside the CBT product layout. The
 private standalone workspace uses the local `/cbt/login` adapter for the
 same Corridora account service.
 
@@ -133,7 +170,22 @@ the shared gateway must provide that routing. Use the same hostname consistently
 
 CBT owns its page compositions in `(app)/`. SvelteKit route adapters in
 `src/routes/` supply route data and render them. The app imports components,
-styles, and fonts from the installed `@corridora/design-system` library.
+styles, and fonts from the installed `@corridora/design-system` library. Panel and
+subpanel headers inherit the shared `--panel-header-bg` token, which uses `var(--info-bg)`.
+
+The Run Test workspace selector is hidden when Personal is the only choice.
+Active organization memberships add workspace choices and make the selector visible.
+
+The CBT home lede owns its composition in `(app)/product/marketing/CbtProduct.svelte`.
+Corporate and the dashboard consume that source through `$cbt-marketing`, rather
+than maintaining separate compositions. CBT also owns `CbtFeatures.svelte`,
+`CbtPlans.svelte`, comparison data, and public plan metadata in that directory.
+Corporate imports those components for its CBT routes. Edit product details in
+CBT first; corporate supplies only its routing and host links. The waterfall image is imported from
+`(app)/product/marketing/request-waterfall.png` and bundled by each host. It shows the
+shared waterfall renderer populated with an actual Chromium 149 page load of
+`https://app.corridora.ai/cbt` captured December 8, 2026. The image shows the first
+requests from that 55-request capture; it is not a performance benchmark.
 
 ## Local preview pages and sample behavior
 
@@ -157,6 +209,39 @@ Report tabs and result filters use URL state. The list/grid preference is saved
 in browser storage; the current sample records reset on reload or with **Reset
 Cross Browser Test (CBT) data**. Example empty and unavailable states use `_state=empty` and
 `_state=error` on Cross Browser Test (CBT) subpages.
+
+Run Test begins with Test setup and omits the separate page heading.
+
+Run count breakdown shows the calculated total runs in its header and is the
+last subpanel inside Test setup and starts collapsed; invalid
+charge settings expand it to show the error. Run test spans the width of the Extra
+fieldset directly beneath it. Extra spans Test setup, with its checkboxes arranged
+inline and wrapping as needed on narrow screens. Label help icons appear as superscripts.
+
+Advanced settings uses the shared collapsible SubPanel component, starts
+collapsed, and opens the appropriate tab when form validation finds an invalid
+field. Expanded tab content retains the Throttling height.
+
+The Runs tab groups Number of runs and Enable debug logging under General,
+and Timeout and Filmstrip frame rate under Timing.
+
+Request headers use the shared `DestinationHeaders` row editor with add/remove
+controls and optional sensitive-value masking. Header rows remain in memory and
+are converted to the existing header map only when validating a run.
+
+The Requests tab groups HTTP auth, headers, cookies, and host overrides under
+Request; blocked domains and URL substrings under Blocks; and response delays
+and their delivery method under Delays.
+
+All Advanced settings fieldsets stack vertically, including General/Timing,
+Viewport/Emulation, and Request/Blocks/Delays. The expanded tabs retain the shared
+height set by Throttling.
+
+Results lists start with a Filters panel and omit the separate page heading.
+The central Completed tab retains List/Grid views with a saved browser preference;
+Failed and Pending remain lists. Both Completed layouts use the same 25-row page.
+CBT page compositions omit duplicate page-heading banners. Test progress links each
+completed child run with **View result** and provides **All results** for the current workspace.
 
 ## Result report components
 
@@ -254,8 +339,8 @@ passes a live choice guard and expiry deadline to enforce validity at export.
 
 The managed form composes design-system `TelescopeCaptureControls`,
 `TelescopeAdvancedSettings`, script editor, CPU and quota controls. Requests and
-Browser tabs supplement runs, throttling, scripting and bulk. Agent version and
-device profiles come from bounded loopback health metadata; no controller token
+Browser tabs supplement runs, throttling, scripting and bulk. Device profiles
+come from bounded loopback health metadata; no controller token
 or host details reach the browser. Private settings stay in component memory,
 then the authenticated central queue, without browser-local persistence.
 

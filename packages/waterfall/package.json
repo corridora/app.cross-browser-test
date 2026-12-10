@@ -1,6 +1,6 @@
 {
   "name": "@corridora/waterfall",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "HAR waterfall chart as a framework-free web component",
   "type": "module",
   "main": "./dist/index.js",
@@ -13,7 +13,12 @@
       "default": "./dist/index.js"
     },
     "./waterfall.js": "./dist/waterfall.js",
-    "./waterfall.css": "./dist/waterfall.css"
+    "./waterfall.css": "./dist/waterfall.css",
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js",
+      "default": "./dist/render.js"
+    }
   },
   "bin": {
     "waterfall": "./dist/cli.js"
@@ -40,7 +45,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "clean": "rm -rf dist dist-demo node_modules"
+    "clean": "rm -rf dist dist-demo node_modules",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "playwright": "^1.61.1",
@@ -56,7 +62,7 @@
     "custom-element",
     "performance"
   ],
-  "author": "Cloudflare Inc.",
+  "author": "Corridora Inc.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

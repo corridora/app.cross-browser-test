@@ -21,8 +21,12 @@ import { z } from 'zod';
 
 import { getPackageVersion } from './packageVersion.js';
 import { normalizeCLIConfig } from './config.js';
-import { ScenarioManifestSchema } from './contracts.js';
+import { ScenarioManifestSchema, TestIdSchema } from './contracts.js';
 import { DEFAULT_OPTIONS } from './defaultOptions.js';
+import {
+  captureWorkerStopped,
+  removeTemporaryCapture,
+} from './captureTemporaryFiles.js';
 import { listTrustedScripts, resolveTrustedScript } from './scriptRegistry.js';
 import { isAllowedBrowserURL } from './agentBrowserProxy.js';
 import type {
@@ -656,6 +660,7 @@ export async function startAgent(options: AgentOptions): Promise<void> {
             resultPath,
             result.testId,
             fallbackState,
+            child.pid,
           )
         : fallbackState;
     if (!resultPath || !existsSync(path.join(resultPath, 'config.json'))) {
@@ -778,6 +783,8 @@ export async function startAgent(options: AgentOptions): Promise<void> {
               const executionState = await finalizeAbandonedCapture(
                 capturePath,
                 capture.name,
+                'interrupted',
+                abandoned.workerPid,
               );
               await saveSpool(directory, {
                 ...abandoned,
@@ -883,7 +890,14 @@ async function finalizeAbandonedCapture(
   root: string,
   testId: string,
   outcome: z.infer<typeof Spool>['executionState'] = 'interrupted',
+  workerPid?: number,
 ): Promise<z.infer<typeof Spool>['executionState']> {
+  if (
+    captureWorkerStopped(workerPid) &&
+    TestIdSchema.safeParse(testId).success &&
+    path.basename(root) === testId
+  )
+    removeTemporaryCapture(path.dirname(root), testId);
   let previous: Record<string, unknown> = {};
   try {
     previous = z

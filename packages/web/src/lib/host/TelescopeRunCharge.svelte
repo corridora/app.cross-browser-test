@@ -1,14 +1,17 @@
 <script lang="ts">
-  import Panel from '@corridora/design-system/components/Panel.svelte';
+  import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   let { charge, count = 1, workspaceName = 'Personal', error = '' }: {
     charge: { tests: number; repeatViews: number; navigations: number; audits?: number; total: number };
     count?: number;
     workspaceName?: string;
     error?: string;
   } = $props();
+  const totalRuns = $derived(charge.total * count);
+  let expanded = $state(false);
+  $effect(() => { if (error) expanded = true; });
 </script>
 
-<Panel title="Run charge" variant="nested">
+<SubPanel title={`Run count breakdown (${totalRuns} ${totalRuns === 1 ? 'run' : 'runs'})`} collapsible bind:expanded subtitle={`When queued, the test reserves these units from the daily and monthly limits for ${workspaceName}, even if a step fails or is skipped.`}>
   {#if error}<p role="status">{error}</p>
   {:else}
     <dl class="charge-breakdown" aria-live="polite">
@@ -16,11 +19,10 @@
       <div><dt>Repeat views</dt><dd>{charge.repeatViews * count}</dd></div>
       <div><dt>Scripted navigations</dt><dd>{charge.navigations * count}</dd></div>
       <div><dt>Lighthouse audits</dt><dd>{(charge.audits ?? 0) * count}</dd></div>
-      <div><dt>Total run units</dt><dd>{charge.total * count}</dd></div>
+      <div><dt>Total run units</dt><dd>{totalRuns}</dd></div>
     </dl>
-    <p>When queued, the test reserves these units from the daily and monthly limits for {workspaceName}, even if a step fails or is skipped.</p>
   {/if}
-</Panel>
+</SubPanel>
 
 <style>
   .charge-breakdown { display: grid; gap: var(--space-3); margin: 0; }

@@ -1029,6 +1029,18 @@ waterfall-chart:not(:defined) .wf-filters .wf-filter-btn:first-child {
   max-width: 62%;
   font-variant-numeric: tabular-nums;
 }
+.wf-copyable-value {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 62%;
+}
+.wf-copyable-value > .wf-info-val {
+  min-width: 0;
+  max-width: none;
+}
 
 .wf-timing-row {
   display: flex;
@@ -1077,13 +1089,14 @@ waterfall-chart:not(:defined) .wf-filters .wf-filter-btn:first-child {
   vertical-align: top;
   word-break: break-all;
   color: var(--wf-text);
+  white-space: pre-wrap;
 }
 .wf-headers-table td:first-child {
   width: 38%;
   color: var(--wf-muted);
   font-weight: 500;
   padding-right: 0.625rem;
-  white-space: nowrap;
+  white-space: pre-wrap;
   word-break: normal;
 }
 
@@ -1154,10 +1167,10 @@ waterfall-chart:not(:defined) .wf-filters .wf-filter-btn:first-child {
   padding-left: 0.25rem;
   text-align: right;
 }
-.wf-copy-header[data-copy-state='copied'] {
+.wf-copy-button[data-copy-state='copied'] {
   color: var(--wf-success);
 }
-.wf-copy-header[data-copy-state='error'] {
+.wf-copy-button[data-copy-state='error'] {
   color: var(--wf-danger);
 }
 .wf-copy-status {

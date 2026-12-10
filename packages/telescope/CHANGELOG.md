@@ -1,4 +1,24 @@
-# @corridora/crossbrowsertest.agent
+# @corridora/cross-browser-test.agent
+
+## 1.2.2
+
+### Patch Changes
+
+- cd08561: License Corridora CBT changes and all CBT packages under Apache-2.0 to match
+  upstream Telescope. Update package metadata and bundled license files while
+  preserving upstream attribution and third-party license notices.
+- 32dd205: Add Corridora repository, homepage, and issue metadata for npm releases. Fix
+  agent lint checks while preserving capture cleanup and workspace lock errors.
+- 32dd205: Expose a Node-safe Waterfall renderer, build npm tarballs automatically, and
+  correct Corridora package names and CLI help. Update Cross Browser Test package
+  documentation while preserving attribution to Telescope by Cloudflare.
+- bc7a778: Allow the separate Lighthouse Chromium process to start when running as root,
+  matching the existing capture browser policy. Keep sandboxing enabled for
+  non-root users.
+
+This fork retains the release history of upstream
+[Telescope by Cloudflare](https://github.com/cloudflare/telescope). Entries below
+that link to the Cloudflare repository describe upstream releases and authors.
 
 ## 1.2.1
 
@@ -27,7 +47,7 @@
 
 ### Minor Changes
 
-- [#255](https://github.com/cloudflare/telescope/pull/255) [`80866c1`](https://github.com/cloudflare/telescope/commit/80866c117cff3bd285bf282fbb41dbe3a6d1240f) Initial public release of @corridora/crossbrowsertest.agent.
+- [#255](https://github.com/cloudflare/telescope/pull/255) [`80866c1`](https://github.com/cloudflare/telescope/commit/80866c117cff3bd285bf282fbb41dbe3a6d1240f) Initial public release of upstream @cloudflare/telescope.
   - Cross-browser performance testing CLI built on Playwright
   - Programmatic API via `Telescope` class and `launchTest()`
   - HAR, Web Vitals, screenshots, filmstrip, and video collection

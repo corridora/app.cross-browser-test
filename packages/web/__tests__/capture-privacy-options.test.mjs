@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseTelescopeCaptureOptions as parseHost, TELESCOPE_OPTIONS_VERSION as hostVersion } from '../src/lib/host/telescope-capture-options.ts';
+import { parseTelescopeCaptureOptions as parseShared, TELESCOPE_OPTIONS_VERSION as sharedVersion } from '../src/lib/shared/telescope-capture-options.ts';
+import { managedAgentMetadata } from '../src/lib/server/local-controller.ts';
+
+test('both capture contracts advertise the privacy-aware version', () => {
+  assert.equal(hostVersion, 2);
+  assert.equal(sharedVersion, 2);
+});
+
+test('local capability discovery accepts only the privacy-aware contract', async () => {
+  const environment = {
+    TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
+    TELESCOPE_LOCAL_TOKEN: 'fixture-controller-token-32-chars',
+  };
+  for (const optionsVersion of [0, 1, 2, 3, '2', undefined]) {
+    const metadata = await managedAgentMetadata(environment, async () =>
+      Response.json({ optionsVersion, agentVersion: '1.2.2', devices: [] }),
+    );
+    assert.equal(metadata.optionsVersion, optionsVersion === 2 ? 2 : 0);
+  }
+});
+
+for (const [name, parse] of [['host', parseHost], ['shared', parseShared]]) {
+  test(`${name} capture contract defaults to no bodies and preserves sensitive header metadata`, () => {
+    assert.deepEqual(parse({ captureRequestBodies: false, captureResponseBodies: false }), {});
+    assert.deepEqual(parse({
+      headers: { Authorization: 'Bearer fixture' },
+      sensitiveHeaders: ['AUTHORIZATION', 'authorization', 'Set-Cookie'],
+      captureRequestBodies: true,
+      captureResponseBodies: true,
+    }), {
+      headers: { Authorization: 'Bearer fixture' },
+      sensitiveHeaders: ['authorization', 'set-cookie'],
+      captureRequestBodies: true,
+      captureResponseBodies: true,
+    });
+    for (const options of [
+      { captureRequestBodies: 'true' },
+      { captureResponseBodies: 1 },
+      { sensitiveHeaders: ['X-Test\r\nOther'] },
+      { sensitiveHeaders: ['X-Test: value'] },
+      { sensitiveHeaders: Array.from({ length: 51 }, (_, index) => `X-Secret-${index}`) },
+    ]) assert.throws(() => parse(options));
+  });
+}

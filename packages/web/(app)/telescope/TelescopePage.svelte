@@ -20,20 +20,12 @@
   const title = $derived(view === 'results' ? id ? page.data.localControllerEnabled ? 'Saved capture' : restrictedResult ? `Test ${id}` : result?.name ?? 'Result unavailable' : 'Test Results'
     : selectingLocation || view === 'run' ? 'Run a test' : view === 'agents' ? 'Remote agents' : view === 'upload' ? 'Upload Test Results'
     : view === 'forwarding' ? 'ZIP forwarding' : view === 'runs' ? 'Test run' : 'Page not found');
-  const description = $derived(page.data.runLocation ? view === 'run' ? 'Choose a page to measure in a real browser.' : 'Follow your test from scheduling to completion.'
-    : page.data.localControllerEnabled ? 'Tests and saved captures remain on this server.' : view === 'results' ? id ? restrictedResult ? 'Content rating must complete before captured content can be displayed.' : result ? '' : 'This result is not in the current sample workspace.' : 'View historical test runs across your browsers and agents.'
-    : view === 'run' ? 'Choose a target, browser, and remote agent.' : view === 'agents' ? 'Manage the runners that capture your performance tests.'
-    : view === 'upload' ? 'Bring a result archive from the Cross Browser Test (CBT) CLI.' : view === 'forwarding' ? 'Follow delivery of the original uploaded ZIP to your team archive.'
-    : view === 'runs' ? 'Follow execution, delivery, and stored results.' : 'Choose a page from the Cross Browser Test (CBT) navigation.');
   const retryHref = $derived.by(() => { const url = new URL(page.url); url.searchParams.delete('_state'); return url.pathname + url.search; });
   const empty = $derived(page.url.searchParams.get('_state') === 'empty');
   const unavailable = $derived(page.url.searchParams.get('_state') === 'error');
 </script>
 
 <svelte:head><title>{title} — Cross Browser Test (CBT) — Corridora</title></svelte:head>
-<header class="page-heading"><div><p class="eyebrow">Cross Browser Test (CBT) / {view === 'runs' ? 'Runs' : view === 'results' && id ? 'Results' : 'Workspace'}</p><h1>{title}</h1>{#if !selectingLocation}<p>{description}</p>{/if}</div>
-  {#if view === 'results' && !id}<ButtonGroup label="Create a result" compact>{#if !page.data.localControllerEnabled}<a href="/cbt/upload">Upload</a>{/if}<a href={page.data.runTestHref} data-tone="signal">Run a test</a></ButtonGroup>{/if}
-</header>
 
 {#if page.data.localControllerEnabled && view === 'results' && id && workspace.isBrowserResult(id) && result}
   <TelescopeReport {result}/>
@@ -67,11 +59,5 @@
 {/if}
 
 <style>
-  .page-heading {display:flex;justify-content:space-between;align-items:center;gap:var(--space-5);margin-bottom:var(--space-6);padding:var(--space-5) var(--space-6);border:1px solid color-mix(in srgb,var(--dashboard-blue) 25%,var(--line));border-left:3px solid var(--dashboard-accent);border-radius:var(--radius-lg);background:var(--dashboard-blue-wash);box-shadow:inset 0 2px 0 var(--dashboard-accent-edge);}
-  .page-heading > div {min-width:0;}
-  .page-heading > :global(.button-group) {width:auto;flex-shrink:0;}
-  h1 {margin:var(--space-2) 0;font-family:var(--font-display);font-size:var(--font-size-page-title);line-height:var(--line-height-title);font-weight:var(--display-weight);overflow-wrap:anywhere;}
   p {margin:0;color:var(--muted);font-size:var(--font-size-ui);line-height:var(--line-height-lead);}
-  .eyebrow {font-family:var(--font-mono);font-size:var(--font-size-meta);color:var(--link);}
-  @media(max-width:650px) {.page-heading {align-items:flex-start;flex-direction:column;padding:var(--space-4);}}
 </style>

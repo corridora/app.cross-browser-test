@@ -4,7 +4,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import AdmZip from 'adm-zip';
@@ -296,6 +296,109 @@ describe('Persistent local workspace without browser execution', () => {
     });
     expect(restarted.job(queued.id)).toMatchObject({ status: 'interrupted' });
     expect(restarted.job(first.id)?.error).toMatch(/Rerun explicitly/);
+  });
+
+  it('recovers only known temporary captures owned by confirmed-dead workers', () => {
+    const directory = temporaryDirectory();
+    const store = openStore(directory);
+    const stopped = spawnSync(process.execPath, ['-e', '']);
+    expect(stopped.status).toBe(0);
+    const options = parseLocalOptions({ url: TARGET });
+    const abandoned = store.createJob(options);
+    abandoned.status = 'running';
+    abandoned.workerPid = stopped.pid;
+    abandoned.testId = `2026_12_09_12_00_00_${crypto.randomUUID()}`;
+    store.saveJob(abandoned);
+    const running = store.createJob(options);
+    running.status = 'running';
+    running.workerPid = process.pid;
+    running.testId = `2026_12_09_12_00_00_${crypto.randomUUID()}`;
+    store.saveJob(running);
+    const otherId = `2026_12_09_12_00_00_${crypto.randomUUID()}`;
+    const temporary = (id: string) => path.join(store.metadataRoot, 'tmp', id);
+    for (const id of [abandoned.testId, running.testId, otherId]) {
+      fs.mkdirSync(temporary(id));
+      fs.writeFileSync(
+        path.join(temporary(id), 'capture.har'),
+        'private raw capture',
+      );
+    }
+    closeStore(store);
+    const restarted = openStore(directory);
+    expect(restarted.job(abandoned.id)?.status).toBe('interrupted');
+    expect(fs.existsSync(temporary(abandoned.testId))).toBe(false);
+    expect(fs.existsSync(temporary(running.testId))).toBe(true);
+    expect(fs.existsSync(temporary(otherId))).toBe(true);
+  });
+
+  it('keeps marked headers only in memory for execution and erases them at completion or restart', () => {
+    const directory = temporaryDirectory();
+    const store = openStore(directory);
+    const options = parseLocalOptions({
+      url: TARGET,
+      browser: 'firefox',
+      headers: {
+        'X-Private-Value': 'private-header-fixture',
+        'X-Environment': 'staging',
+      },
+      sensitiveHeaders: ['x-private-value', 'X-Response-Secret'],
+      captureRequestBodies: true,
+    });
+    const job = store.createJob(options, 'private-header-request');
+    const filename = path.join(store.metadataRoot, 'jobs', `${job.id}.json`);
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-header-fixture',
+    );
+    expect(store.job(job.id)?.options.headers).toEqual(options.headers);
+    expect(store.jobs()[0].options.headers).toEqual(options.headers);
+    expect(store.createJob(options, 'private-header-request').id).toBe(job.id);
+    job.status = 'failed';
+    job.error = 'Failed with private-header-fixture';
+    store.saveJob(job);
+    expect(store.job(job.id)?.options.headers).toEqual({
+      'X-Environment': 'staging',
+    });
+    expect(store.job(job.id)?.error).toBe('Failed with [redacted]');
+    expect(store.job(job.id)?.options.captureRequestBodies).toBe(true);
+    expect(fs.readFileSync(filename, 'utf8')).not.toContain(
+      'private-header-fixture',
+    );
+    const queued = store.createJob(options);
+    closeStore(store);
+    const restarted = openStore(directory);
+    expect(restarted.job(queued.id)?.status).toBe('interrupted');
+    expect(restarted.job(queued.id)?.options.headers).toEqual({
+      'X-Environment': 'staging',
+    });
+  });
+
+  it('keeps HTTP auth and cookies transient when their generated headers are marked sensitive', () => {
+    const store = openStore();
+    const options = parseLocalOptions({
+      url: TARGET,
+      auth: {
+        username: 'private-auth-user',
+        password: 'private-auth-password',
+      },
+      cookies: [
+        { name: 'session', value: 'private-cookie-value', url: TARGET },
+      ],
+      sensitiveHeaders: ['AUTHORIZATION', 'Cookie'],
+    });
+    const job = store.createJob(options);
+    const filename = path.join(store.metadataRoot, 'jobs', `${job.id}.json`);
+    const saved = fs.readFileSync(filename, 'utf8');
+    expect(saved).not.toContain('private-auth-user');
+    expect(saved).not.toContain('private-auth-password');
+    expect(saved).not.toContain('private-cookie-value');
+    expect(store.job(job.id)?.options.auth).toEqual(options.auth);
+    expect(store.job(job.id)?.options.cookies).toEqual(options.cookies);
+    job.status = 'failed';
+    job.error = 'Rejected private-auth-password and private-cookie-value';
+    store.saveJob(job);
+    expect(store.job(job.id)?.options.auth).toBeUndefined();
+    expect(store.job(job.id)?.options.cookies).toBeUndefined();
+    expect(store.job(job.id)?.error).toBe('Rejected [redacted] and [redacted]');
   });
 
   it('assigns a portable identity to a legacy ZIP and preserves it through streamed export/import', async () => {

@@ -88,7 +88,7 @@ jobs:
         run: |
           npx --no-install changeset status --output="$RUNNER_TEMP/release-status.json"
           if [ -f "$RUNNER_TEMP/release-status.json" ]; then
-            TELESCOPE_VERSION=$(node -e "const r=require(process.argv[1]).releases||[]; const t=r.find(x=>x.name==='@corridora/crossbrowsertest.agent'); console.log(t?t.newVersion:'')" "$RUNNER_TEMP/release-status.json")
+            TELESCOPE_VERSION=$(node -e "const r=require(process.argv[1]).releases||[]; const t=r.find(x=>x.name==='@corridora/cross-browser-test.agent'); console.log(t?t.newVersion:'')" "$RUNNER_TEMP/release-status.json")
             WATERFALL_VERSION=$(node -e "const r=require(process.argv[1]).releases||[]; const t=r.find(x=>x.name==='@corridora/waterfall'); console.log(t?t.newVersion:'')" "$RUNNER_TEMP/release-status.json")
           else
             TELESCOPE_VERSION=""

@@ -21,7 +21,7 @@ When ready to release, the release workflow will:
 1. Consume all pending changesets
 2. Update package versions
 3. Update CHANGELOG.md files
-4. Publish only `@corridora/waterfall` and `@corridora/crossbrowsertest.agent` to npm
+4. Publish only `@corridora/waterfall` and `@corridora/cross-browser-test.agent` to npm
 
 The web app is still versioned with its dependencies, but is released separately.
 `npm run release` uses an explicit allowlist; do not replace it with an unfiltered
