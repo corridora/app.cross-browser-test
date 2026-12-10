@@ -1371,16 +1371,19 @@ test("managed operator location requires an administrator and follows capture pu
         await page.setViewportSize(viewport);
         await throttlingTab.click();
         const referenceHeight = (await advanced.boundingBox()).height;
-        const referenceBottom = (await charge.boundingBox()).y;
-        const referenceScroll = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+        const referenceBottom = await charge.evaluate(element => element.getBoundingClientRect().top + scrollY);
         for (const tab of await tabs.locator('[role="tab"]:not(:disabled)').all()) {
           await tab.click();
-          assert.ok(
-            Math.abs((await advanced.boundingBox()).height - referenceHeight) < 1,
-            `${await tab.textContent()} keeps the Throttling height at ${viewport.width}px`,
-          );
-          assert.ok(Math.abs((await charge.boundingBox()).y - referenceBottom) < 1);
+          const heightChange = (await advanced.boundingBox()).height - referenceHeight;
+          const chargePosition = await charge.evaluate(element => element.getBoundingClientRect().top + scrollY);
+          assert.ok(Math.abs(chargePosition - referenceBottom - heightChange) < 2,
+            `${await tab.textContent()} pushes the following content at ${viewport.width}px`);
           const panel = page.locator(`[id="${await tab.getAttribute("aria-controls")}"]`);
+          assert.equal(await panel.evaluate(element => getComputedStyle(element).position), "static");
+          assert.ok(await panel.evaluate(element => element.scrollHeight <= element.clientHeight + 1),
+            "The active panel expands instead of scrolling internally");
+          assert.equal(await advanced.locator('[role="tabpanel"][hidden]').evaluateAll(elements =>
+            elements.every(element => getComputedStyle(element).display === "none")), true);
           assert.equal(await panel.locator(".form-field > small:not(.sr-only):not(.field-error)").count(), 0);
           for (const help of await panel.getByRole("button", { name: /^About / }).all()) {
             await help.focus();
@@ -1390,8 +1393,19 @@ test("managed operator location requires an administrator and follows capture pu
             await help.press("Escape");
             await tooltip.waitFor({ state: "hidden" });
           }
-          await page.evaluate(({ x, y }) => scrollTo(x, y), referenceScroll);
         }
+        await tabs.getByRole("tab", { name: "Requests", exact: true }).click();
+        const beforeHeight = (await advanced.boundingBox()).height;
+        const beforeCharge = await charge.evaluate(element => element.getBoundingClientRect().top + scrollY);
+        await page.getByRole("tabpanel", { name: "Requests", exact: true })
+          .getByRole("button", { name: "Add header", exact: true }).click();
+        const growth = (await advanced.boundingBox()).height - beforeHeight;
+        assert.ok(growth > 0, "Adding a header increases the active tab height");
+        const chargeGrowth = await charge.evaluate(element => element.getBoundingClientRect().top + scrollY) - beforeCharge;
+        assert.ok(chargeGrowth >= growth - 2,
+          `Added tab content pushes the page down: panel grew ${growth}px, following content moved ${chargeGrowth}px`);
+        await page.getByRole("tabpanel", { name: "Requests", exact: true })
+          .getByRole("button", { name: "Remove header 1", exact: true }).click();
       }
       await page.setViewportSize(originalViewport);
       await runsTab.click();

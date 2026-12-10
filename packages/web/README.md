@@ -131,8 +131,8 @@ Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emul
 charge panel totals repetitions, repeat views, and Lighthouse audits before
 submission. It sits below the setup options with **Run test** in its header.
 Advanced settings use a
-collapsible subpanel; all tabs keep the Throttling tab's height, with longer
-content scrolling inside the panel.
+collapsible subpanel; the active tab expands to fit its content and pushes the
+following page content down.
 
 Set `CORRIDORA_API_URL` to the shared Corridora API origin (defaults to
 `http://127.0.0.1:3001`). Hosted run locations send sign-in to the configured
@@ -229,7 +229,7 @@ inline and wrapping as needed on narrow screens. Label help icons appear as supe
 
 Advanced settings uses the shared collapsible SubPanel component, starts
 collapsed, and opens the appropriate tab when form validation finds an invalid
-field. Expanded tab content retains the Throttling height.
+field. Expanded tab content stays in normal page flow at its natural height.
 
 The General tab groups request/response body capture under Capture, Number of
 runs and Enable debug logging under General, and Timeout and Filmstrip frame
@@ -247,8 +247,8 @@ substrings under Blocking, and response delays and their delivery method under
 Delays. Request and response body capture are configured in General.
 
 All Advanced settings fieldsets stack vertically, including General/Timing,
-Viewport/Emulation, and Request/Blocks/Delays. The expanded tabs retain the shared
-height set by Throttling.
+Viewport/Emulation, and Request/Blocks/Delays. Tab contents grow the page rather
+than using an internal vertical scrollbar.
 
 Results lists start with a Filters panel and omit the separate page heading.
 The central Completed tab retains List/Grid views with a saved browser preference;
