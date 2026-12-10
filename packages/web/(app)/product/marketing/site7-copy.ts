@@ -29,7 +29,7 @@ export const routes = {
   publishedDocs: 'https://www.corridora.ai/docs',
   publishedBlog: 'https://www.corridora.ai/blog',
   llms: 'https://www.corridora.ai/llms.txt',
-  freebin: 'https://freebin.org',
+  freebin: 'https://corridora.ai/freebin',
   freebinGithub: 'https://github.com/corridora/freebin',
   freebinProduct: '/product/freebin',
   telescopeProduct: '/product/cbt',
