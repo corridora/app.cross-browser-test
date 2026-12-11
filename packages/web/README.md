@@ -185,6 +185,31 @@ main dashboard instead, these local adapters cannot intercept the email link;
 the shared gateway must provide that routing. Use the same hostname consistently
 (for example, `127.0.0.1` rather than switching to `localhost`) to share cookies.
 
+## Browser RUM
+
+Configure the standalone app and managed Run Test UI with these public runtime settings:
+
+```ini
+RUM_SCRIPT_URL=https://rum.corridora.ai/corridora-rum.js?ckid=YOUR_PUBLIC_RUM_KEY
+RUM_APP_NAME=CBT
+PUBLIC_INGEST_URL=https://ingest.corridora.ai
+RUM_TRACE_PROPAGATION_ORIGINS=https://api.corridora.ai
+```
+
+The layout validates and exposes only browser RUM configuration. After a current
+analytics grant, the consent adapter inserts one asynchronous script into
+`document.head`, initializes it in `pending`, then forwards the guarded grant.
+Withdrawal and expiry stop collection. Account forms and `?otel=0` disable RUM.
+The browser key must belong to the configured RUM application's service name;
+keep the server ingest key separate. Missing or invalid settings disable RUM.
+
+For a script written directly in an HTML `<head>`, use `defer` to avoid blocking
+parsing. This app inserts its script dynamically after consent, where `defer`
+does not control execution; the adapter uses `async` instead.
+
+After building, run `npm run test:rum:routes -w packages/web` to check configuration,
+head placement, consent, and opt-out behavior in Chromium using synthetic telemetry.
+
 ## Design system
 
 CBT owns its page compositions in `(app)/`. SvelteKit route adapters in
