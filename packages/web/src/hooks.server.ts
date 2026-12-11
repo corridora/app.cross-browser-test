@@ -55,14 +55,14 @@ const handleTelescope: Handle = async ({ event, resolve }) => {
   if (locationRun || locationApi || (managedApi && operatorOnly)) {
     if (event.locals.sessionError) error(503, event.locals.sessionError);
     const session = event.locals.session;
-    if (!session) {
+    if (!session && (!managed || operatorOnly || locationApi)) {
       if (locationApi || managedApi) error(401, 'Sign in to run tests at this location.');
       return signIn(event.url.pathname.replace(/\/$/, '') + event.url.search);
     }
-    if (operatorOnly && (session.demo_mode || !session.user.is_system_admin)) {
+    if (operatorOnly && (session?.demo_mode || !session?.user.is_system_admin)) {
       error(403, 'This location is available to Corridora system administrators.');
     }
-    if (session.demo_mode) error(403, 'Sign in with your own Corridora account to run tests.');
+    if (session?.demo_mode) error(403, 'Sign in with your own Corridora account to run tests.');
     if (managed && !managedRunConfiguration(env)) error(503, 'The run location is temporarily unavailable.');
     if (!managed && !localControllerEnabled(env)) error(503, 'The run location controller is unavailable.');
   }

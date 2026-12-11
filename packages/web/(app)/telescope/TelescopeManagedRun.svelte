@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SignupSecurityCheck from './SignupSecurityCheck.svelte';
   import { goto } from '$app/navigation';
   import { base } from '$app/paths';
   import { page } from '$app/state';
@@ -71,6 +72,9 @@
   }
 
   let { id = '' }: { id?: string } = $props();
+  const anonymous = $derived(!page.data.session);
+  let challengeToken = $state('');
+  let challengeVersion = $state(0);
   let target = $state('');
   let bulkText = $state('');
   const bulkUrls = $derived(bulkText.split(/\r?\n/).map(url => url.trim()).filter(Boolean));
@@ -116,7 +120,7 @@
   let statusVersion = $state(0);
   const active = $derived(run && isActive(run));
   const workspace = $derived(page.data.telescopeWorkspace);
-  const workspaceName = $derived(page.data.telescopeMemberships.find((item: { id: string; name: string }) => item.id === workspace)?.name ?? 'Personal');
+  const workspaceName = $derived(page.data.telescopeMemberships.find((item: { id: string; name: string }) => item.id === workspace)?.name ?? (anonymous ? 'Anonymous' : 'Personal'));
   const resultsHref = $derived(telescopeWorkspaceHref(page.data.runLocationCentralHref, workspace));
 
   function isActive(run: Run) {
@@ -129,8 +133,10 @@
 
   function savedResultHref(run: Run) {
     if (run.publication?.status !== 'saved' || !run.publication.resultId) return undefined;
-    const path = telescopeResultHref(run.publication.resultId, TELESCOPE_RESULTS_PATH, workspace, run.publication.isPublic === true);
-    return new URL(path, page.data.runLocationCentralHref).href;
+    const path = telescopeResultHref(run.publication.resultId, TELESCOPE_RESULTS_PATH, workspace, run.publication.isPublic === true || anonymous);
+    const destination = new URL(path, page.data.runLocationCentralHref);
+    if (anonymous) destination.searchParams.set("view", "anonymous");
+    return destination.href;
   }
 
   function publicResultHref(run: Run) {
@@ -243,7 +249,7 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const scope = workspace;
-    if (busy || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !extended.options) return;
+    if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !extended.options) return;
     busy = true;
     error = '';
     retryAt = undefined;
@@ -261,7 +267,7 @@
     try {
       if (lastSubmission?.draft !== draft) lastSubmission = { draft, requestId: crypto.randomUUID() };
       const created = await request('', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
+        method: 'POST', headers: { 'content-type': 'application/json', ...(anonymous ? { 'x-telescope-turnstile-token': challengeToken } : {}) },
         body: JSON.stringify(bulkUrls.length ? { tests: [target.trim(), ...bulkUrls].map(url => ({ ...options, url })), requestId: lastSubmission.requestId }
           : { ...options, requestId: lastSubmission.requestId }),
       }, scope, bulkUrls.length > 0);
@@ -275,6 +281,7 @@
         if (failure.retryAfter) retryAt = new Date(Date.now() + failure.retryAfter * 1000);
       }
     } finally {
+      if (anonymous) { challengeToken = ''; challengeVersion++; }
       busy = false;
     }
   }
@@ -303,7 +310,7 @@
     <StatusBadge label={runStatusLabels[item.status]} tone={item.status === 'passed' ? 'good' : item.status === 'failed' ? 'critical' : 'neutral'}  progress={item.status === 'running'}/>
     {#if includeResult && item.publication?.status === 'pending'}<StatusBadge label="Uploading to Corridora" tone="info" progress={true}/>{/if}
     {#if includeResult && item.publication?.status === 'saved'}<StatusBadge label="Uploaded" tone="good"/>{/if}
-    {#if savedHref}<p>{workspace ? `Saved to ${workspaceName}.` : 'Saved to your Corridora account.'}</p>{/if}
+    {#if savedHref}<p>{anonymous ? 'Saved for this browser.' : workspace ? `Saved to ${workspaceName}.` : 'Saved to your Corridora account.'}</p>{/if}
     {#if item.cancelRequested && isActive(item)}<p>Cancellation requested.</p>{/if}
     {#if shareHref}<TelescopePublicResultLink href={shareHref}/>{/if}
   </div>
@@ -315,20 +322,26 @@
       <AuthFeedback message={error} tone="error"/>
       {#if !browsers.length}<AuthFeedback message="No installed browsers are available at this location." tone="error"/>{/if}
       {#if retryAt}<p>Next available run <time datetime={retryAt.toISOString()}>{retryAt.toLocaleString()}</time></p>{/if}
+      {#if anonymous}<p>Try CBT without an account: 5 run units per day and 25 per month, shared across locations and limited by browser and network. Limits reset at midnight UTC and on the first of each month. <a href={page.data.loginHref}>Sign in</a> for your account allowance. Keep this browser’s cookies to reopen private results.</p>{/if}
       <div class="options">
         <TelescopeWorkspaceSelect workspaces={page.data.telescopeMemberships} {workspace} disabled={busy}
           onchange={next => void selectWorkspace(next)} hint="The selected workspace owns the results and uses its run allowance."/>
-        <TelescopeRunAllowance {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
+        <TelescopeRunAllowance {anonymous} {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
         <div class="fields">
           <TextField label="URL" type="url" bind:value={target} maxlength={2048}
             placeholder="https://example.com/" required disabled={busy}/>
           <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
           <TextField label="Test name" bind:value={name} maxlength={120} placeholder="Optional" disabled={busy}/>
         </div>
-        <TelescopeRunChecks bind:lighthouse bind:repeatView bind:publicResult disabled={busy}/>
+        <TelescopeRunChecks bind:lighthouse bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous}/>
+        {#if anonymous}
+          {#if page.data.authConfig.turnstileSiteKey}
+            <SignupSecurityCheck siteKey={page.data.authConfig.turnstileSiteKey} bind:token={challengeToken} resetVersion={challengeVersion} action="cbt_run" message="Complete the security check to run an anonymous test."/>
+          {:else}<AuthFeedback message="Anonymous testing is unavailable at this location. Sign in to run a test." tone="error"/>{/if}
+        {/if}
         <div class="run-submit-action">
           <ButtonGroup label="Test run" align="start">
-            <button type="submit" disabled={busy || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !extended.options}
+            <button type="submit" disabled={busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !extended.options}
               data-tone="primary">{busy ? 'Scheduling…' : 'Run test'}</button>
           </ButtonGroup>
         </div>
@@ -361,7 +374,7 @@
     <div class="test-progress">
       <AuthFeedback message={error} tone="error"/>
       <p>Workspace: {workspaceName}</p>
-      <TelescopeRunAllowance {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
+      <TelescopeRunAllowance {anonymous} {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
       {#if loading}<p role="status">Loading test status…</p>{/if}
       {#if run?.publicResult === true && (active || run.publication?.status === 'pending')}
         <p>The public link will appear after the saved report is available.</p>

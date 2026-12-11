@@ -702,3 +702,26 @@ test("bulk relay validates every configuration and keeps independent test identi
   );
   assert.equal(anonymous.status, 401);
 });
+
+test("anonymous relay forwards only server-owned identity and address, a fresh challenge, and its capability cookie", async () => {
+  const anonymousCookie = "fixture.signed";
+  const issued = "cbt_anonymous=fresh.signed; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure";
+  const response = await relayManagedRun(submit(draft, {
+    "x-telescope-client-ip": "198.51.100.99", "x-telescope-turnstile-token": "fresh-challenge",
+    cookie: "cbt_anonymous=attacker.cookie", authorization: "Bearer forged",
+  }), "runs", managed, undefined, async (_url, options) => {
+    assert.equal(options.headers.get("cookie"), `cbt_anonymous=${anonymousCookie}`);
+    assert.equal(options.headers.get("x-telescope-client-ip"), "192.0.2.45");
+    assert.equal(options.headers.get("authorization"), `Bearer ${token}`);
+    assert.equal(options.headers.get("x-telescope-turnstile-token"), "fresh-challenge");
+    return Response.json({ run }, { status: 202, headers: { "set-cookie": issued } });
+  }, "", { cookie: anonymousCookie, clientIp: "192.0.2.45" });
+  assert.equal(response.status, 202);
+  assert.equal(response.headers.get("set-cookie"), issued);
+  for (const extra of [
+    { ...managed, TELESCOPE_MANAGED_OPERATOR_ONLY: "true" },
+  ]) {
+    const rejected = await relayManagedRun(submit(), "runs", extra, undefined, () => assert.fail("must reject"), "", { cookie: anonymousCookie, clientIp: "192.0.2.45" });
+    assert.equal(rejected.status, 403);
+  }
+});
