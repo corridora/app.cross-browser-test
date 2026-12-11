@@ -1,5 +1,13 @@
 # @corridora/crossbrowsertest.web
 
+## 0.0.5
+
+### Patch Changes
+
+- c33a445: Let the active Advanced settings tab grow naturally and push the rest of the page down.
+- a8bb54a: Fix the extracted General and Throttling controls: bind run and capture settings to the managed form, preserve installed device profiles, and keep body-capture controls in General.
+- 3c213ed: Link run locations to the central Planned features page for feature requests and voting.
+
 ## 0.0.4
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@corridora/crossbrowsertest.web",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "type": "module",
   "description": "Cross Browser Test web application",
   "scripts": {
