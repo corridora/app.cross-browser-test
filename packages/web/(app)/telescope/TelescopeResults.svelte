@@ -40,7 +40,6 @@
     { key: 'capturedAt', label: 'Captured', format: value => dateTime(String(value)) },
     { key: 'lcp', label: 'LCP', cell: lcpCell, sortable: false },
     { key: 'cls', label: 'CLS', cell: clsCell, sortable: false },
-    { key: 'inp', label: 'INP', cell: inpCell, sortable: false },
     { key: 'source', label: 'Source', format: (value, result) => historyProvenance(result) ?? (value === 'agent' ? 'Remote agent' : 'ZIP upload') },
   ];
 
@@ -72,9 +71,6 @@
 {/snippet}
 {#snippet clsCell(_value: unknown, result: ResultRow)}
   <TelescopeVital metric="cls" value={result.cls} comparable={result.summary?.definitions.cls !== 'imported-unspecified'}/>
-{/snippet}
-{#snippet inpCell(_value: unknown, result: ResultRow)}
-  <TelescopeVital metric="inp" value={result.inp}/>
 {/snippet}
 
 <div class="results-workspace">
