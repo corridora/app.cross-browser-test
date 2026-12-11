@@ -1,5 +1,14 @@
 # @corridora/crossbrowsertest.web
 
+## 0.0.4
+
+### Patch Changes
+
+- 224a336: Add a repeating BETA background to test screens and identify CBT as beta in the product lede.
+- ff0caf5: Use the shared CheckboxField tooltip hints and update the design-system package for superscript help and StatusBadge progress support.
+- b4c69b9: Show a shared, centered, italic header on Run Test and location selection pages explaining that registered users have Pro access throughout the beta and runs within the Pro plan limits are free.
+- 2499b62: Show the Lighthouse availability tooltip when hovering its checkbox or label.
+
 ## 0.0.3
 
 ### Patch Changes
