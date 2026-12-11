@@ -36,6 +36,7 @@
     { heading: 'Company', links: [
       { label: 'Blog', href: hrefFor(routes.blog) },
       { label: 'Contact us', href: routes.publicContact },
+      { label: 'Privacy Policy', href: routes.publicPrivacy },
     ] },
   ]);
   const bottomLink = $derived.by(() => {

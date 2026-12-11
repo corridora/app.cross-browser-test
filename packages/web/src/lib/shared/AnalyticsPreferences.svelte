@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount, tick } from "svelte";
+import { routes } from '../../../(app)/product/marketing/routes.ts';
 import {
   analyticsConsent,
   OPEN_ANALYTICS_PREFERENCES_EVENT,
@@ -69,6 +70,7 @@ function choose(choice: "granted" | "denied") {
         using Privacy preferences in <a href={profileHref}>your profile</a>. Choices expire after
         180 days.
       </p>
+      <p><a href={routes.publicPrivacy}>Privacy Policy</a>. Allowing website analytics does not opt paid or preview customer data into optional reuse.</p>
       {#if snapshot.persistenceError}
         <p role="alert">Your browser could not save this preference. Analytics remains off.</p>
       {/if}
