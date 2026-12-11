@@ -76,6 +76,8 @@ export function developmentApi(request, response) {
       monthly: { limit: '1000', used: 0, resetsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString() },
     } });
   }
+  if (path === '/web/api/v1/cbt/imports/webpagetest')
+    return json({ message: 'WPT uploads are unavailable in the local development preview.' }, 501);
   if (process.env.CBT_DEV_HISTORY_FIXTURES === 'true') {
     const journeyPath = `/web/api/v1/cbt/tests/${DEVELOPMENT_JOURNEY}`;
     const steps = ['First view', 'Repeat view'].map((name, index) => ({
@@ -150,6 +152,7 @@ export function developmentApi(request, response) {
         };
       });
       const params = new URL(request.url, 'https://localhost').searchParams;
+      if (kind === 'tests' && params.get('source') === 'webpagetest') runs = [];
       runs = runs.filter(run => (!params.get('url') || run.url.toLowerCase().includes(params.get('url').toLowerCase()))
         && (!params.get('browser') || run.browser === params.get('browser'))
         && (!params.get('status') || run.status === params.get('status'))
