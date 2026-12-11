@@ -41,7 +41,9 @@ private report at `/cbt/results/2026_12_08_12_00_00_00000000-0000-4000-8000-0000
 for reviewing the Share confirmation. Visibility changes stay in fixture memory. The report ending in `000000000902`
 provides first/repeat views for reviewing retained headers, cached artifacts,
 per-page Insights, journey details, and stable tab layouts. Submissions show an explicit fixture message; no browser tests
-are executed or submitted to production. Stopping the command stops its child
+are executed or submitted to production. WPT uploads are unavailable in this
+fixture preview, and native sample rows stay out of the WebPageTest runs tab.
+Stopping the command stops its child
 servers and removes the temporary certificate.
 
 `npm run dev:standalone` retains the isolated app and legacy design preview for
