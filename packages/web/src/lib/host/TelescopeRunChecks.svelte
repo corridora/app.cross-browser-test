@@ -3,11 +3,12 @@
   import TelescopeAuditOptions from './TelescopeAuditOptions.svelte';
   import TelescopePublicResultField from './TelescopePublicResultField.svelte';
 
-  let { lighthouse = $bindable(false), repeatView = $bindable(false), publicResult = $bindable(false), disabled = false }: {
+  let { lighthouse = $bindable(false), repeatView = $bindable(false), publicResult = $bindable(false), disabled = false, sharingDisabled = false }: {
     lighthouse?: boolean;
     repeatView?: boolean;
     publicResult?: boolean;
     disabled?: boolean;
+    sharingDisabled?: boolean;
   } = $props();
 </script>
 
@@ -17,7 +18,7 @@
     <TelescopeAuditOptions bind:checked={lighthouse} disabled/>
     <TelescopeRunCheck label="Repeat view" bind:checked={repeatView} {disabled}
       hint="Run again with a warm browser cache. Each repeat view uses one additional run unit."/>
-    <TelescopePublicResultField bind:checked={publicResult} {disabled}/>
+    <TelescopePublicResultField bind:checked={publicResult} disabled={disabled || sharingDisabled}/>
   </div>
 </fieldset>
 

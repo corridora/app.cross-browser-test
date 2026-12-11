@@ -1,9 +1,10 @@
 <script lang="ts">
   import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
   type QuotaWindow = { limit: string | null; used: number; resetsAt: string };
-  let { quota, loading = false, error = '', onretry }: {
+  let { quota, loading = false, error = '', anonymous = false, onretry }: {
     quota?: { daily: QuotaWindow; monthly: QuotaWindow };
     loading?: boolean;
+    anonymous?: boolean;
     error?: string;
     onretry?: () => void;
   } = $props();
@@ -17,8 +18,8 @@
 
 <div class="allowance" role="status" aria-label="Tests remaining" aria-live="polite" aria-busy={loading}>
   <dl>
-    <div><dt>Tests remaining today <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining today"/></dt><dd> {quota ? remaining(quota.daily) : '—'}</dd></div>
-    <div><dt>Tests remaining this month <Tooltip content="Balances are run units shared by UI and API tests in this workspace." label="About Tests remaining this month"/></dt><dd> {quota ? remaining(quota.monthly) : '—'}</dd></div>
+    <div><dt>Tests remaining today <Tooltip content={anonymous ? "Anonymous run units are limited by browser and network across locations. Daily and monthly limits reset in UTC." : "Balances are run units shared by UI and API tests in this workspace."} label="About Tests remaining today"/></dt><dd> {quota ? remaining(quota.daily) : '—'}</dd></div>
+    <div><dt>Tests remaining this month <Tooltip content={anonymous ? "Anonymous run units are limited by browser and network across locations. Daily and monthly limits reset in UTC." : "Balances are run units shared by UI and API tests in this workspace."} label="About Tests remaining this month"/></dt><dd> {quota ? remaining(quota.monthly) : '—'}</dd></div>
     {#if loading && !quota}<div><dt>Loading your run allowance…</dt></div>{/if}
     {#if error && onretry}<div><dt><button type="button" class="btn-secondary btn-sm" onclick={onretry}>Refresh allowance</button></dt></div>{/if}
   </dl>

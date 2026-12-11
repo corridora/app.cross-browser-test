@@ -570,6 +570,13 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
         const request = new Request(input, options);
         const cookie = request.headers.get('cookie');
+        if (!cookie || cookie === 'cbt_anonymous=fixture.signed') {
+          if (request.headers.get('x-telescope-client-ip') !== '127.0.0.1') throw new Error('Anonymous quota must use the server client address.');
+          return Promise.resolve(Response.json({ quota: {
+            daily: { limit: '5', used: 0, resetsAt: '2026-12-11T00:00:00Z' },
+            monthly: { limit: '25', used: 0, resetsAt: '2027-01-01T00:00:00Z' },
+          } }, { headers: { 'set-cookie': 'cbt_anonymous=fixture.signed; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax' } }));
+        }
         if (!['corridora_session=admin', 'corridora_session=member'].includes(cookie)) return Promise.resolve(Response.json({}, { status: 401 }));
         const workspace = request.headers.get('x-corridora-tenant-id');
         if (workspace && workspace !== '${organizationId}') return Promise.resolve(Response.json({}, { status: 403 }));
@@ -583,9 +590,14 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
         const request = new Request(input, options);
         const headers = request.headers;
         const cookie = headers.get('cookie');
-        if (!cookie || headers.has('x-telescope-client-ip')) throw new Error('The location must relay runs with a session and without the browser address.');
+        const anonymous = cookie === 'cbt_anonymous=fixture.signed';
+        if (anonymous) {
+          if (headers.get('x-telescope-client-ip') !== '127.0.0.1') throw new Error('Client address must be server derived.');
+          if (url.pathname === runsPath && request.method === 'POST' && headers.get('x-telescope-turnstile-token') !== 'fresh-fixture-challenge') return Promise.resolve(Response.json({}, { status: 403 }));
+        } else if (!cookie) return Promise.resolve(Response.json({}, { status: 401 }));
+        else if (headers.has('x-telescope-client-ip')) throw new Error('Account runs must omit the browser address.');
         if (cookie === 'corridora_session=demo') return Promise.resolve(Response.json({}, { status: 403 }));
-        if (!['corridora_session=member', 'corridora_session=admin'].includes(cookie)) return Promise.resolve(Response.json({}, { status: 401 }));
+        if (!anonymous && !['corridora_session=member', 'corridora_session=admin'].includes(cookie)) return Promise.resolve(Response.json({}, { status: 401 }));
         const workspace = headers.get('x-corridora-tenant-id');
         if (workspace && workspace !== '${organizationId}') return Promise.resolve(Response.json({}, { status: 403 }));
         const submitting = url.pathname === runsPath && request.method === 'POST';
@@ -659,49 +671,60 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
   assert.fail(logs || "Managed run location did not start.");
 }
 
-test("standalone managed runs require a Corridora account even with a stale guest key", {
-  timeout: 20_000,
-}, async (t) => {
+test("standalone managed runs admit anonymous browsers with private cookies and a fresh challenge", {
+  timeout: 40_000,
+}, async t => {
   const origin = await startManagedUI(t, "stale-guest-fixture-site-key");
   const progress = `/cbt/runs/${jobId}`;
   for (const path of ["/cbt/run", progress]) {
     const response = await fetch(origin + path, { redirect: "manual" });
-    assert.equal(response.status, 303);
-    const login = new URL(response.headers.get("location"));
-    assert.equal(login.origin + login.pathname, `${centralOrigin}/login`);
-    const returnTo = new URL(login.searchParams.get("redirect"), centralOrigin);
-    assert.equal(returnTo.searchParams.get("returnTo") ?? returnTo.pathname, "/cbt/locations");
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    if (path === "/cbt/run") assert.match(html, /5 run units per day and 25 per month/);
   }
-  const data = await fetch(origin + `${progress}/__data.json`, { redirect: "manual" });
-  assert.deepEqual(await data.json(), {
-    type: "redirect",
-    location: `${centralOrigin}/login?redirect=%2Fcbt%2Flocations`,
-  });
+  const quota = await fetch(origin + "/cbt/managed-api/quota", { headers: { "x-telescope-client-ip": "198.51.100.99", "cf-connecting-ip": "198.51.100.98" } });
+  assert.equal(quota.status, 200);
+  assert.equal((await quota.json()).quota.daily.limit, "5");
+  const capability = quota.headers.get("set-cookie");
+  assert.match(capability, /^cbt_anonymous=fixture.signed;.*HttpOnly; SameSite=Lax$/);
+  const cookie = capability.split(";")[0];
   const runApi = `${origin}/cbt/managed-api/runs`;
-  const payload = JSON.stringify({
-    url: "https://example.com/",
-    browser: "chromium",
-    timeout: 30_000,
-    requestId: jobId,
-  });
   const post = {
     method: "POST",
     headers: { origin, "content-type": "application/json", "cf-connecting-ip": "192.0.2.45" },
-    body: payload,
+    body: JSON.stringify({ url: "https://example.com/", browser: "chromium", timeout: 30_000, requestId: jobId }),
   };
   assert.equal((await fetch(runApi, post)).status, 401);
-  assert.equal((await fetch(`${runApi}/${jobId}`, { headers: post.headers })).status, 401);
-  assert.equal((await fetch(`${runApi}/${jobId}/cancel`, post)).status, 401);
-  assert.equal(
-    (await fetch(origin + "/cbt/run", { headers: { cookie: "corridora_session=demo" } })).status,
-    403,
-  );
-  const member = await fetch(runApi, {
-    ...post,
-    headers: { ...post.headers, cookie: "corridora_session=member" },
+  assert.equal((await fetch(runApi, { ...post, headers: { ...post.headers, cookie } })).status, 403);
+  const accepted = await fetch(runApi, { ...post, headers: { ...post.headers, cookie, "x-telescope-turnstile-token": "fresh-fixture-challenge" } });
+  assert.equal(accepted.status, 202);
+  assert.equal((await accepted.json()).run.id, jobId);
+  assert.equal((await fetch(`${runApi}/${jobId}`, { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(`${runApi}/${jobId}/cancel`, { method: "POST", headers: { origin, cookie } })).status, 200);
+  assert.equal((await fetch(origin + "/cbt/run", { headers: { cookie: "corridora_session=demo" } })).status, 403);
+  assert.equal((await fetch(runApi, { ...post, headers: { ...post.headers, cookie: "corridora_session=member" } })).status, 202);
+  await t.test("an anonymous visitor completes the security check and queues a run in the browser", { skip: !playwright, timeout: 20_000 }, async () => {
+    const browser = await playwright.chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(5_000);
+      await page.addInitScript(() => {
+        window.turnstile = {
+          render(_container, options) { window.setTimeout(() => options.callback('fresh-fixture-challenge'), 0); return 'fixture-widget'; },
+          reset() {}, remove() {},
+        };
+      });
+      await page.goto(origin + '/cbt/run');
+      await chooseEssentialOnly(page);
+      await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
+      const submit = page.getByRole('button', { name: 'Run test', exact: true });
+      await submit.waitFor();
+      await submit.click();
+      await page.waitForURL(origin + progress);
+      await page.getByText('Scheduled', { exact: true }).waitFor();
+      assert.ok((await page.context().cookies()).some(cookie => cookie.name === 'cbt_anonymous' && cookie.httpOnly));
+    } finally { await browser.close(); }
   });
-  assert.equal(member.status, 202);
-  assert.equal((await member.json()).run.id, jobId);
 });
 
 test("mounted run location gates pages and assets and uses central sign-in and scoped browser routes", {
@@ -758,7 +781,7 @@ test("mounted run location gates pages and assets and uses central sign-in and s
   const runApi = `${mountedBase}/managed-api/runs`;
   const obsoleteHeaders = { ...proxyHeaders, "x-corridora-telescope-client-ip": "192.0.2.45" };
   await t.test(
-    "mounted runs require central sign-in and accept ordinary members with a stale guest key configured",
+    "mounted runs allow anonymous setup, reject anonymous organizations, and preserve member access",
     async (t) => {
       const location = await startManagedUI(t, "stale-guest-fixture-site-key", false, mountedBase);
       const health = await fetch(location + mountedBase + "/health", { headers: proxyHeaders });
@@ -768,28 +791,13 @@ test("mounted run location gates pages and assets and uses central sign-in and s
         status: "ready",
         access: "account",
       });
-      for (const destination of [
-        path,
-        progress + "?source=fixture",
-        path + `?workspace=${organizationId}`,
-      ]) {
-        const response = await fetch(location + destination, {
-          headers: proxyHeaders,
-          redirect: "manual",
-        });
-        assert.equal(response.status, 303);
-        const login = new URL(response.headers.get("location"));
-        assert.equal(login.origin, centralOrigin);
-        assert.equal(login.pathname, "/login");
-        assert.equal(login.searchParams.get("redirect"), destination);
+      for (const destination of [path, progress + "?source=fixture"]) {
+        const response = await fetch(location + destination, { headers: proxyHeaders, redirect: "manual" });
+        assert.equal(response.status, 200);
       }
-      const data = await fetch(location + `${progress}/__data.json?workspace=${organizationId}`, {
-        headers: proxyHeaders,
-      });
-      assert.deepEqual(await data.json(), {
-        type: "redirect",
-        location: `${centralOrigin}/login?redirect=${encodeURIComponent(`${progress}?workspace=${organizationId}`)}`,
-      });
+      assert.equal((await fetch(location + path + `?workspace=${organizationId}`, { headers: proxyHeaders })).status, 403);
+      const deniedData = await (await fetch(location + `${progress}/__data.json?workspace=${organizationId}`, { headers: proxyHeaders })).json();
+      assert.ok(deniedData.nodes.some(node => node?.type === "error" && node.status === 403));
       const member = { ...proxyHeaders, cookie: "corridora_session=member" };
       const form = await fetch(location + path, { headers: member });
       assert.equal(form.status, 200);

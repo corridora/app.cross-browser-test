@@ -52,7 +52,7 @@ const ERROR_MESSAGES: Record<number, string> = {
   409: "This test was already submitted or changed. Refresh its status.",
   413: "The test request is too large.",
   415: "Tests require a JSON request.",
-  429: "You’ve reached a Telescope run limit. Try again after your quota resets.",
+  429: "You’ve reached a CBT run limit. Sign in for your account allowance or try again after the limit resets.",
   503: "The run location is temporarily unavailable. Try again shortly.",
 };
 
@@ -346,12 +346,14 @@ export async function relayManagedRun(
   sessionCookie?: string,
   perform: typeof fetch = fetch,
   locationBase = "",
+  anonymous?: { cookie?: string; clientIp: string },
 ): Promise<Response> {
   if (!managedRunLocation(environment)) return failure(404);
   const route = relayRoute(path, request.method);
   if (!route) return failure(404);
-  if (!sessionCookie) return failure(401, "Sign in to run tests at this location.");
-  if (!SESSION_VALUE.test(sessionCookie)) return failure(401);
+  if (!sessionCookie && !anonymous) return failure(401, "Sign in to run tests at this location.");
+  if (sessionCookie && !SESSION_VALUE.test(sessionCookie)) return failure(401);
+  if (!sessionCookie && (runLocationAccess(environment) === "operator" || route.bulk)) return failure(403);
   const config = managedRunConfiguration(environment);
   if (!config) return failure(503);
   const source = new URL(request.url);
@@ -364,8 +366,18 @@ export async function relayManagedRun(
   const headers = new Headers({
     accept: "application/json",
     authorization: `Bearer ${config.token}`,
-    cookie: `corridora_session=${sessionCookie}`,
+    ...(sessionCookie ? { cookie: `corridora_session=${sessionCookie}` } : {}),
   });
+  if (!sessionCookie && anonymous) {
+    if (!anonymous.cookie && !("quota" in route)) return failure(401, "Refresh your allowance to initialize anonymous testing.");
+    if (workspace) return failure(403);
+    if (anonymous.cookie && /^[A-Za-z0-9_.-]{1,256}$/.test(anonymous.cookie)) headers.set("cookie", `cbt_anonymous=${anonymous.cookie}`);
+    headers.set("x-telescope-client-ip", anonymous.clientIp);
+    if (route.submission) {
+      const challenge = request.headers.get("x-telescope-turnstile-token");
+      if (challenge && challenge.length <= 2048) headers.set("x-telescope-turnstile-token", challenge);
+    }
+  }
   if (locationBase) headers.set("x-telescope-location-base", locationBase);
   if (workspace) headers.set(TELESCOPE_TENANT_HEADER, workspace);
 
@@ -439,12 +451,18 @@ export async function relayManagedRun(
       const status = Object.hasOwn(ERROR_MESSAGES, response.status) ? response.status : 503;
       return json(status, { error: ERROR_MESSAGES[status] }, retryHeaders(response));
     }
+    const respond = (status: number, value: unknown, extra?: Record<string, string>) => {
+      const output = json(status, value, extra);
+      const cookie = response.headers.get("set-cookie");
+      if (!sessionCookie && cookie && /^cbt_anonymous=[A-Za-z0-9_.-]{1,256}; Path=\/; Max-Age=31536000; HttpOnly; SameSite=Lax(?:; Secure)?$/.test(cookie)) output.headers.set("set-cookie", cookie);
+      return output;
+    };
     const value = await readBoundedJson(response, MAX_RESPONSE_JSON);
     const quota = quotaData(value?.quota);
     if (response.status === 429) {
-      return json(429, { error: ERROR_MESSAGES[429], quota }, retryHeaders(response));
+      return respond(429, { error: ERROR_MESSAGES[429], quota }, retryHeaders(response));
     }
-    if ("quota" in route) return quota ? json(200, { quota }) : failure(503);
+    if ("quota" in route) return quota ? respond(200, { quota }) : failure(503);
     const run = runData(value?.run, route.id);
     if (!run) return failure(503);
     const runs = groupedRunData(value?.runs, run.id, route.bulk);
@@ -457,7 +475,7 @@ export async function relayManagedRun(
       value.testIds.every((id) => typeof id === "string" && UUID.test(id))
         ? value.testIds
         : undefined;
-    return json(response.status, {
+    return respond(response.status, {
       run,
       runs,
       quota,

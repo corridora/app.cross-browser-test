@@ -80,7 +80,8 @@ The controller URL must be a loopback HTTP(S) origin. The stable token must matc
 the controller's protected `TELESCOPE_LOCAL_TOKEN` and is never sent to the
 browser. `TELESCOPE_LOCAL_BROWSER` selects the browser installed by deployment;
 the UI offers that browser. Keep `CORRIDORA_API_URL` pointed at the existing
-Corridora account API. All run and result APIs require a session validated there.
+Corridora account API. Server-local controller runs require a session validated there. Managed hosted
+locations additionally support anonymous browser tests as described below.
 
 With this configuration, `/cbt/run` queues a real browser on this server,
 run pages poll its durable status and allow cancellation, and saved captures
@@ -106,7 +107,23 @@ npm run build
 
 ## Corridora accounts
 
-Create and verify a Corridora account to run hosted CBT tests. The browser uses
+Hosted managed locations support anonymous browser tests with **5 run units per
+UTC day and 25 per UTC calendar month**, checked against both a persistent signed
+`cbt_anonymous` cookie and the network address (IPv6 grouped by `/64`). Limits
+are shared across all locations. Clearing cookies does not reset network usage;
+changing networks does not reset browser usage. Shared networks share an allowance.
+Anonymous tests require a fresh Turnstile challenge with action `cbt_run`.
+Set `CORRIDORA_TURNSTILE_SITE_KEY` on each managed UI and the matching
+`TURNSTILE_SECRET_KEY` on the central API; the widget must allow the dashboard
+hostname and any direct location hostnames. Missing configuration fails closed.
+The mounted gateway replaces client-address headers using its trusted adapter
+address. The central API trusts those values only after authenticating the relay.
+Direct API submissions, bulk testing, public sharing, operator-only locations,
+and account history still require Corridora authorization. Anonymous reports are
+private browser capabilities: retain the cookie and the progress/report URL to
+reopen them. Signing in does not silently import anonymous results.
+
+Create and verify a Corridora account for account-owned hosted CBT tests. The browser uses
 the `corridora_session` cookie. Managed API clients use an authorized Corridora
 API key. History and private reports require Corridora authorization for the
 owning workspace. The central site serves public reports by URL without sign-in

@@ -89,7 +89,6 @@ export const load: LayoutServerLoad = async (event) => {
     localBrowsers: inventory.browsers,
     managedAgent:
       managedRun &&
-      locals.session &&
       runLocationPage(telescopeRoutePath(url.pathname.replace(/\/$/, ""), base))
         ? await managedAgentMetadata(env)
         : { optionsVersion: 0, devices: [] },
