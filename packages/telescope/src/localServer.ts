@@ -10,6 +10,7 @@ import { z } from 'zod';
 
 import { DEFAULT_OPTIONS } from './defaultOptions.js';
 import { getPackageVersion } from './packageVersion.js';
+import { lighthouseExecutablePath } from './lighthouseBrowser.js';
 import { TELESCOPE_OPTIONS_VERSION } from './managedOptions.js';
 import { recoverExecutionLease } from './executionLease.js';
 import { createLocalAgentController } from './localAgentController.js';
@@ -559,7 +560,7 @@ export async function startLocalServer(
             height: device.viewport.height,
             isMobile: device.isMobile,
           })),
-          lighthouse: fs.existsSync(playwright.chromium.executablePath()),
+          lighthouse: lighthouseExecutablePath() !== null,
         });
         return;
       }

@@ -118,9 +118,10 @@ export async function managedAgentMetadata(
 ): Promise<{
   agentVersion?: string;
   optionsVersion: number;
+  lighthouse: boolean;
   devices: TelescopeDeviceProfile[];
 }> {
-  const unavailable = { optionsVersion: 0, devices: [] };
+  const unavailable = { optionsVersion: 0, lighthouse: false, devices: [] };
   try {
     const config = controllerConfig(environment);
     if (!config) return unavailable;
@@ -176,6 +177,7 @@ export async function managedAgentMetadata(
       : [];
     return {
       optionsVersion: data.optionsVersion === TELESCOPE_OPTIONS_VERSION ? TELESCOPE_OPTIONS_VERSION : 0,
+      lighthouse: data.lighthouse === true,
       ...(typeof data.agentVersion === "string" && /^[a-zA-Z0-9.+_-]{1,80}$/.test(data.agentVersion)
         ? { agentVersion: data.agentVersion }
         : {}),

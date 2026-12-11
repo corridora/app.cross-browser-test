@@ -566,8 +566,10 @@ If you want to run the same configuration locally, you can run `CI=true npm test
 
 Pass `--lighthouse` or `lighthouse: true` in `LaunchOptions` to audit the starting
 URL after the native capture closes. This runs pinned Lighthouse in a fresh
-Chromium profile with the desktop preset and simulated throttling. Install
-Chromium with the agent. The audit does not replay scripts, repeat views, or
+Chromium profile with the desktop preset and simulated throttling. Audits use
+Playwright's matching Chromium headless shell; `npx playwright install chromium`
+installs it with Chromium. A runner without the headless-shell executable does
+not advertise Lighthouse support. The audit does not replay scripts, repeat views, or
 page authentication. Request-modifying settings and custom device profiles are
 not supported for this initial audit mode.
 

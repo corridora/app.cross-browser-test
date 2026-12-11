@@ -74,6 +74,7 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.equal(await footer.getByRole('navigation', { name: 'Company', exact: true }).getByRole('link', { name: 'Contact us', exact: true }).getAttribute('href'), 'https://corridora.ai/contact');
 
   await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  assert.equal(await page.getByRole('checkbox', { name: 'Run Lighthouse audit', exact: true }).isDisabled(), false);
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
   await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
   const general = page.getByRole('tabpanel', { name: 'General', exact: true });
@@ -237,22 +238,23 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
   assert.equal(await page.getByRole('tab', { name: 'General', exact: true }).isVisible(), true);
   const runsPanel = page.getByRole('tabpanel', { name: 'General', exact: true });
-  const general = runsPanel.getByRole('group', { name: 'General', exact: true });
+  const runSettings = runsPanel.getByRole('group', { name: 'Runs', exact: true });
+  const capture = runsPanel.getByRole('group', { name: 'Capture', exact: true });
   const timing = runsPanel.getByRole('group', { name: 'Timing', exact: true });
-  const runCount = general.getByRole('spinbutton', { name: 'Number of runs', exact: true });
+  const runCount = runSettings.getByRole('spinbutton', { name: 'Number of runs', exact: true });
   await runCount.fill('');
   assert.equal(await runCount.inputValue(), '');
   assert.equal(await setup.getByRole('button', { name: 'Run test', exact: true }).isDisabled(), true);
   await runCount.fill('2');
-  await general.getByRole('checkbox', { name: 'Enable debug logging', exact: true }).check();
+  await capture.getByRole('checkbox', { name: 'Enable debug logging', exact: true }).check();
   const timeout = timing.getByRole('spinbutton', { name: 'Timeout', exact: true });
   await timeout.fill('');
   assert.equal(await timeout.inputValue(), '');
   await timeout.fill('45');
   await timing.getByRole('spinbutton', { name: 'Filmstrip frame rate', exact: true }).fill('8');
-  assert.equal(await general.getByRole('spinbutton', { name: 'Timeout', exact: true }).count(), 0);
+  assert.equal(await runSettings.getByRole('spinbutton', { name: 'Timeout', exact: true }).count(), 0);
   assert.equal(await timing.getByRole('checkbox').count(), 0);
-  assert.ok((await timing.boundingBox()).y >= (await general.boundingBox()).y + (await general.boundingBox()).height);
+  assert.ok((await timing.boundingBox()).y >= (await capture.boundingBox()).y + (await capture.boundingBox()).height);
   if (process.env.CBT_DEV_SCREENSHOT_DIR) {
     await mkdir(process.env.CBT_DEV_SCREENSHOT_DIR, { recursive: true });
     await page.evaluate(() => { document.activeElement?.blur(); });
@@ -291,7 +293,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   const mobileEmulation = await throttlingFieldsets.nth(1).boundingBox();
   assert.ok(mobileEmulation.y >= mobileViewport.y + mobileViewport.height, 'Narrow screens stack the fieldsets.');
   await page.getByRole('tab', { name: 'General', exact: true }).click();
-  assert.ok((await timing.boundingBox()).y >= (await general.boundingBox()).y + (await general.boundingBox()).height);
+  assert.ok((await timing.boundingBox()).y >= (await capture.boundingBox()).y + (await capture.boundingBox()).height);
   if (process.env.CBT_DEV_SCREENSHOT_DIR)
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'runs-mobile.png'), fullPage: true });
   await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
@@ -331,7 +333,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   assert.equal(await completed.getByRole('table').count(), 0);
   await grid.getByRole('checkbox').nth(0).check();
   await grid.getByRole('checkbox').nth(1).check();
-  await completed.getByRole('link', { name: 'Compare two runs', exact: true }).waitFor();
+  await completed.getByRole('link', { name: 'Compare runs', exact: true }).waitFor();
   await layout.getByRole('button', { name: 'List', exact: true }).click();
   await completed.getByRole('table').waitFor();
   assert.equal(await completed.getByRole('checkbox', { checked: true }).count(), 2, 'Comparison survives layout changes.');

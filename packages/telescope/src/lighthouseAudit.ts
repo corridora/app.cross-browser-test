@@ -1,11 +1,10 @@
-import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import lighthouse from 'lighthouse';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 import { launch } from 'puppeteer-core';
-import playwright from 'playwright';
 import { startAgentBrowserProxy } from './agentBrowserProxy.js';
+import { lighthouseExecutablePath } from './lighthouseBrowser.js';
 import type { LaunchOptions } from './types.js';
 
 /** Run a separate desktop audit without changing the timed capture's context. */
@@ -32,13 +31,16 @@ export async function runLighthouseAudit(
   try {
     options.signal?.throwIfAborted();
     const audit = async () => {
-      const chromePath = playwright.chromium.executablePath();
-      if (!existsSync(chromePath)) throw new Error('Chromium unavailable');
+      const chromePath = lighthouseExecutablePath();
+      if (!chromePath) throw new Error('Chromium headless shell unavailable');
       if (options.allowedHosts)
         proxy = await startAgentBrowserProxy(options.allowedHosts);
       controller.signal.throwIfAborted();
       chrome = await launch({
         executablePath: chromePath,
+        // Use Playwright's headless distribution. Full Chrome's
+        // headless mode can load documents without producing paint frames.
+        headless: 'shell',
         // Managed hosts block loopback TCP. Pass an existing pipe-backed page to
         // Lighthouse so it never creates a WebSocket/debugging-port connection.
         pipe: true,

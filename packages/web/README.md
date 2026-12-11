@@ -145,7 +145,13 @@ in an **Extra** fieldset below the URL, with their descriptions available throug
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,
 **Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
 with **Undergoing internal testing** and **In development** tooltips, respectively.
-Lighthouse is disabled with an **Undergoing internal testing** tooltip.
+Lighthouse is enabled when the location's controller explicitly reports its
+installed Chromium audit capability. It runs one separate desktop audit of the
+starting page per test configuration, uses one additional run unit, and publishes
+scores and findings in Insights. Authentication, custom device profiles, custom
+browser flags, and request modifications cannot be combined with this audit mode;
+the form explains incompatible settings before submission. Locations without the
+capability keep the option disabled with an availability explanation.
 Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emulation** fieldset. The
 charge panel totals repetitions, repeat views, and Lighthouse audits before
 submission. It sits below the setup options with **Run test** in its header.

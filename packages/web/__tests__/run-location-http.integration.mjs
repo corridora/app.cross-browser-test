@@ -540,24 +540,56 @@ test("run repetitions and extras use the selected workspace allowance", {
   assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["493", "4,935"]);
   await page.getByRole("textbox", { name: "URL", exact: true }).fill(run.url);
   await page.getByRole("checkbox", { name: "Repeat view", exact: true }).check();
-  assert.equal(await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), true);
+  await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).check();
   await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
   const charge = page.getByRole("region", { name: /^Run count breakdown/ });
   assert.equal(await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).getAttribute("aria-expanded"), "false");
   await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).click();
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "0", "2"]);
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "1", "3"]);
   await page.getByRole("spinbutton", { name: "Number of runs" }).fill("2");
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "4"]);
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "1", "5"]);
   await page.getByRole("button", { name: "Run test", exact: true }).click();
   await page.waitForURL((url) => url.pathname === `/cbt/runs/${jobId}`);
   assert.equal(submitted.url, run.url);
   assert.equal(submitted.runCount, 2);
   assert.equal(submitted.repeatView, true);
-  assert.equal(submitted.lighthouse, undefined);
+  assert.equal(submitted.lighthouse, true);
   assert.equal(submitted.publicResult, false);
 });
 
-async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "") {
+test("Lighthouse is unavailable without a capable runner and rejects authenticated configurations", {
+  timeout: 35_000,
+  skip: !playwright,
+}, async (t) => {
+  const browser = await playwright.chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  for (const available of [false, true]) {
+    const origin = await startManagedUI(t, undefined, false, "", available);
+    const context = await browser.newContext();
+    await context.addCookies([{ name: "corridora_session", value: "admin", url: origin }]);
+    const page = await context.newPage();
+    await page.goto(origin + "/cbt/run");
+    await chooseEssentialOnly(page);
+    const audit = page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true });
+    assert.equal(await audit.isDisabled(), !available);
+    if (available) {
+      await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/");
+      await audit.check();
+      await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
+      await page.getByRole("tab", { name: "Requests", exact: true }).click();
+      await page.getByRole("checkbox", { name: "Use HTTP authentication", exact: true }).check();
+      await page.getByRole("textbox", { name: "HTTP username", exact: true }).fill("fixture-user");
+      await page.getByLabel("HTTP password", { exact: true }).fill("fixture-password");
+      await page.getByText("Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Run test", exact: true }).isDisabled(), true);
+      await audit.uncheck();
+      assert.equal(await page.getByRole("button", { name: "Run test", exact: true }).isDisabled(), false);
+    }
+    await context.close();
+  }
+});
+
+async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "", lighthouse = true) {
   const reservation = createServer();
   const port = await listen(reservation);
   await new Promise((resolve) => reservation.close(resolve));
@@ -566,6 +598,11 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
     const realFetch = globalThis.fetch;
     globalThis.fetch = (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input);
+      if (url.href === 'http://127.0.0.1:4321/health') {
+        const request = new Request(input, options);
+        if (request.headers.get('X-Telescope-Token') !== '${localToken}') throw new Error('Controller capability reads require its private token.');
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 2, devices: [] }));
+      }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
         const request = new Request(input, options);
@@ -640,6 +677,8 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
         TELESCOPE_MANAGED_OPERATOR_ONLY: String(operatorOnly),
         TELESCOPE_LOCAL_BROWSER: "chromium",
         TELESCOPE_LOCAL_BROWSERS: browserInventory,
+        TELESCOPE_LOCAL_CONTROLLER_URL: "http://127.0.0.1:4321",
+        TELESCOPE_LOCAL_TOKEN: localToken,
         TELESCOPE_MANAGED_RELAY_TOKEN: "fixture-only-managed-run-relay-token",
         TELESCOPE_TURNSTILE_SITE_KEY: siteKey,
         CORRIDORA_TURNSTILE_SITE_KEY: "signup-fixture-site-key",
@@ -1309,9 +1348,9 @@ test("managed operator location requires an administrator and follows capture pu
         ["Run Lighthouse audit", "Repeat view", "Make test public"],
       );
       assert.equal(await extras.getByRole("checkbox").count(), 3);
-      assert.equal(await extras.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), true);
+      assert.equal(await extras.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), false);
       const helpText = [
-        ["Run Lighthouse audit", "Undergoing internal testing"],
+        ["Run Lighthouse audit", "Run a separate desktop Chromium audit of the starting page. Uses one additional run unit per test configuration. Requires a page without authentication or request modifications."],
         ["Repeat view", "Run again with a warm browser cache. Each repeat view uses one additional run unit."],
         ["Make test public", "Anyone with the link can view the report’s metrics and captured visuals."],
       ];

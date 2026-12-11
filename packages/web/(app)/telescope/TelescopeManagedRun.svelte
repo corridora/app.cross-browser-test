@@ -94,6 +94,13 @@
   const bulkValid = $derived(bulkCount * (runCount ?? 1) <= 20);
   let repeatView = $state(false);
   let lighthouse = $state(false);
+  const lighthouseAvailable = $derived(agent.lighthouse === true);
+  $effect(() => { if (!lighthouseAvailable) lighthouse = false; });
+  const lighthouseError = $derived(lighthouse && extended.options &&
+    (extended.options.auth || extended.options.cookies?.length || extended.options.headers ||
+      extended.options.device || extended.options.flags?.length || extended.options.block?.length ||
+      extended.options.blockDomains?.length || extended.options.overrideHost || extended.options.delay)
+    ? 'Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.' : '');
   let width = $state<number>();
   let height = $state<number>();
   let cpuThrottle = $state<number | undefined>(1);
@@ -249,7 +256,7 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const scope = workspace;
-    if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !extended.options) return;
+    if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !extended.options || lighthouseError) return;
     busy = true;
     error = '';
     retryAt = undefined;
@@ -333,7 +340,8 @@
           <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
           <TextField label="Test name" bind:value={name} maxlength={120} placeholder="Optional" disabled={busy}/>
         </div>
-        <TelescopeRunChecks bind:lighthouse bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous}/>
+        <TelescopeRunChecks bind:lighthouse bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous} {lighthouseAvailable}/>
+        {#if lighthouseError}<AuthFeedback message={lighthouseError} tone="error"/>{/if}
         {#if anonymous}
           {#if page.data.authConfig.turnstileSiteKey}
             <SignupSecurityCheck siteKey={page.data.authConfig.turnstileSiteKey} bind:token={challengeToken} resetVersion={challengeVersion} action="cbt_run" message="Complete the security check to run an anonymous test."/>
@@ -341,7 +349,7 @@
         {/if}
         <div class="run-submit-action">
           <ButtonGroup label="Test run" align="start">
-            <button type="submit" disabled={busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !extended.options}
+            <button type="submit" disabled={busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !extended.options || !!lighthouseError}
               data-tone="primary">{busy ? 'Scheduling…' : 'Run test'}</button>
           </ButtonGroup>
         </div>
