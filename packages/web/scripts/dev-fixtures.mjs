@@ -25,7 +25,7 @@ export function developmentApi(request, response) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (path === '/health') return json({ status: 'ready', optionsVersion: 2, devices: profiles });
+  if (path === '/health') return json({ status: 'ready', optionsVersion: 2, lighthouse: true, devices: profiles });
   if (path === '/web/api/v1/auth/me') {
     if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`))
       return json({ error: 'Sign in to continue.' }, 401);

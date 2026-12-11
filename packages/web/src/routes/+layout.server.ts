@@ -96,7 +96,7 @@ export const load: LayoutServerLoad = async (event) => {
       managedRun &&
       runLocationPage(telescopeRoutePath(url.pathname.replace(/\/$/, ""), base))
         ? await managedAgentMetadata(env)
-        : { optionsVersion: 0, devices: [] },
+        : { optionsVersion: 0, lighthouse: false, devices: [] },
     session: locals.session,
     sessionError: locals.sessionError,
     authReturnTo: returnTo,

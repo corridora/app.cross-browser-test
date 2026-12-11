@@ -58,8 +58,12 @@ it('passes a pipe-backed page to Lighthouse without a debugging port', async () 
   await runLighthouseAudit(options, root);
   expect(mocks.launch.mock.calls[0][0]).toMatchObject({
     pipe: true,
+    headless: 'shell',
     timeout: 10_000,
   });
+  expect(mocks.launch.mock.calls[0][0].executablePath).toMatch(
+    /(?:chrome-headless-shell|headless_shell)(?:\.exe)?$/,
+  );
   expect(mocks.launch.mock.calls[0][0]).not.toHaveProperty('debuggingPort');
   expect(mocks.lighthouse.mock.calls[0][1]).not.toHaveProperty('port');
   expect(mocks.lighthouse.mock.calls[0][3]).toBe(page);

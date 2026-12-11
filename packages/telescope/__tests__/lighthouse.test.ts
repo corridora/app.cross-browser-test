@@ -39,12 +39,20 @@ it.each([false, true])(
         ),
       );
       expect(audit.status).toBe('completed');
-      expect(audit.report.categories.performance.score).toBeGreaterThanOrEqual(
-        0,
-      );
       expect(
-        audit.report.categories.accessibility.score,
-      ).toBeGreaterThanOrEqual(0);
+        audit.report.audits['first-contentful-paint'].numericValue,
+      ).toBeGreaterThan(0);
+      for (const category of [
+        'performance',
+        'accessibility',
+        'best-practices',
+        'seo',
+      ]) {
+        expect(audit.report.categories[category].score).toBeGreaterThanOrEqual(
+          0,
+        );
+        expect(audit.report.categories[category].score).toBeLessThanOrEqual(1);
+      }
       const manifest = JSON.parse(
         await readFile(path.join(result.resultsPath, 'result.json'), 'utf8'),
       );

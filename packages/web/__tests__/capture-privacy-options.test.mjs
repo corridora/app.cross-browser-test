@@ -22,6 +22,19 @@ test('local capability discovery accepts only the privacy-aware contract', async
   }
 });
 
+test('Lighthouse capability requires an explicit runner advertisement and fails closed', async () => {
+  const environment = {
+    TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
+    TELESCOPE_LOCAL_TOKEN: 'fixture-controller-token-32-chars',
+  };
+  for (const lighthouse of [true, false, 'true', 1, undefined]) {
+    const metadata = await managedAgentMetadata(environment, async () => Response.json({ lighthouse }));
+    assert.equal(metadata.lighthouse, lighthouse === true);
+  }
+  assert.equal((await managedAgentMetadata({})).lighthouse, false);
+  assert.equal((await managedAgentMetadata(environment, async () => { throw new Error('offline'); })).lighthouse, false);
+});
+
 for (const [name, parse] of [['host', parseHost], ['shared', parseShared]]) {
   test(`${name} capture contract defaults to no bodies and preserves sensitive header metadata`, () => {
     assert.deepEqual(parse({ captureRequestBodies: false, captureResponseBodies: false }), {});
