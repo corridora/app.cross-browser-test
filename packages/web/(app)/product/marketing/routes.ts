@@ -38,6 +38,7 @@ export const routes = {
   telescopeProduct: '/product/cbt',
   telescopeApp: CBT_APP_BASE,
   publicTerms: `${CORPORATE_ORIGIN}/terms`,
+  publicPrivacy: `${CORPORATE_ORIGIN}/privacy`,
   publicContact: `${CORPORATE_ORIGIN}/contact`,
   freebinPricing: `${FREEBIN_BASE}/pricing`,
   freebinFeatures: `${FREEBIN_BASE}/#capabilities`,
