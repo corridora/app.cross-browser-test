@@ -13,7 +13,6 @@ const sharedReports = new Set();
 const plannedFeatures = [
   { id: 'b37a0000-0000-4000-8000-000000000001', title: 'Scripting', description: 'Automate multi-step browser journeys.', status: 'testing' },
   { id: 'b37a0000-0000-4000-8000-000000000002', title: 'Bulk testing', description: 'Submit multiple URLs and browser configurations together.', status: 'planned' },
-  { id: 'b37a0000-0000-4000-8000-000000000003', title: 'Lighthouse audits', description: 'Run a Lighthouse audit alongside your browser capture.', status: 'testing' },
 ].map(feature => ({ ...feature, upvotes: 0, downvotes: 0, vote: 0 }));
 export const DEVELOPMENT_JOURNEY = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000902';
 export const DEVELOPMENT_REPORT = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000901';
