@@ -92,9 +92,8 @@ export function runLocationPage(path: string): boolean {
   );
 }
 
-function controllerConfig(environment: ControllerEnvironment): { base: URL; token: string } | null {
-  if (!localControllerEnabled(environment)) return null;
-  const base = new URL(environment.TELESCOPE_LOCAL_CONTROLLER_URL!.trim());
+function controllerBase(value: string): URL {
+  const base = new URL(value.trim());
   if (
     !["http:", "https:"].includes(base.protocol) ||
     !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname) ||
@@ -106,6 +105,12 @@ function controllerConfig(environment: ControllerEnvironment): { base: URL; toke
   ) {
     throw new Error("The local controller must use a loopback HTTP origin");
   }
+  return base;
+}
+
+function controllerConfig(environment: ControllerEnvironment): { base: URL; token: string } | null {
+  if (!localControllerEnabled(environment)) return null;
+  const base = controllerBase(environment.TELESCOPE_LOCAL_CONTROLLER_URL!);
   const token = environment.TELESCOPE_LOCAL_TOKEN!.trim();
   if (!/^[a-z0-9_-]{24,256}$/i.test(token)) throw new Error("Invalid local controller token");
   return { base, token };
@@ -123,10 +128,9 @@ export async function managedAgentMetadata(
 }> {
   const unavailable = { optionsVersion: 0, lighthouse: false, devices: [] };
   try {
-    const config = controllerConfig(environment);
-    if (!config) return unavailable;
-    const response = await perform(new URL("/health", config.base), {
-      headers: { "X-Telescope-Token": config.token },
+    if (!environment.TELESCOPE_LOCAL_CONTROLLER_URL) return unavailable;
+    const base = controllerBase(environment.TELESCOPE_LOCAL_CONTROLLER_URL);
+    const response = await perform(new URL("/health", base), {
       signal: AbortSignal.timeout(2000),
       redirect: "error",
     });

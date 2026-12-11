@@ -35,6 +35,23 @@ test('Lighthouse capability requires an explicit runner advertisement and fails 
   assert.equal((await managedAgentMetadata(environment, async () => { throw new Error('offline'); })).lighthouse, false);
 });
 
+test('managed UI discovers public loopback capabilities without controller credentials', async () => {
+  const metadata = await managedAgentMetadata({
+    TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
+  }, async (url, options) => {
+    assert.equal(String(url), 'http://127.0.0.1:4321/health');
+    assert.equal(options.headers, undefined);
+    return Response.json({ lighthouse: true, optionsVersion: 2 });
+  });
+  assert.equal(metadata.lighthouse, true);
+  assert.equal(metadata.optionsVersion, 2);
+  for (const origin of ['https://example.com', 'http://127.0.0.1:4321/private']) {
+    assert.equal((await managedAgentMetadata({ TELESCOPE_LOCAL_CONTROLLER_URL: origin }, async () => {
+      assert.fail('Invalid controller origins must not be contacted');
+    })).lighthouse, false);
+  }
+});
+
 for (const [name, parse] of [['host', parseHost], ['shared', parseShared]]) {
   test(`${name} capture contract defaults to no bodies and preserves sensitive header metadata`, () => {
     assert.deepEqual(parse({ captureRequestBodies: false, captureResponseBodies: false }), {});
