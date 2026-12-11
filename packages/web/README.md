@@ -200,7 +200,8 @@ The layout validates and exposes only browser RUM configuration. After a current
 analytics grant, the consent adapter inserts one asynchronous script into
 `document.head`, initializes it in `pending`, then forwards the guarded grant.
 Withdrawal and expiry stop collection. Account forms and `?otel=0` disable RUM.
-The browser key must belong to the configured RUM application's service name;
+A browser RUM key can be shared by multiple services in the same Corridora
+workspace. `RUM_APP_NAME` sets the emitted `service.name` used to group each app;
 keep the server ingest key separate. Missing or invalid settings disable RUM.
 
 For a script written directly in an HTML `<head>`, use `defer` to avoid blocking
