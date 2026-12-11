@@ -1,5 +1,11 @@
 # @corridora/cross-browser-test.agent
 
+## 1.3.1
+
+### Patch Changes
+
+- 55a62a7: Run Lighthouse with the installed Chromium headless shell so pages produce paint timing. Enable audits on capable runners, display their additional run charge, and explain unsupported test settings before submission.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,5 +1,20 @@
 # @corridora/crossbrowsertest.web
 
+## 0.1.0
+
+### Minor Changes
+
+- 91bec9e: Allow anonymous managed browser tests with shared browser and network quotas, Turnstile verification, and private browser-owned report links.
+
+### Patch Changes
+
+- 8ffde31: Group the capture controls with run settings, limit captures to three runs, disable the unfinished bulk authentication origin field, and refresh the marketing screenshot.
+- 7ce9686: Pass public RUM configuration to the consent adapter so the configured browser agent loads asynchronously into the document head after analytics consent.
+- 55a62a7: Run Lighthouse with the installed Chromium headless shell so pages produce paint timing. Enable audits on capable runners, display their additional run charge, and explain unsupported test settings before submission.
+- 3d1aecf: Discover managed runner capabilities through its public loopback health endpoint without requiring controller credentials in the UI.
+- c44d90a: Remove the INP column from the saved results table.
+- b0bbf2f: Keep native development history fixtures out of the WebPageTest runs tab and report that local preview uploads are unavailable.
+
 ## 0.0.6
 
 ### Patch Changes
