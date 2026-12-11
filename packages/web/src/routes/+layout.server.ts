@@ -11,6 +11,7 @@ import { isTelescopeAuthPage, safeTelescopeRedirect, telescopeAuthHref } from ".
 import { telescopeRoutePath } from "../lib/location-paths.ts";
 import { RETURN_COOKIE } from "../lib/server/auth.ts";
 import { clientTelemetryConfig, canReportClientTiming } from "../lib/server/client-telemetry.ts";
+import { rumInstallConfig } from "../lib/shared/consent-rum.ts";
 import {
   localControllerEnabled,
   managedAgentMetadata,
@@ -72,6 +73,10 @@ export const load: LayoutServerLoad = async (event) => {
     });
   }
   return {
+    rumConfig:
+      url.searchParams.get("otel") === "0" || isTelescopeAuthPage(url.pathname)
+        ? null
+        : rumInstallConfig({ ...env, ...publicEnv }),
     localControllerEnabled: !managedRun && localControllerEnabled(env),
     managedRunLocation: managedRun,
     telescopeClientTelemetryEnabled:

@@ -10,6 +10,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 5173",
     "start": "node build/index.js",
     "test:account:routes": "node __tests__/account-http.integration.mjs",
+    "test:rum:routes": "node --test __tests__/rum-http.integration.mjs",
     "test:history:routes": "node --test __tests__/browser-history-http.integration.mjs",
     "test:run-location:routes": "node --test __tests__/run-location-http.integration.mjs",
     "test:dev:routes": "node --test __tests__/dev-host-http.integration.mjs",

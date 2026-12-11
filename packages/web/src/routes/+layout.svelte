@@ -12,7 +12,7 @@
 
   let { data, children }: LayoutProps = $props();
 
-  onMount(() => connectConsentRum());
+  $effect(() => connectConsentRum(data.rumConfig, { enabled: data.rumConfig !== null }));
 
   onMount(() => {
     const consent = analyticsConsent.getSnapshot();
