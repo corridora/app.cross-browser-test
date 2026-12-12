@@ -276,6 +276,7 @@ function runData(value: unknown, expectedId: string | null) {
     createdAt,
     cancelRequested: cancelRequested === true,
     publication,
+    ...(status === "failed" ? { failureKind: value.failureKind === "test" ? "test" : "execution" } : {}),
     publicResult: value.publicResult === true ? true : undefined,
     runCount: boundedInteger(runCount, TELESCOPE_MAX_RUN_COUNT) ? runCount : undefined,
     runNumber: boundedInteger(runNumber, 20) ? runNumber : undefined,

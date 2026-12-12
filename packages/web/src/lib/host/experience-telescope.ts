@@ -13,6 +13,7 @@ export interface TelescopeHistoryRun {
   browserVersion?: string;
   location: string;
   status: string;
+  failureKind?: "test" | "execution";
   traceId?: string | null;
   metrics?: TelescopeLegacyMetrics;
   summary?: TelescopeCaptureSummary;

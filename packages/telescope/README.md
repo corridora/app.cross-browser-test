@@ -28,6 +28,16 @@ Inside the test folder, the following files are added:
 - `screenshot.png` - A screenshot of the final page load
 - `/filmstrip` - A collection of screenshots during the page load that could be used for a filmstrip
 
+## Test outcomes
+
+Portable `result.json` manifests retain `status: "failed"` and distinguish
+`failureKind: "test"` (navigation or action failures, including timeouts) from
+`failureKind: "execution"` (browser startup, crash, processing or cleanup errors).
+Available diagnostics are retained for both. Navigation timeouts no longer count
+as successful captures. Cancellation retains its separate `cancelled` status.
+The hosted results UI labels test failures **Has Failures** under Completed and
+lists execution failures under Errors.
+
 ## Capture privacy
 
 Request and response bodies are not retained by default. Enable each direction

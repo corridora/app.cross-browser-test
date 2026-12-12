@@ -59,6 +59,7 @@ import type {
   SavedConfig,
   RunPhase,
   RunStatus,
+  FailureKind,
   ResultManifest,
 } from './types.js';
 import type {
@@ -120,6 +121,9 @@ class TestRunner {
   private readonly startedAt = new Date().toISOString();
   private closeContextPromise?: Promise<void>;
   private privacyFailure?: Error;
+  private pageCrashed = false;
+  private classifiedFailure?: unknown;
+  failureKind: FailureKind = 'execution';
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
   private releaseExecutionLease?: () => Promise<void>;
@@ -618,16 +622,16 @@ class TestRunner {
       await this.page.goto(this.testURL, { waitUntil: 'networkidle' });
     } catch (err) {
       this.throwIfAborted();
-      // If navigation timed out, set the context offline and continue.
+      this.recordTestFailure(err);
+      // Stop background traffic while preserving diagnostics from a timed-out page.
       if (
         err &&
         ((err as Error).name === 'TimeoutError' ||
           /Timeout/.test((err as Error).message))
       ) {
         await this.page.context().setOffline(true);
-      } else {
-        throw err;
       }
+      throw err;
     }
     this.throwIfAborted();
     await this.capturePage();
@@ -929,6 +933,9 @@ class TestRunner {
     const browser = await this.createBrowser();
     this.throwIfAborted();
     this.page = await this.createPage(browser);
+    this.page.on('crash', () => {
+      this.pageCrashed = true;
+    });
     if (this.options.timeout && this.options.timeout > 0) {
       await this.page.setDefaultNavigationTimeout(this.options.timeout);
     }
@@ -1060,12 +1067,27 @@ class TestRunner {
     return Boolean(this.options.script || hasManagedScenario(this.options));
   }
 
+  /** Records a failure in the page under test, excluding a lost browser or cancellation. */
+  recordTestFailure(error: unknown): void {
+    if (this.classifiedFailure === error) return;
+    this.classifiedFailure = error;
+    this.failureKind =
+      this.page &&
+      !this.page.isClosed() &&
+      !this.pageCrashed &&
+      !this.privacyFailure &&
+      !this.options.signal?.aborted
+        ? 'test'
+        : 'execution';
+  }
+
   /** Writes portable capture identity, status, and integrity metadata atomically. */
   async writeResultManifest(status: RunStatus, error?: string): Promise<void> {
     const manifest: ResultManifest = {
       schemaVersion: 1,
       testId: this.TESTID,
       status,
+      ...(status === 'failed' ? { failureKind: this.failureKind } : {}),
       startedAt: this.startedAt,
       ...(status !== 'running' ? { finishedAt: new Date().toISOString() } : {}),
       ...(error
@@ -1115,6 +1137,7 @@ class TestRunner {
         message,
       );
     } catch (finalizationError) {
+      this.failureKind = 'execution';
       log(
         'Partial result finalization error: ' +
           (finalizationError as Error).message,

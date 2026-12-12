@@ -266,6 +266,7 @@ async function boundedAction(
         timer = setTimeout(() => {
           const error = new Error(`${label} exceeded ${timeout}ms`);
           error.name = 'TimeoutError';
+          runner.recordTestFailure(error);
           reject(error);
           void runner.closeContext().catch(() => undefined);
         }, timeout);
@@ -657,6 +658,7 @@ export async function executeScript(
         }
         result.status = 'passed';
       } catch (error) {
+        runner.recordTestFailure(error);
         failure ??= error;
         active = undefined;
         result.status = runner.options.signal?.aborted ? 'cancelled' : 'failed';
@@ -848,6 +850,7 @@ export async function executeScript(
         );
       }
     } catch (error) {
+      runner.failureKind = 'execution';
       failure ??= error;
       scenario.status = runner.options.signal?.aborted ? 'cancelled' : 'failed';
       scenario.error ??= errorMessage(error);

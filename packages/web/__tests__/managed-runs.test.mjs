@@ -725,3 +725,14 @@ test("anonymous relay forwards only server-owned identity and address, a fresh c
     assert.equal(rejected.status, 403);
   }
 });
+
+test("managed run reads preserve failure categories and omit internal errors", async () => {
+  const path = `runs/${jobId}`;
+  for (const failureKind of ["test", "execution", "invalid"]) {
+    const response = await relayManagedRun(new Request(origin + "/cbt/managed-api/" + path), path, managed, signedSession,
+      () => Response.json({ run: { ...run, status: "failed", failureKind, error: "private-agent-stack" } }));
+    const body = await response.json();
+    assert.equal(body.run.failureKind, failureKind === "test" ? "test" : "execution");
+    assert.equal(body.run.error, undefined);
+  }
+});

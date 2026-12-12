@@ -82,6 +82,7 @@ export type {
   LocalScriptReference,
   LocalServerOptions,
   ResultManifest,
+  FailureKind,
   RunPhase,
   RunProgress,
   RunStatus,
@@ -327,6 +328,7 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
           `Capture cleanup failed: ${(error as Error).message}`,
           config,
         );
+        Runner.failureKind = 'execution';
         await Runner.writeResultManifest('failed', message).catch(
           () => undefined,
         );

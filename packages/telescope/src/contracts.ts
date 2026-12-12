@@ -182,6 +182,7 @@ export const ResultManifestSchema: z.ZodType<ResultManifest> = z.object({
   startedAt: z.string().datetime(),
   finishedAt: z.string().datetime().optional(),
   error: z.string().optional(),
+  failureKind: z.enum(['test', 'execution']).optional(),
   artifacts: z.record(ArtifactPathSchema, ArtifactDescriptorSchema),
 });
 

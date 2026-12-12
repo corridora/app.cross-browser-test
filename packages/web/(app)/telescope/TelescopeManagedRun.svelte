@@ -38,7 +38,7 @@
   import { telescopeLocationHref } from '../../src/lib/location-paths.ts';
 
   const runStatusLabels = {
-    scheduled: 'Scheduled', running: 'Running', passed: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
+    scheduled: 'Scheduled', running: 'Running', passed: 'Completed', failed: 'Has Failures', cancelled: 'Cancelled',
   } as const;
   type Publication = { status: 'pending' } | { status: 'saved'; resultId?: string; isPublic?: boolean };
   type Run = {
@@ -50,6 +50,7 @@
     createdAt: string;
     cancelRequested: boolean;
     publication?: Publication;
+    failureKind?: 'test' | 'execution';
     publicResult?: boolean;
     runNumber?: number;
     repeatView?: boolean;
@@ -314,7 +315,7 @@
   {@const savedHref = includeResult ? savedResultHref(item) : undefined}
   {@const shareHref = includeResult ? publicResultHref(item) : undefined}
   <div class="run-status">
-    <StatusBadge label={runStatusLabels[item.status]} tone={item.status === 'passed' ? 'good' : item.status === 'failed' ? 'critical' : 'neutral'}  progress={item.status === 'running'}/>
+    <StatusBadge label={item.status === 'failed' ? item.publication?.status === 'pending' ? 'Saving report' : item.failureKind === 'test' ? 'Has Failures' : 'Error' : runStatusLabels[item.status]} tone={item.status === 'passed' ? 'good' : item.status === 'failed' ? 'critical' : 'neutral'}  progress={item.status === 'running'}/>
     {#if includeResult && item.publication?.status === 'pending'}<StatusBadge label="Uploading to Corridora" tone="info" progress={true}/>{/if}
     {#if includeResult && item.publication?.status === 'saved'}<StatusBadge label="Uploaded" tone="good"/>{/if}
     {#if savedHref}<p>{anonymous ? 'Saved for this browser.' : workspace ? `Saved to ${workspaceName}.` : 'Saved to your Corridora account.'}</p>{/if}

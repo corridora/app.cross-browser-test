@@ -303,11 +303,15 @@ export interface ArtifactDescriptor {
   sha256: string;
 }
 
+/** Distinguishes failures in the page under test from failures of its execution. */
+export type FailureKind = 'test' | 'execution';
+
 /** Versioned portable capture identity and outcome in result.json. */
 export interface ResultManifest {
   schemaVersion: 1;
   testId: string;
   status: RunStatus;
+  failureKind?: FailureKind;
   startedAt: string;
   finishedAt?: string;
   error?: string;

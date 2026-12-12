@@ -612,6 +612,9 @@ describe('Scripted browser journeys', () => {
       expect(
         json<ResultManifest>(failed.resultsPath!, 'result.json').status,
       ).toBe('failed');
+      expect(
+        json<ResultManifest>(failed.resultsPath!, 'result.json').failureKind,
+      ).toBe('test');
     }, 120000);
   });
 });
