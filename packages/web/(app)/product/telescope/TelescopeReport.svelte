@@ -214,31 +214,29 @@
                 {:else if capture.step?.kind === 'interaction'}<ReportMetrics {capture} detailed={false}/>
                 {:else if capture.metrics}<div class="summary-groups"><Panel title="Core Web Vitals"><MetricCardGroup metrics={summary.core} label="Core Web Vitals" showChart={false}/></Panel><Panel title="Performance Metrics"><MetricCardGroup metrics={summary.performance} label="Performance diagnostics" showChart={false}/></Panel></div>
                 {:else}<Panel title="Metrics unavailable"><p>No metrics artifact is available for this capture.</p></Panel>{/if}
-                <Panel title="Test information and screenshot">
-                  <div class="report-overview">
-                    <Panel title="Test information">
-                      <dl class="test-information">
-                        <div><dt>Test Date</dt><dd>{dateTime(result.capturedAt)}</dd></div>
-                        <div><dt>Browser</dt><dd class="browser">{#if browserIcon}<img src={`/img/browsers/${browserIcon}`} alt="" width="20" height="20"/>{/if}{result.browser} {browserVersion}</dd></div>
-                        <div><dt>Test ID</dt><dd>{result.id}</dd></div>
-                        <div><dt>URL</dt><dd>{#if safeUrl}<a href={safeUrl} target="_blank" rel="noopener noreferrer">{capture.url}</a>{:else}{capture.url}{/if}</dd></div>
-                        <div><dt>Viewport</dt><dd>{result.viewport}</dd></div>
-                        <div><dt>Execution location</dt><dd>{location}</dd></div>
-                        {#if browserLocal}<div><dt>Result storage</dt><dd><StatusBadge label="Browser only" tone="neutral"/></dd></div>
-                        {:else if runtimeResult.storage}<div><dt>Result storage</dt><dd><StatusBadge label={receipt.state} tone={receipt.tone}/></dd></div>{/if}
-                        {#if associatedTrace}<div><dt>Associated trace</dt><dd>
-                          <TelescopeTraceOverlay traceId={associatedTrace} resource={telescopeTraceResource(result, page.url.searchParams.get('workspace') ?? undefined)}
-                            previewSpans={sample ? [{ id: '0123456789abcdef', traceId: associatedTrace, name: 'GET /storefront', service: 'storefront', start: 0, duration: 180, status: 'good', attributes: { 'example.type': 'illustrative' } }] : undefined}/>
-                        </dd></div>{/if}
-                        {#if capture.step}<div><dt>Measurement scope</dt><dd>{capture.step.kind === 'interaction' ? 'Action interval' : 'Document navigation'}</dd></div>{/if}
-                      </dl>
-                    </Panel>
-                    <Panel title="Screenshot">
-                      {#if capture.screenshot}<a href={capture.screenshot} target="_blank" rel="noopener noreferrer" aria-label="Open full screenshot"><img class="screenshot" src={capture.screenshot} alt={`Screenshot of ${capture.url}`} fetchpriority="high"/></a>
-                      {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
-                    </Panel>
-                  </div>
-                </Panel>
+                <div class="report-overview">
+                  <Panel title="Test information">
+                    <dl class="test-information">
+                      <div><dt>Test Date</dt><dd>{dateTime(result.capturedAt)}</dd></div>
+                      <div><dt>Browser</dt><dd class="browser">{#if browserIcon}<img src={`/img/browsers/${browserIcon}`} alt="" width="20" height="20"/>{/if}{result.browser} {browserVersion}</dd></div>
+                      <div><dt>Test ID</dt><dd>{result.id}</dd></div>
+                      <div><dt>URL</dt><dd>{#if safeUrl}<a href={safeUrl} target="_blank" rel="noopener noreferrer">{capture.url}</a>{:else}{capture.url}{/if}</dd></div>
+                      <div><dt>Viewport</dt><dd>{result.viewport}</dd></div>
+                      <div><dt>Execution location</dt><dd>{location}</dd></div>
+                      {#if browserLocal}<div><dt>Result storage</dt><dd><StatusBadge label="Browser only" tone="neutral"/></dd></div>
+                      {:else if runtimeResult.storage}<div><dt>Result storage</dt><dd><StatusBadge label={receipt.state} tone={receipt.tone}/></dd></div>{/if}
+                      {#if associatedTrace}<div><dt>Associated trace</dt><dd>
+                        <TelescopeTraceOverlay traceId={associatedTrace} resource={telescopeTraceResource(result, page.url.searchParams.get('workspace') ?? undefined)}
+                          previewSpans={sample ? [{ id: '0123456789abcdef', traceId: associatedTrace, name: 'GET /storefront', service: 'storefront', start: 0, duration: 180, status: 'good', attributes: { 'example.type': 'illustrative' } }] : undefined}/>
+                      </dd></div>{/if}
+                      {#if capture.step}<div><dt>Measurement scope</dt><dd>{capture.step.kind === 'interaction' ? 'Action interval' : 'Document navigation'}</dd></div>{/if}
+                    </dl>
+                  </Panel>
+                  <Panel title="Screenshot">
+                    {#if capture.screenshot}<a href={capture.screenshot} target="_blank" rel="noopener noreferrer" aria-label="Open full screenshot"><img class="screenshot" src={capture.screenshot} alt={`Screenshot of ${capture.url}`} fetchpriority="high"/></a>
+                    {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
+                  </Panel>
+                </div>
               {:else if tab.id === 'insights'}<TelescopeInsights insights={requestedStep ? undefined : result.summary?.insights}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
               {:else if tab.id === 'waterfall'}
