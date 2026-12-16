@@ -71,6 +71,7 @@ export function normalizeCLIConfig(options: CLIOptions): LaunchOptions {
     connectionType:
       (options.connectionType as ConnectionType) ||
       DEFAULT_OPTIONS.connectionType,
+    loginRequest: options.loginRequest,
     auth: DEFAULT_OPTIONS.auth,
     zip: options.zip || DEFAULT_OPTIONS.zip,
     dry: options.dry || DEFAULT_OPTIONS.dry,

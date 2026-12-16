@@ -3,7 +3,7 @@ import type { LaunchOptions } from './types.js';
 
 export type LocalSensitiveOptions = Pick<
   LaunchOptions,
-  'headers' | 'sensitiveHeaders' | 'auth' | 'cookies'
+  'headers' | 'sensitiveHeaders' | 'auth' | 'cookies' | 'loginRequest'
 >;
 
 /** Selects only explicitly marked custom headers for transient execution. */
@@ -11,7 +11,16 @@ export function localSensitiveHeaders(
   options: LocalSensitiveOptions,
 ): Record<string, string> {
   const names = new Set(
-    options.sensitiveHeaders?.map(name => name.toLowerCase()),
+    [
+      ...(options.sensitiveHeaders ?? []),
+      ...(options.loginRequest
+        ? [
+            'authorization',
+            'authentication',
+            ...options.loginRequest.excludeHeaders,
+          ]
+        : []),
+    ].map(name => name.toLowerCase()),
   );
   return Object.fromEntries(
     Object.entries(options.headers ?? {}).filter(([name]) =>
@@ -25,16 +34,27 @@ export function localSensitiveOptions(
   options: LocalSensitiveOptions,
 ): LocalSensitiveOptions {
   const names = new Set(
-    options.sensitiveHeaders?.map(name => name.toLowerCase()),
+    [
+      ...(options.sensitiveHeaders ?? []),
+      ...(options.loginRequest
+        ? [
+            'authorization',
+            'authentication',
+            ...options.loginRequest.excludeHeaders,
+          ]
+        : []),
+    ].map(name => name.toLowerCase()),
   );
   const headers = localSensitiveHeaders(options);
   return {
+    ...(options.loginRequest ? { loginRequest: options.loginRequest } : {}),
     sensitiveHeaders: options.sensitiveHeaders,
     ...(Object.keys(headers).length ? { headers } : {}),
     ...(names.has('authorization') && options.auth
       ? { auth: options.auth }
       : {}),
-    ...(names.has('cookie') && options.cookies
+    ...((names.has('cookie') || options.loginRequest?.excludeCookies.length) &&
+    options.cookies
       ? { cookies: options.cookies }
       : {}),
   };
@@ -48,6 +68,7 @@ export function localSensitiveHeaderNames(
   return [
     ...new Set([
       ...Object.keys(values.headers ?? {}).map(name => name.toLowerCase()),
+      ...(values.loginRequest ? ['loginRequest'] : []),
       ...(values.auth ? ['authorization'] : []),
       ...(values.cookies ? ['cookie'] : []),
     ]),
@@ -59,19 +80,30 @@ export function withoutLocalSensitiveHeaders<T extends LocalSensitiveOptions>(
   options: T,
 ): T {
   const sensitive = new Set(
-    options.sensitiveHeaders?.map(name => name.toLowerCase()),
+    [
+      ...(options.sensitiveHeaders ?? []),
+      ...(options.loginRequest
+        ? [
+            'authorization',
+            'authentication',
+            ...options.loginRequest.excludeHeaders,
+          ]
+        : []),
+    ].map(name => name.toLowerCase()),
   );
-  if (!sensitive.size) return options;
+  if (!sensitive.size && !options.loginRequest) return options;
   const headers = Object.fromEntries(
     Object.entries(options.headers ?? {}).filter(
       ([name]) => !sensitive.has(name.toLowerCase()),
     ),
   );
   const safe = { ...options };
+  delete safe.loginRequest;
   if (Object.keys(headers).length) safe.headers = headers;
   else delete safe.headers;
   if (sensitive.has('authorization')) delete safe.auth;
-  if (sensitive.has('cookie')) delete safe.cookies;
+  if (sensitive.has('cookie') || options.loginRequest?.excludeCookies.length)
+    delete safe.cookies;
   return safe;
 }
 

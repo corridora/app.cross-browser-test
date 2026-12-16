@@ -576,10 +576,18 @@ test("Lighthouse is unavailable without a capable runner and rejects authenticat
       await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/");
       await audit.check();
       await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
-      await page.getByRole("tab", { name: "Requests", exact: true }).click();
-      await page.getByRole("checkbox", { name: "Use HTTP authentication", exact: true }).check();
-      await page.getByRole("textbox", { name: "HTTP username", exact: true }).fill("fixture-user");
-      await page.getByLabel("HTTP password", { exact: true }).fill("fixture-password");
+      await page.getByRole("tab", { name: "Authentication", exact: true }).click();
+      await page.getByRole("checkbox", { name: "Use endpoint authentication", exact: true }).check();
+      await page.getByRole("textbox", { name: "Username", exact: true }).fill("fixture-user");
+      await page.getByRole("tabpanel", { name: "Authentication", exact: true }).locator('input[type="password"]').fill("fixture-password");
+      await page.getByRole("textbox", { name: "Login endpoint", exact: true }).fill("https://example.com/login");
+      assert.equal(await page.getByRole("checkbox", { name: "Capture as step 1", exact: true }).isChecked(), true);
+      assert.equal(await page.getByLabel("HTTP method", { exact: true }).inputValue(), "POST");
+      const exclusion = page.getByRole("textbox", { name: "Header to exclude from capture", exact: true });
+      assert.equal(await exclusion.getAttribute("autocomplete"), "off");
+      await exclusion.fill("X-Session");
+      await page.getByRole("button", { name: "Add header", exact: true }).click();
+      await page.getByRole("button", { name: "Remove x-session filter", exact: true }).waitFor();
       await page.getByText("Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.", { exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Run test", exact: true }).isDisabled(), true);
       await audit.uncheck();
@@ -600,8 +608,8 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.href === 'http://127.0.0.1:4321/health') {
         const request = new Request(input, options);
-        if (request.headers.get('X-Telescope-Token') !== '${localToken}') throw new Error('Controller capability reads require its private token.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 2, devices: [] }));
+        if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 3, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {

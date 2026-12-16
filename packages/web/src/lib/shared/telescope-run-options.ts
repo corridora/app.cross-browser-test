@@ -64,6 +64,7 @@ export type TelescopeScriptStep =
   | { type: "click" | "wait"; selector: string };
 
 export interface TelescopeViewOptions {
+  loginRequest?: unknown;
   lighthouse?: boolean;
   runCount?: number;
   repeatView?: boolean;
@@ -77,13 +78,15 @@ export function telescopeRunCharge(options: TelescopeViewOptions) {
   const navigationsPerView =
     options.scriptSteps?.filter((step) => step.type === "navigate").length ?? 0;
   const navigations = (tests + repeatViews) * navigationsPerView;
+  const authentications = options.loginRequest ? tests : 0;
   const audits = options.lighthouse ? 1 : 0;
   return {
     tests,
     repeatViews,
     navigations,
+    ...(authentications ? { authentications } : {}),
     ...(audits ? { audits } : {}),
-    total: tests + repeatViews + navigations + audits,
+    total: tests + repeatViews + navigations + audits + authentications,
   };
 }
 

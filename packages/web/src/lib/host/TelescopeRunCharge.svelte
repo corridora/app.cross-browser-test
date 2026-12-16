@@ -1,7 +1,7 @@
 <script lang="ts">
   import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   let { charge, count = 1, workspaceName = 'Personal', error = '' }: {
-    charge: { tests: number; repeatViews: number; navigations: number; audits?: number; total: number };
+    charge: { tests: number; repeatViews: number; navigations: number; authentications?: number; audits?: number; total: number };
     count?: number;
     workspaceName?: string;
     error?: string;
@@ -18,6 +18,7 @@
       <div><dt>Tests</dt><dd>{charge.tests * count}</dd></div>
       <div><dt>Repeat views</dt><dd>{charge.repeatViews * count}</dd></div>
       <div><dt>Scripted navigations</dt><dd>{charge.navigations * count}</dd></div>
+      <div><dt>Authentication requests</dt><dd>{(charge.authentications ?? 0) * count}</dd></div>
       <div><dt>Lighthouse audits</dt><dd>{(charge.audits ?? 0) * count}</dd></div>
       <div><dt>Total run units</dt><dd>{totalRuns}</dd></div>
     </dl>

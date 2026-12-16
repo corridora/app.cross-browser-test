@@ -5,8 +5,8 @@ import { parseTelescopeCaptureOptions as parseShared, TELESCOPE_OPTIONS_VERSION 
 import { managedAgentMetadata } from '../src/lib/server/local-controller.ts';
 
 test('both capture contracts advertise the privacy-aware version', () => {
-  assert.equal(hostVersion, 2);
-  assert.equal(sharedVersion, 2);
+  assert.equal(hostVersion, 3);
+  assert.equal(sharedVersion, 3);
 });
 
 test('local capability discovery accepts only the privacy-aware contract', async () => {
@@ -18,7 +18,7 @@ test('local capability discovery accepts only the privacy-aware contract', async
     const metadata = await managedAgentMetadata(environment, async () =>
       Response.json({ optionsVersion, agentVersion: '1.2.2', devices: [] }),
     );
-    assert.equal(metadata.optionsVersion, optionsVersion === 2 ? 2 : 0);
+    assert.equal(metadata.optionsVersion, optionsVersion === 3 ? 3 : 0);
   }
 });
 
@@ -41,10 +41,10 @@ test('managed UI discovers public loopback capabilities without controller crede
   }, async (url, options) => {
     assert.equal(String(url), 'http://127.0.0.1:4321/health');
     assert.equal(options.headers, undefined);
-    return Response.json({ lighthouse: true, optionsVersion: 2 });
+    return Response.json({ lighthouse: true, optionsVersion: 3 });
   });
   assert.equal(metadata.lighthouse, true);
-  assert.equal(metadata.optionsVersion, 2);
+  assert.equal(metadata.optionsVersion, 3);
   for (const origin of ['https://example.com', 'http://127.0.0.1:4321/private']) {
     assert.equal((await managedAgentMetadata({ TELESCOPE_LOCAL_CONTROLLER_URL: origin }, async () => {
       assert.fail('Invalid controller origins must not be contacted');

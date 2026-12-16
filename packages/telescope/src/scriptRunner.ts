@@ -157,7 +157,9 @@ function atomicJSON(
     writeFileSync(
       temporary,
       JSON.stringify(
-        filename.endsWith('/console.json')
+        filename.endsWith('/console.json') ||
+          (options.loginRequest &&
+            /\/(?:resources|metrics|custom-metrics)\.json$/.test(filename))
           ? redactSensitiveHeaderValues(value, options)
           : value,
       ),
