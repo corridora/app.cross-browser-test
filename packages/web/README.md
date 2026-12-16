@@ -42,7 +42,8 @@ for reviewing the Share confirmation. Visibility changes stay in fixture memory.
 provides first/repeat views for reviewing retained headers, cached artifacts,
 per-page Insights, journey details, and stable tab layouts. Submissions show an explicit fixture message; no browser tests
 are executed or submitted to production. WPT uploads are unavailable in this
-fixture preview, and native sample rows stay out of the WebPageTest runs tab.
+fixture preview. The WebPageTest runs tab is disabled with an In development
+availability hint; Import WPT results appears on Planned features for voting.
 Stopping the command stops its child
 servers and removes the temporary certificate.
 

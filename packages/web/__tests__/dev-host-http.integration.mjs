@@ -356,6 +356,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.waitForURL(url => !url.searchParams.has('offset'));
   assert.equal(await grid.locator(':scope > li').count(), 25);
   const resultTabs = page.getByRole('tablist', { name: 'Test results', exact: true });
+  assert.equal(await resultTabs.getByRole('tab', { name: 'WebPageTest runs (In development)', exact: true }).isDisabled(), true);
   await resultTabs.getByRole('tab', { name: 'Pending (31)', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('tab') === 'pending');
   const pending = page.getByRole('tabpanel', { name: 'Pending (31)', exact: true });
@@ -512,6 +513,14 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.getByRole('heading', { name: 'Cross-browser testing demo', exact: true }).waitFor();
   assert.equal(await page.locator('[name="turnstile_token"], .cf-turnstile').count(), 0);
   assert.deepEqual(demoSignIns, [], 'The existing developer account should not sign in again to view the demo.');
+  assert.equal((await page.goto(`${origin}/cbt/planned-features`)).status(), 200);
+  const wptFeature = page.getByRole('region', { name: 'Import WPT results', exact: true });
+  await wptFeature.getByText('In development', { exact: true }).waitFor();
+  const upvote = wptFeature.getByRole('button', { name: 'Upvote Import WPT results', exact: true });
+  await upvote.click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Upvote Import WPT results"]')?.getAttribute('aria-pressed') === 'true');
+  await page.reload();
+  assert.equal(await upvote.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(failedScripts, []);
   assert.deepEqual(errors, []);
 });
