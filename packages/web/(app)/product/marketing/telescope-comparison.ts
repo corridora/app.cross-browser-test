@@ -75,7 +75,7 @@ export const agentComparison = [
   {
     label: 'API-key test submission',
     values: [
-      { checked: true, label: 'A Corridora account is required. Browser and API submissions share the selected workspace’s run allowance.' },
+      { checked: true, label: 'A Corridora account is required. Browser and API submissions share the selected workspace’s step allowance.' },
       { checked: true, label: 'Available on eligible hosted plans.' },
     ],
   },
@@ -155,7 +155,7 @@ export const resultComparison = [
   {
     label: 'Lighthouse audits',
     values: [
-      { checked: true, label: 'Optional separate Chromium desktop audit of the starting page, with scores and selected remediation. One additional run unit per configuration.' },
+      { checked: true, label: 'Optional separate Chromium desktop audits on the first step or every step, with scores and selected remediation. Each audit adds one test step per repetition and URL.' },
       { checked: true, label: 'Optional Chrome audit with scores and findings. Also supports Lighthouse-only tests.' },
     ],
   },

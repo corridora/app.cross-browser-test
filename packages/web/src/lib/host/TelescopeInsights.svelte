@@ -16,7 +16,7 @@
 <Panel title="Lighthouse audit">
   {#if lighthouse?.status === 'completed'}
     <MetricCardGroup metrics={scores} label="Lighthouse scores" showChart={false}/>
-    <p>Starting page · Chromium · Desktop · Simulated throttling · Lighthouse {lighthouse.version ?? 'version unavailable'}</p>
+    <p>Audited page · Chromium · Desktop · Simulated throttling · Lighthouse {lighthouse.version ?? 'version unavailable'}</p>
     <p>{lighthouse.failedAuditCount ?? 'Unknown number of'} audits need review. Accessibility results are automated checks; manual evaluation is still required.</p>
     {#if lighthouse.findings?.length}<ul>{#each lighthouse.findings as finding}<li>{finding.title}</li>{/each}</ul>{/if}
   {:else}<p>{lighthouse ? `Audit ${lighthouse.status}. The browser capture remains available.` : 'Lighthouse was not requested or no audit evidence is available.'}</p>{/if}

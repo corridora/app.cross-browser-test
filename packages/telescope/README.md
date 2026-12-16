@@ -614,3 +614,14 @@ host-shaping behavior. Custom collection temporarily disables network access and
 restores the managed profile afterward without disabling the warm HTTP cache.
 See the [managed CBT guide](https://corridora.ai/docs/cbt/run-configuration) for
 browser UI configuration and authenticated Corridora publication.
+
+## Lighthouse step scope
+
+Use `lighthouse: true` with `lighthouseMode: 'first-step'` (default) to audit the
+first page of an execution, or `'per-step'` to audit every committed navigation,
+including repeat views and soft or hard navigation during scripted actions.
+The CLI accepts `--lighthouse --lighthouseMode per-step`. Audits run separately
+after the timed capture and require unauthenticated pages without request
+modifications. Per-step reports are retained as `steps/<id>/lighthouse.json`,
+with all navigation reports retained when one action navigates more than once.
+Scenario steps record their committed destinations for managed step deductions.

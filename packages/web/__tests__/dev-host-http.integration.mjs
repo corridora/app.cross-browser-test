@@ -73,7 +73,7 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.equal(await cbtFooter.getByRole('link', { name: 'Terms and Conditions', exact: true }).getAttribute('href'), 'https://corridora.ai/terms');
   assert.equal(await footer.getByRole('navigation', { name: 'Company', exact: true }).getByRole('link', { name: 'Contact us', exact: true }).getAttribute('href'), 'https://corridora.ai/contact');
 
-  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.waitForFunction(() => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent === '100');
   assert.equal(await page.getByRole('checkbox', { name: 'Run Lighthouse audit', exact: true }).isDisabled(), false);
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
   await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
@@ -138,7 +138,7 @@ test('Chrome flag combobox adds removable pills, replaces singleton values, and 
   assert.equal((await page.goto(`${origin}/cbt/locations/local/run`)).status(), 200);
   await page.getByRole('button', { name: 'Essential only', exact: true }).click();
   await page.getByRole('heading', { name: 'Privacy preferences', exact: true }).waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.waitForFunction(() => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent === '100');
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
   await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
   await page.getByRole('tab', { name: 'Browser', exact: true }).click();
@@ -220,11 +220,11 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   const setup = page.getByRole('region', { name: 'Test setup', exact: true });
   await setup.waitFor();
   // Quota is loaded on mount, so this also proves the proxied form hydrated.
-  await page.waitForFunction(() => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent === '100');
+  await page.waitForFunction(() => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent === '100');
   const url = setup.getByRole('textbox', { name: 'URL', exact: true });
   await url.fill('https://example.com/');
-  const chargePanel = setup.getByRole('region', { name: /^Run count breakdown/ });
-  const chargeExpand = chargePanel.getByRole('button', { name: /^Expand Run count breakdown/ });
+  const chargePanel = setup.getByRole('region', { name: /^Test step breakdown/ });
+  const chargeExpand = chargePanel.getByRole('button', { name: /^Expand Test step breakdown/ });
   assert.equal(await chargeExpand.getAttribute('aria-expanded'), 'false');
   assert.equal(await chargePanel.locator('.charge-breakdown').isVisible(), false);
   assert.equal(await chargePanel.evaluate(panel => panel.closest('.options').lastElementChild === panel.closest('.sub-panel-disclosure')), true);
@@ -234,7 +234,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   assert.ok(submitBounds.y >= extraBounds.y + extraBounds.height);
   await chargeExpand.click();
   assert.equal(await chargePanel.locator('.charge-breakdown').isVisible(), true);
-  await chargePanel.getByRole('button', { name: /^Collapse Run count breakdown/ }).click();
+  await chargePanel.getByRole('button', { name: /^Collapse Test step breakdown/ }).click();
   await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
   assert.equal(await page.getByRole('tab', { name: 'General', exact: true }).isVisible(), true);
   const runsPanel = page.getByRole('tabpanel', { name: 'General', exact: true });

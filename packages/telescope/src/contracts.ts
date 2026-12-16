@@ -83,6 +83,7 @@ export const ScenarioManifestSchema = z
           startOffsetMs: z.number().nonnegative().optional(),
           durationMs: z.number().nonnegative().optional(),
           documentTimeOrigin: z.number().nonnegative().optional(),
+          navigationUrls: z.array(z.string().max(8192)).max(100).optional(),
           error: z.string().optional(),
           artifacts: z
             .record(ArtifactPathSchema, ArtifactDescriptorSchema)

@@ -64,6 +64,8 @@ export type TelescopeScriptStep =
   | { type: "click" | "wait"; selector: string };
 
 export interface TelescopeViewOptions {
+  captureOptions?: { loginRequest?: unknown; lighthouseMode?: "first-step" | "per-step" };
+  lighthouseMode?: "first-step" | "per-step";
   loginRequest?: unknown;
   lighthouse?: boolean;
   runCount?: number;
@@ -78,8 +80,9 @@ export function telescopeRunCharge(options: TelescopeViewOptions) {
   const navigationsPerView =
     options.scriptSteps?.filter((step) => step.type === "navigate").length ?? 0;
   const navigations = (tests + repeatViews) * navigationsPerView;
-  const authentications = options.loginRequest ? tests : 0;
-  const audits = options.lighthouse ? 1 : 0;
+  const authentications = options.loginRequest || options.captureOptions?.loginRequest ? tests : 0;
+  const mode = options.lighthouseMode ?? options.captureOptions?.lighthouseMode ?? "first-step";
+  const audits = options.lighthouse ? (mode === "per-step" ? tests + repeatViews + navigations : tests) : 0;
   return {
     tests,
     repeatViews,
@@ -182,4 +185,15 @@ export function parseTelescopeScriptText(
     steps.push(parsed[0]);
   }
   return { steps };
+}
+
+/** Additional committed navigations beyond the explicit navigation reserved for an action. */
+export function telescopeObservedNavigationCharge(
+  kind: "navigation" | "interaction",
+  navigationCount: number,
+  lighthousePerStep = false,
+): number {
+  if (!Number.isSafeInteger(navigationCount) || navigationCount < 0 || navigationCount > 100)
+    throw new Error("Invalid observed navigation count");
+  return Math.max(0, navigationCount - (kind === "navigation" ? 1 : 0)) * (lighthousePerStep ? 2 : 1);
 }

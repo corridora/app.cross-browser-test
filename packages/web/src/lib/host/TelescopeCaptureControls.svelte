@@ -167,7 +167,7 @@
       {/each}
       <ButtonGroup label="Add a parameter" align="start" compact><button type="button" disabled={disabled || draft.parameters.length >= 25} onclick={() => draft.parameters.push({ name: '', type: 'string', value: '', secret: false })}>Add parameter</button></ButtonGroup>
     </Panel>
-    <Panel title="Custom metrics" variant="nested" subtitle="Collected after native measurements. Metric code runs only in the test browser, with a two-second deadline and a 16 KiB output limit per metric. No extra run units. Outputs remain private.">
+    <Panel title="Custom metrics" variant="nested" subtitle="Collected after native measurements. Metric code runs only in the test browser, with a two-second deadline and a 16 KiB output limit per metric. No extra test steps. Outputs remain private.">
       <CheckboxField hintDisplay="tooltip" label="Collect custom metrics" bind:checked={draft.metricsEnabled} {disabled}/>
       {#if draft.metricsEnabled}
         {#each draft.customMetrics as metric, index}
