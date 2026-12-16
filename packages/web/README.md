@@ -292,8 +292,15 @@ Request headers use the shared `DestinationHeaders` row editor with add/remove
 controls and optional sensitive-value masking. Header rows remain in memory and
 are converted to the existing header map only when validating a run.
 
-The Requests tab groups HTTP auth under Authentication, headers under Request
-Headers, cookies and host overrides under Request, blocked domains and URL
+The Authentication tab submits a form-encoded request to a login endpoint before each test.
+Configure the username and password field names and values, endpoint, and HTTP method
+(default POST). Capture as step 1 defaults on; disabling capture still charges one run
+for each login request. Credentials remain in component memory and transient execution
+settings and are omitted from reusable configuration and retained results. Additional
+header and cookie exclusions use removable lists without autocomplete; Authentication
+and Authorization headers are excluded automatically. Login cookies carry into the test.
+
+The Requests tab groups headers under Request Headers, cookies and host overrides under Request, blocked domains and URL
 substrings under Blocking, and response delays and their delivery method under
 Delays. Request and response body capture are configured in General.
 

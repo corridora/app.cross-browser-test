@@ -60,6 +60,7 @@ export interface TelescopeCaptureDraft {
   headers: DestinationHeaderRow[]; cookies: string; flags: string; blockDomains: string; block: string; delay: string;
   captureRequestBodies: boolean; captureResponseBodies: boolean;
   delayUsing: string; firefoxPrefs: string; overrideHost: string; userAgent: string; agentExtra: string;
+  loginEndpoint: string; usernameField: string; passwordField: string; loginMethod: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; captureLogin: boolean; excludeHeaders: string[]; excludeCookies: string[];
   authEnabled: boolean; username: string; password: string; authOrigin: string;
   parameters: { name: string; type: 'string' | 'number' | 'boolean'; value: string; secret: boolean }[];
   metricsEnabled: boolean; customMetrics: TelescopeCustomMetric[];
@@ -69,6 +70,7 @@ export function createTelescopeCaptureDraft(): TelescopeCaptureDraft {
     headers: [], cookies: '', captureRequestBodies: false, captureResponseBodies: false,
     flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
     firefoxPrefs: '', overrideHost: '', userAgent: '', agentExtra: '', authEnabled: false,
+    loginEndpoint: '', usernameField: 'username', passwordField: 'password', loginMethod: 'POST', captureLogin: true, excludeHeaders: [], excludeCookies: [],
     username: '', password: '', authOrigin: '', parameters: [], metricsEnabled: false, customMetrics: [] };
 }
 /** Drafts containing credentials remain in component memory and are never saved in browser storage. */
@@ -96,7 +98,7 @@ export function parseTelescopeCaptureDraft(draft: TelescopeCaptureDraft, browser
     for (const key of ['device', 'connectionType', 'userAgent', 'agentExtra'] as const) if (draft[key]) values[key] = draft[key];
     Object.assign(values, { frameRate: draft.frameRate, debug: draft.debug, disableJS: draft.disableJS, delayUsing: draft.delayUsing,
       captureRequestBodies: draft.captureRequestBodies, captureResponseBodies: draft.captureResponseBodies });
-    if (draft.authEnabled) values.auth = { username: draft.username, password: draft.password, ...(draft.authOrigin ? { origin: draft.authOrigin } : {}) };
+    if (draft.authEnabled) values.loginRequest = { endpoint: draft.loginEndpoint, usernameField: draft.usernameField, username: draft.username, passwordField: draft.passwordField, password: draft.password, method: draft.loginMethod, capture: draft.captureLogin, excludeHeaders: draft.excludeHeaders, excludeCookies: draft.excludeCookies };
     if (draft.parameters.length) {
       const parameters: Record<string, unknown> = Object.create(null);
       for (const row of draft.parameters) {

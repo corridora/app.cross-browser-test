@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CDPSession, Page } from 'playwright';
 
+import { submitLoginRequest } from './loginRequest.js';
 import { DEFAULT_OPTIONS } from './defaultOptions.js';
 import { expandTelescopeVariables } from './managedOptions.js';
 import { getPackageVersion } from './packageVersion.js';
@@ -56,21 +57,27 @@ export const DeclarativeScriptStepsSchema: z.ZodType<DeclarativeScriptStep[]> =
 
 /** Determines whether a job needs the measured scenario execution path. */
 export function hasManagedScenario(
-  options: Pick<LaunchOptions, 'repeatView' | 'scriptSteps'>,
+  options: Pick<LaunchOptions, 'repeatView' | 'scriptSteps' | 'loginRequest'>,
 ): boolean {
-  return Boolean(options.repeatView || options.scriptSteps?.length);
+  return Boolean(
+    options.repeatView ||
+    options.scriptSteps?.length ||
+    options.loginRequest?.capture,
+  );
 }
 
 /** Bounds the action budget for all views, including step snapshots. */
 export function managedScenarioTimeout(
   options: Pick<
     LaunchOptions,
-    'timeout' | 'scriptTimeout' | 'repeatView' | 'scriptSteps'
+    'timeout' | 'scriptTimeout' | 'repeatView' | 'scriptSteps' | 'loginRequest'
   >,
 ): number {
   const timeout = options.timeout ?? DEFAULT_OPTIONS.timeout;
   const views = options.repeatView ? 2 : 1;
-  const steps = views * (1 + (options.scriptSteps?.length ?? 0));
+  const steps =
+    (options.loginRequest?.capture ? 1 : 0) +
+    views * (1 + (options.scriptSteps?.length ?? 0));
   return Math.min(
     600_000,
     options.scriptTimeout ?? Infinity,
@@ -147,60 +154,71 @@ export function managedScenario(options: LaunchOptions): TestScript {
   }
   return {
     name: options.repeatView ? 'First and repeat views' : 'Scripted journey',
-    steps: options.repeatView
-      ? ['First view', 'Repeat view'].flatMap(view =>
-          steps.map((step, index) => ({
-            ...step,
-            name: `${view} · ${step.name}`,
-            run: async input => {
-              if (index === 0 && options.agentExtra) {
-                const first = expandTelescopeVariables(
-                  options.agentExtra.trim(),
-                  undefined,
-                  context,
-                  true,
-                );
-                const suffix = expandTelescopeVariables(
-                  options.agentExtra.trim(),
-                  undefined,
-                  { ...context, cached: view === 'Repeat view' },
-                  true,
-                );
-                const current = await input.page.evaluate(
-                  () => navigator.userAgent,
-                );
-                const base = current.endsWith(` ${first}`)
-                  ? current.slice(0, -first.length - 1)
-                  : current;
-                const userAgent = `${base} ${suffix}`;
-                await input.page
-                  .context()
-                  .setExtraHTTPHeaders({
+    steps: [
+      ...(options.loginRequest?.capture
+        ? [
+            {
+              name: 'Authentication',
+              kind: 'navigation' as const,
+              run: async ({ page }: { page: Page }) => {
+                await submitLoginRequest(page, options.loginRequest!, true);
+              },
+            },
+          ]
+        : []),
+      ...(options.repeatView
+        ? ['First view', 'Repeat view'].flatMap(view =>
+            steps.map((step, index) => ({
+              ...step,
+              name: `${view} · ${step.name}`,
+              run: async (input: Parameters<ScriptStep['run']>[0]) => {
+                if (index === 0 && options.agentExtra) {
+                  const first = expandTelescopeVariables(
+                    options.agentExtra.trim(),
+                    undefined,
+                    context,
+                    true,
+                  );
+                  const suffix = expandTelescopeVariables(
+                    options.agentExtra.trim(),
+                    undefined,
+                    { ...context, cached: view === 'Repeat view' },
+                    true,
+                  );
+                  const current = await input.page.evaluate(
+                    () => navigator.userAgent,
+                  );
+                  const base = current.endsWith(` ${first}`)
+                    ? current.slice(0, -first.length - 1)
+                    : current;
+                  const userAgent = `${base} ${suffix}`;
+                  await input.page.context().setExtraHTTPHeaders({
                     ...options.headers,
                     'User-Agent': userAgent,
                   });
-                try {
-                  let session = userAgentSessions.get(input.page);
-                  if (!session) {
-                    session = await input.page
-                      .context()
-                      .newCDPSession(input.page);
-                    userAgentSessions.set(input.page, session);
+                  try {
+                    let session = userAgentSessions.get(input.page);
+                    if (!session) {
+                      session = await input.page
+                        .context()
+                        .newCDPSession(input.page);
+                      userAgentSessions.set(input.page, session);
+                    }
+                    // Chromium's context UA override takes precedence over extra headers.
+                    // Keep this target session alive until context closure so both the
+                    // request header and navigator report the correct view.
+                    await session.send('Emulation.setUserAgentOverride', {
+                      userAgent,
+                    });
+                  } catch {
+                    /* Other engines apply the context request header. */
                   }
-                  // Chromium's context UA override takes precedence over extra headers.
-                  // Keep this target session alive until context closure so both the
-                  // request header and navigator report the correct view.
-                  await session.send('Emulation.setUserAgentOverride', {
-                    userAgent,
-                  });
-                } catch {
-                  /* Other engines apply the context request header. */
                 }
-              }
-              await step.run(input);
-            },
-          })),
-        )
-      : steps,
+                await step.run(input);
+              },
+            })),
+          )
+        : steps),
+    ],
   };
 }

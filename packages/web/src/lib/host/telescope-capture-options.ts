@@ -1,6 +1,6 @@
 // Snapshot of the shared managed CBT contract; keep changes synchronized.
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 2;
+export const TELESCOPE_OPTIONS_VERSION = 3;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -33,7 +33,19 @@ export interface TelescopeCustomMetric {
   source: string;
   scope: "view" | "step";
 }
+export interface TelescopeLoginRequest {
+  usernameField: string;
+  username: string;
+  passwordField: string;
+  password: string;
+  endpoint: string;
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  capture: boolean;
+  excludeHeaders: string[];
+  excludeCookies: string[];
+}
 export interface TelescopeCaptureOptions {
+  loginRequest?: TelescopeLoginRequest;
   device?: string;
   headers?: Record<string, string>;
   sensitiveHeaders?: string[];
@@ -74,6 +86,7 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   "frameRate",
   "disableJS",
   "debug",
+  "loginRequest",
   "auth",
   "overrideHost",
   "userAgent",
@@ -165,7 +178,27 @@ export function parseTelescopeCaptureOptions(
   for (const key of TELESCOPE_CAPTURE_OPTION_KEYS) {
     const value = input[key];
     if (value === undefined || value === null) continue;
-    if (key === "device") result.device = text(value, "Device", 200);
+    if (key === 'loginRequest') {
+      const login = object(value, 'Login request', 9);
+      if (Object.keys(login).some(name => !['usernameField', 'username', 'passwordField', 'password', 'endpoint', 'method', 'capture', 'excludeHeaders', 'excludeCookies'].includes(name))) fail('Unsupported login request field.');
+      const endpoint = text(login.endpoint, 'Login endpoint');
+      let destination: URL;
+      try { destination = new URL(endpoint); } catch { return fail('Use an absolute HTTP(S) login endpoint.'); }
+      if (!['http:', 'https:'].includes(destination.protocol) || destination.username || destination.password || destination.hash) fail('Use an HTTP(S) login endpoint without URL credentials or fragments.');
+      const method = login.method ?? 'POST';
+      if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(method))) fail('Unsupported login HTTP method.');
+      if (login.capture !== undefined && typeof login.capture !== 'boolean') fail('Capture as step 1 must be a boolean.');
+      const usernameField = text(login.usernameField, 'Username field/selector', 128);
+      const passwordField = text(login.passwordField, 'Password field/selector', 128);
+      if (usernameField === passwordField) fail('Username and password fields must differ.');
+      result.loginRequest = {
+        usernameField, passwordField, endpoint: destination.href,
+        username: text(login.username, 'Username', 512), password: text(login.password, 'Password', 2048),
+        method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE', capture: login.capture !== false,
+        excludeHeaders: list(login.excludeHeaders ?? [], 'Excluded headers', 50, 128).map(name => name.toLowerCase()),
+        excludeCookies: list(login.excludeCookies ?? [], 'Excluded cookies', 50, 128),
+      };
+    } else if (key === "device") result.device = text(value, "Device", 200);
     else if (key === "headers") {
       const entries = object(value, "Headers");
       const headers: Record<string, string> = {};

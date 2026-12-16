@@ -97,7 +97,7 @@
   const lighthouseAvailable = $derived(agent.lighthouse === true);
   $effect(() => { if (!lighthouseAvailable) lighthouse = false; });
   const lighthouseError = $derived(lighthouse && extended.options &&
-    (extended.options.auth || extended.options.cookies?.length || extended.options.headers ||
+    (extended.options.loginRequest || extended.options.auth || extended.options.cookies?.length || extended.options.headers ||
       extended.options.device || extended.options.flags?.length || extended.options.block?.length ||
       extended.options.blockDomains?.length || extended.options.overrideHost || extended.options.delay)
     ? 'Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.' : '');
@@ -112,7 +112,7 @@
     : !cpuSettings ? `Enter a CPU slowdown from 1× to ${TELESCOPE_MAX_CPU_THROTTLE}×.` : '');
   let validScript = $state<TelescopeScriptStep[] | null>([]);
   const validCount = $derived(runCount !== undefined && Number.isInteger(runCount) && runCount >= 1 && runCount <= TELESCOPE_MAX_RUN_COUNT);
-  const charge = $derived(telescopeRunCharge({ runCount: runCount ?? 1, repeatView, lighthouse, scriptSteps: validScript ?? [] }));
+  const charge = $derived(telescopeRunCharge({ runCount: runCount ?? 1, repeatView, lighthouse, loginRequest: captureDraft.authEnabled ? {} : undefined, scriptSteps: validScript ?? [] }));
   let run = $state<Run>();
   let groupedRuns = $state<Run[]>([]);
   let error = $state('');
@@ -357,6 +357,7 @@
           {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
+          {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet requests()}<TelescopeCaptureControls section="requests" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet browser()}<TelescopeCaptureControls section="browser" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet scripting()}

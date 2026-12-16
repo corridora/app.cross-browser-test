@@ -1,7 +1,18 @@
 import type { LaunchOptions } from './types.js';
 
 const headerNames = (options: LaunchOptions): Set<string> =>
-  new Set(options.sensitiveHeaders?.map(name => name.toLowerCase()));
+  new Set(
+    [
+      ...(options.sensitiveHeaders ?? []),
+      ...(options.loginRequest
+        ? [
+            'authentication',
+            'authorization',
+            ...options.loginRequest.excludeHeaders,
+          ]
+        : []),
+    ].map(name => name.toLowerCase()),
+  );
 
 /** Rejects credential-bearing target URLs before private execution can be persisted. */
 export function assertSensitiveAuthorizationUrl(options: LaunchOptions): void {
@@ -17,6 +28,7 @@ export function assertSensitiveAuthorizationUrl(options: LaunchOptions): void {
 export function capturedOptions(options: LaunchOptions): LaunchOptions {
   const safe = { ...options };
   const sensitive = headerNames(options);
+  delete safe.loginRequest;
   if (safe.headers) {
     safe.headers = Object.fromEntries(
       Object.entries(safe.headers).filter(
@@ -25,7 +37,8 @@ export function capturedOptions(options: LaunchOptions): LaunchOptions {
     );
   }
   if (sensitive.has('authorization')) delete safe.auth;
-  if (sensitive.has('cookie')) delete safe.cookies;
+  if (sensitive.has('cookie') || options.loginRequest?.excludeCookies.length)
+    delete safe.cookies;
   // A command line can contain the original JSON header map in either flag form.
   if (sensitive.size) delete safe.command;
   delete safe.allowedHosts;
@@ -50,6 +63,17 @@ function suppliedSensitiveValues(options: LaunchOptions): string[] {
       : [options.cookies];
     for (const cookie of cookies)
       values.push(cookie.value, `${cookie.name}=${cookie.value}`);
+  }
+  if (options.loginRequest) {
+    for (const value of [
+      options.loginRequest.username,
+      options.loginRequest.password,
+    ])
+      values.push(
+        value,
+        encodeURIComponent(value),
+        new URLSearchParams({ value }).toString().slice(6),
+      );
   }
   return [...new Set(values.filter(value => value.length > 0))].sort(
     (left, right) => right.length - left.length,
@@ -99,7 +123,8 @@ export function sanitizeCapturedHar(
   if (!Array.isArray(log.entries))
     throw new Error('Capture privacy filtering failed: invalid HAR entries');
   const sensitive = headerNames(options);
-  const secretValues: string[] = [];
+  const secretValues: string[] = suppliedSensitiveValues(options);
+  const excludedCookies = new Set(options.loginRequest?.excludeCookies ?? []);
   for (const raw of log.entries) {
     const entry = object(raw);
     const request = object(entry.request);
@@ -115,10 +140,38 @@ export function sanitizeCapturedHar(
           throw new Error(
             'Capture privacy filtering failed: invalid HAR header',
           );
+        if (
+          excludedCookies.size &&
+          /^(cookie|set-cookie)$/i.test(header.name)
+        ) {
+          if (header.name.toLowerCase() === 'set-cookie') {
+            if (excludedCookies.has(header.value.split('=', 1)[0].trim())) {
+              secretValues.push(String(header.value));
+              return false;
+            }
+          } else {
+            header.value = header.value
+              .split(';')
+              .filter(
+                part => !excludedCookies.has(part.trim().split('=', 1)[0]),
+              )
+              .join(';');
+            if (!header.value) return false;
+          }
+        }
         if (!sensitive.has(header.name.toLowerCase())) return true;
-        if (header.value) secretValues.push(header.value);
+        if (header.value) secretValues.push(String(header.value));
         return false;
       });
+    }
+    for (const message of [request, response]) {
+      if (Array.isArray(message.cookies))
+        message.cookies = message.cookies.filter(raw => {
+          const cookie = object(raw);
+          if (!excludedCookies.has(String(cookie.name))) return true;
+          if (typeof cookie.value === 'string') secretValues.push(cookie.value);
+          return false;
+        });
     }
     if (sensitive.has('cookie')) request.cookies = [];
     if (sensitive.has('set-cookie')) response.cookies = [];
@@ -149,6 +202,25 @@ export function sanitizeCapturedHar(
     if (request.postData)
       request.postData = redactValues(request.postData, values);
     response.content = redactValues(response.content, values);
+  }
+  if (options.loginRequest) {
+    for (const raw of log.entries) {
+      const entry = object(raw);
+      for (const message of [object(entry.request), object(entry.response)]) {
+        for (const key of [
+          'url',
+          'queryString',
+          'postData',
+          'headers',
+          'cookies',
+          'content',
+          'redirectURL',
+        ]) {
+          if (message[key] !== undefined)
+            message[key] = redactValues(message[key], values);
+        }
+      }
+    }
   }
   return har;
 }

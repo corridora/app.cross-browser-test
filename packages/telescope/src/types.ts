@@ -201,6 +201,7 @@ export interface LaunchOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   timeout?: number;
   html?: boolean;
@@ -1003,6 +1004,7 @@ export interface JSAPIRegistryEntry {
 
 /** Inputs required to collect live-DOM sources in a throwaway browser. */
 export interface BaselineDetectionPassOptions {
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   browserConfig: BrowserConfigOptions;
   cookies?: Cookie | Cookie[];
@@ -1140,6 +1142,7 @@ export interface CLIOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   timeout?: number;
   html?: boolean;
@@ -1257,6 +1260,17 @@ export interface TelescopeCustomMetric {
   source: string;
   scope: 'view' | 'step';
 }
+export interface TelescopeLoginRequest {
+  usernameField: string;
+  username: string;
+  passwordField: string;
+  password: string;
+  endpoint: string;
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  capture: boolean;
+  excludeHeaders: string[];
+  excludeCookies: string[];
+}
 export interface TelescopeCaptureOptions {
   device?: string;
   headers?: Record<string, string>;
@@ -1278,6 +1292,7 @@ export interface TelescopeCaptureOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: { username: string; password: string; origin?: string };
   overrideHost?: Record<string, string>;
   userAgent?: string;
