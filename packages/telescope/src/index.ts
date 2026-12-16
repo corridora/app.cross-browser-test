@@ -156,6 +156,7 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
   }
   options.signal?.throwIfAborted();
   const measurements = parseTelescopeCaptureOptions({
+    lighthouseMode: options.lighthouseMode,
     parameters: options.parameters,
     customMetrics: options.customMetrics,
     disableJS: options.disableJS,
@@ -632,10 +633,17 @@ export default function browserAgent(): void {
       ),
     );
 
-  program.option(
-    '--lighthouse',
-    'Run a separate desktop Lighthouse audit of the starting page',
-  );
+  program
+    .option(
+      '--lighthouse',
+      'Run a separate desktop Lighthouse audit of the starting page',
+    )
+    .addOption(
+      new Option(
+        '--lighthouseMode <mode>',
+        'Audit the first step or every navigation step',
+      ).choices(['first-step', 'per-step']),
+    );
   program.parse(process.argv);
 
   // Show help and exit when invoked with no arguments at all

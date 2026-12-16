@@ -181,6 +181,7 @@ export interface LaunchOptions {
   baseline?: boolean;
   /** Separate desktop Lighthouse audit of the starting URL. */
   lighthouse?: boolean;
+  lighthouseMode?: 'first-step' | 'per-step';
   browser?: BrowserName;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */
@@ -449,6 +450,8 @@ export interface ScenarioStepResult {
   startOffsetMs?: number;
   durationMs?: number;
   documentTimeOrigin?: number;
+  /** Committed main-frame destinations, including same-document navigation. */
+  navigationUrls?: string[];
   error?: string;
   artifacts?: Record<string, ArtifactDescriptor>;
   media?: ScenarioStepMedia;
@@ -1122,6 +1125,7 @@ export interface CLIOptions {
   baseline?: boolean;
   /** Separate desktop Lighthouse audit of the starting URL. */
   lighthouse?: boolean;
+  lighthouseMode?: 'first-step' | 'per-step';
   browser?: string;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */
@@ -1272,6 +1276,7 @@ export interface TelescopeLoginRequest {
   excludeCookies: string[];
 }
 export interface TelescopeCaptureOptions {
+  lighthouseMode?: 'first-step' | 'per-step';
   device?: string;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */

@@ -4,5 +4,5 @@
 </script>
 
 <CheckboxField label="Run Lighthouse audit"
-  hint={available ? 'Run a separate desktop Chromium audit of the starting page. Uses one additional run unit per test configuration. Requires a page without authentication or request modifications.' : 'Lighthouse is unavailable at this location. Choose another location to include an audit.'}
+  hint={available ? 'Run a separate desktop Chromium audit on the first step or every step. Each audit deducts one additional test step. Requires a page without authentication or request modifications.' : 'Lighthouse is unavailable at this location. Choose another location to include an audit.'}
   hintDisplay="tooltip" bind:checked {disabled}/>

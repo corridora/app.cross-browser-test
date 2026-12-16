@@ -1,10 +1,12 @@
 <script lang="ts">
+  import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import TelescopeRunCheck from './TelescopeRunCheck.svelte';
   import TelescopeAuditOptions from './TelescopeAuditOptions.svelte';
   import TelescopePublicResultField from './TelescopePublicResultField.svelte';
 
-  let { lighthouse = $bindable(false), repeatView = $bindable(false), publicResult = $bindable(false), disabled = false, sharingDisabled = false, lighthouseAvailable = false }: {
+  let { lighthouseMode = $bindable<"first-step" | "per-step">("first-step"), lighthouse = $bindable(false), repeatView = $bindable(false), publicResult = $bindable(false), disabled = false, sharingDisabled = false, lighthouseAvailable = false }: {
     lighthouse?: boolean;
+    lighthouseMode?: "first-step" | "per-step";
     repeatView?: boolean;
     publicResult?: boolean;
     disabled?: boolean;
@@ -17,8 +19,10 @@
   <legend>Extra</legend>
   <div class="checks">
     <TelescopeAuditOptions bind:checked={lighthouse} disabled={disabled || !lighthouseAvailable} available={lighthouseAvailable}/>
+    {#if lighthouse}<SelectField label="Lighthouse steps" bind:value={lighthouseMode} {disabled}
+      options={[{ value: 'first-step', label: 'First step only' }, { value: 'per-step', label: 'Every step' }]}/>{/if}
     <TelescopeRunCheck label="Repeat view" bind:checked={repeatView} {disabled}
-      hint="Run again with a warm browser cache. Each repeat view uses one additional run unit."/>
+      hint="Run again with a warm browser cache. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."/>
     <TelescopePublicResultField bind:checked={publicResult} disabled={disabled || sharingDisabled}/>
   </div>
 </fieldset>

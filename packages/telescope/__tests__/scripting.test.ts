@@ -95,6 +95,21 @@ describe('Scripted browser journeys', () => {
   let warmAssetRequests = 0;
   const server = createServer((request, response) => {
     const pathname = new URL(request.url || '/', 'http://localhost').pathname;
+    if (
+      pathname === '/metered' ||
+      pathname === '/soft-page' ||
+      pathname === '/done'
+    ) {
+      response.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Cache-Control': 'no-store',
+      });
+      response.end(`<!doctype html><title>Metered journey</title>
+        <button id="soft" onclick="history.pushState({}, '', '/soft-page')">Soft</button>
+        <button id="idle">No navigation</button><a id="hard" href="/done">Hard</a>
+        <p id="done">Done</p>`);
+      return;
+    }
     if (pathname === '/warm-start' || pathname === '/warm-next') {
       if (pathname === '/warm-start') warmCookies.push(request.headers.cookie);
       response.writeHead(200, {
@@ -368,6 +383,35 @@ describe('Scripted browser journeys', () => {
       if (!completed.success) throw new Error(completed.error);
       result = completed;
       scenario = scenarioAt(result.resultsPath);
+    }, 120000);
+
+    test('counts soft and hard navigation from clicks in both views', async () => {
+      const captured = await launchTest({
+        url: `${baseURL}/metered`,
+        browser,
+        headless: true,
+        resultsDir: directory,
+        repeatView: true,
+        html: false,
+        zip: false,
+        timeout: 5000,
+        scriptSteps: [
+          { type: 'click', selector: '#soft' },
+          { type: 'click', selector: '#idle' },
+          { type: 'click', selector: '#hard' },
+          { type: 'wait', selector: '#done' },
+        ],
+      });
+      if (!captured.success) throw new Error(captured.error);
+      const measured = json<ScenarioManifest>(
+        captured.resultsPath,
+        'scenario.json',
+      );
+      expect(measured.steps.map(step => step.navigationUrls?.length)).toEqual([
+        1, 1, 0, 1, 0, 1, 1, 0, 1, 0,
+      ]);
+      expect(measured.steps[1].navigationUrls?.[0]).toContain('/soft-page');
+      expect(measured.steps[3].navigationUrls?.[0]).toContain('/done');
     }, 120000);
 
     test('preserves one browser session and distinguishes navigation and interval metrics', () => {

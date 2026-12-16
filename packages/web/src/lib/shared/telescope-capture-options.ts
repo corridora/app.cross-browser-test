@@ -1,5 +1,5 @@
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 3;
+export const TELESCOPE_OPTIONS_VERSION = 4;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -44,6 +44,7 @@ export interface TelescopeLoginRequest {
   excludeCookies: string[];
 }
 export interface TelescopeCaptureOptions {
+  lighthouseMode?: "first-step" | "per-step";
   loginRequest?: TelescopeLoginRequest;
   device?: string;
   headers?: Record<string, string>;
@@ -69,6 +70,7 @@ export interface TelescopeCaptureOptions {
   customMetrics?: TelescopeCustomMetric[];
 }
 export const TELESCOPE_CAPTURE_OPTION_KEYS = [
+  "lighthouseMode",
   "device",
   "headers",
   "sensitiveHeaders",
@@ -177,6 +179,12 @@ export function parseTelescopeCaptureOptions(
   for (const key of TELESCOPE_CAPTURE_OPTION_KEYS) {
     const value = input[key];
     if (value === undefined || value === null) continue;
+    if (key === "lighthouseMode") {
+      if (value !== "first-step" && value !== "per-step")
+        fail("Choose Lighthouse on the first step or per step.");
+      result.lighthouseMode = value;
+      continue;
+    }
     if (key === 'loginRequest') {
       const login = object(value, 'Login request', 9);
       if (Object.keys(login).some(name => !['usernameField', 'username', 'passwordField', 'password', 'endpoint', 'method', 'capture', 'excludeHeaders', 'excludeCookies'].includes(name))) fail('Unsupported login request field.');

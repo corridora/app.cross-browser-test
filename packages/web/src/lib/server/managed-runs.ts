@@ -42,7 +42,7 @@ const RUN_STATUSES = new Set(["scheduled", "running", "passed", "failed", "cance
 const MAX_REQUEST_JSON = 128 * 1024;
 // Group responses repeat bounded run metadata and include the script only on the primary run.
 const MAX_RESPONSE_JSON = 64 * 1024;
-const MAX_RUN_CHARGE = TELESCOPE_MAX_RUN_COUNT * 2 * (1 + TELESCOPE_MAX_SCRIPT_STEPS) + 1;
+const MAX_RUN_CHARGE = TELESCOPE_MAX_RUN_COUNT * (4 * (1 + TELESCOPE_MAX_SCRIPT_STEPS) + 1);
 const SESSION_VALUE = /^[a-zA-Z0-9._~-]+$/;
 const ERROR_MESSAGES: Record<number, string> = {
   400: "Check the page address and test options.",

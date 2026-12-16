@@ -1,11 +1,12 @@
-import { writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import lighthouse from 'lighthouse';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 import { launch } from 'puppeteer-core';
 import { startAgentBrowserProxy } from './agentBrowserProxy.js';
 import { lighthouseExecutablePath } from './lighthouseBrowser.js';
-import type { LaunchOptions } from './types.js';
+import type { LaunchOptions, ScenarioManifest } from './types.js';
 
 /** Run a separate desktop audit without changing the timed capture's context. */
 export async function runLighthouseAudit(
@@ -154,5 +155,88 @@ export async function runLighthouseAudit(
     } catch {
       /* Preserve capture diagnostics. */
     }
+  }
+}
+
+/** Audits the selected navigation steps after the timed browser capture finishes. */
+export async function runConfiguredLighthouseAudits(
+  options: LaunchOptions,
+  directory: string,
+): Promise<void> {
+  let scenario: ScenarioManifest | undefined;
+  try {
+    scenario = JSON.parse(
+      await readFile(path.join(directory, 'scenario.json'), 'utf8'),
+    );
+  } catch {
+    /* A plain page load has one step. */
+  }
+  if (options.lighthouseMode !== 'per-step' || !scenario) {
+    await runLighthouseAudit(options, directory);
+    const first = scenario?.steps.find(step => step.kind === 'navigation');
+    if (first)
+      await writeFile(
+        path.join(directory, first.artifactBase, 'lighthouse.json'),
+        await readFile(path.join(directory, 'lighthouse.json')),
+        { mode: 0o600 },
+      );
+  } else {
+    let first = true;
+    for (const step of scenario.steps) {
+      const reports: unknown[] = [];
+      const destinations = options.scriptSteps?.length
+        ? (step.navigationUrls ?? [])
+        : (step.navigationUrls ?? []).slice(0, 1);
+      for (const url of destinations) {
+        options.signal?.throwIfAborted();
+        const target = path.join(directory, step.artifactBase);
+        await runLighthouseAudit({ ...options, url }, target);
+        reports.push(
+          JSON.parse(
+            await readFile(path.join(target, 'lighthouse.json'), 'utf8'),
+          ),
+        );
+      }
+      if (reports.length) {
+        const report = {
+          ...(reports[0] as Record<string, unknown>),
+          navigationReports: reports,
+        };
+        await writeFile(
+          path.join(directory, step.artifactBase, 'lighthouse.json'),
+          JSON.stringify(report),
+          { mode: 0o600 },
+        );
+        if (first) {
+          await writeFile(
+            path.join(directory, 'lighthouse.json'),
+            JSON.stringify(report),
+            { mode: 0o600 },
+          );
+          first = false;
+        }
+      }
+    }
+  }
+  if (scenario) {
+    for (const step of scenario.steps) {
+      try {
+        const bytes = await readFile(
+          path.join(directory, step.artifactBase, 'lighthouse.json'),
+        );
+        step.artifacts ??= {};
+        step.artifacts['lighthouse.json'] = {
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+        };
+      } catch {
+        /* Non-navigating steps have no audit. */
+      }
+    }
+    await writeFile(
+      path.join(directory, 'scenario.json'),
+      JSON.stringify(scenario),
+      { mode: 0o600 },
+    );
   }
 }
