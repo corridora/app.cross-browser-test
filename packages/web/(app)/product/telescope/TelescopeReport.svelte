@@ -204,6 +204,16 @@
             <div class="report-flow tab-body" id={`${tabPrefix}-panel-${encodeURIComponent(tab.id)}`}
               role="tabpanel" aria-labelledby={`${tabPrefix}-tab-${encodeURIComponent(tab.id)}`}
               tabindex="0" hidden={activeTab !== tab.id} style:display={activeTab === tab.id ? 'grid' : 'none'}>
+              {#if tab.id !== 'summary' && activeTab === tab.id}
+                <Panel title="Test information">
+                  <dl class="test-information compact-test-information">
+                    <div><dt>Timestamp</dt><dd>{dateTime(result.capturedAt)}</dd></div>
+                    <div><dt>URL</dt><dd>{#if safeUrl}<a href={safeUrl} target="_blank" rel="noopener noreferrer">{capture.url}</a>{:else}{capture.url}{/if}</dd></div>
+                    <div><dt>Browser</dt><dd>{result.browser} {browserVersion}</dd></div>
+                    <div><dt>Execution location</dt><dd>{location}</dd></div>
+                  </dl>
+                </Panel>
+              {/if}
               {#if showingArtifactFeedback}
                 {#if activeTab === tab.id}
                   {#if loading}<Panel title="Loading result artifacts"><p role="status">Loading the saved capture for this selection…</p></Panel>
@@ -264,6 +274,7 @@
   p,li,dd {font-size:var(--font-size-control);line-height:var(--line-height-lead);}
   p {margin:0;color:var(--muted);}
   .test-information {display:grid;gap:var(--space-4);margin:0;}
+  .compact-test-information {grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) repeat(2,minmax(0,1fr));gap:var(--space-3);}
   dt {font-size:var(--font-size-nested);color:var(--muted);margin-bottom:var(--space-1);}
   dd {margin:0;overflow-wrap:anywhere;}
   .browser {display:flex;align-items:center;gap:var(--space-2);}
@@ -278,4 +289,6 @@
   .description p {white-space:pre-wrap;overflow-wrap:anywhere;}
   .collapsed {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   @media(max-width:900px){.report-overview,.summary-groups{grid-template-columns:minmax(0,1fr);}}
+  @media(max-width:900px){.compact-test-information{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media(max-width:600px){.compact-test-information{grid-template-columns:minmax(0,1fr);}}
 </style>
