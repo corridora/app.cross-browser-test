@@ -1,5 +1,16 @@
 # @corridora/cross-browser-test.agent
 
+## 1.4.0
+
+### Minor Changes
+
+- 5e112c5: Add endpoint authentication before browser tests, optional first-step capture, header and cookie exclusions, transient credentials, and one run unit per login request. Advertise managed options contract version 3.
+- 7be26c4: Count managed usage in test steps, including repeat views and scripted soft and hard navigations. Add first-step or per-step Lighthouse auditing and matching deductions for repetitions and bulk URLs. Requires coordinated managed protocol version 4 deployment.
+
+### Patch Changes
+
+- 55a62a7: Run Lighthouse with the installed Chromium headless shell so pages produce paint timing. Enable audits on capable runners, display their additional run charge, and explain unsupported test settings before submission.
+
 ## 1.3.0
 
 ### Minor Changes
