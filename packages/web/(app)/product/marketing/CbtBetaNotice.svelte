@@ -1,5 +1,5 @@
 <header class="cbt-beta-notice">
-  <h1>Registered users have Pro access throughout the beta, and runs within the Pro plan limits are free.</h1>
+  <h1>Registered users have Pro access throughout the beta, and test steps within the Pro plan limits are free.</h1>
 </header>
 
 <style>

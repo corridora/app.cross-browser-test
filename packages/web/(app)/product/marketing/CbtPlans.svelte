@@ -29,7 +29,7 @@
 
 <MarketingHero
   titleLines={['Cross Browser Test (CBT) plans']}
-  descriptionLines={['Anonymous Free testing includes 5 daily and 25 monthly run units, limited by browser and network. Registered and paid plans use a Corridora account and share workspace allowances across browser and API tests.']}
+  descriptionLines={['Anonymous Free testing includes 5 daily and 25 monthly test steps, limited by browser and network. Registered and paid plans use a Corridora account and share workspace allowances across browser and API tests.']}
   breadcrumb={[{ label: 'Cross Browser Test (CBT)', href: '/cbt' }, { label: 'Plans' }]}
   actions={[
     { label: 'Create account', href: signupHref, tone: 'primary' },
@@ -44,23 +44,23 @@
 
 <FeatureSection
   id="run-allowances"
-  title="Run allowances"
-  footnote="Daily allowances reset at midnight UTC. Monthly allowances reset on the first day of each UTC calendar month. Retention covers saved results and artifacts. Paid retention uses calendar months. The introductory run allowance does not change Free retention."
+  title="Test step allowances"
+  footnote="Daily allowances reset at midnight UTC. Monthly allowances reset on the first day of each UTC calendar month. Retention covers saved results and artifacts. Paid retention uses calendar months. The introductory step allowance does not change Free retention."
 >
   <PricingTable
-    caption="Cross Browser Test (CBT) run units by Corridora plan"
-    columns={['Plan', 'Daily run units', 'Monthly run units', 'Result retention']}
+    caption="Cross Browser Test (CBT) test steps by Corridora plan"
+    columns={['Plan', 'Daily test steps', 'Monthly test steps', 'Result retention']}
     rows={tiers}
   />
 </FeatureSection>
 
 <FeatureSection
   tone="sunken"
-  title="How run units count"
+  title="How test steps count"
   description={[
     'Anonymous Free tests count toward daily and monthly allowances for both this browser and its network, across all locations.',
     'Registered and paid runs count toward the allowance for the Personal or organization workspace you choose.',
-    'A managed test uses one unit per first view, one per repeat view, and one for each scripted navigation in each view. Click and wait steps use no extra units.',
-    'The run form shows the total before you submit. Corridora reserves the full amount when it accepts the request, including for runs that fail, are cancelled, or skip steps. Repeating a saved test reserves units for the new request.',
+    'A first view and a repeat view each count as a test step. Every scripted navigation counts, including soft and hard navigations caused by clicks. Clicks and waits without a navigation add no steps. Each Lighthouse audit adds one step; choose the first step or every step, per repetition and URL.',
+    'Bulk testing uses the configured step count multiplied by the number of URLs. The form shows the configured total before you submit; additional navigations caused by scripted interactions are deducted when the capture is verified. Corridora reserves the full amount when it accepts the request, including for runs that fail, are cancelled, or skip steps. Repeating a saved test reserves units for the new request.',
   ]}
 />

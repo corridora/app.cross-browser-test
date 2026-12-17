@@ -19,12 +19,14 @@
     runCount = $bindable<number | undefined>(), timeout = $bindable<number | undefined>(),
     width = $bindable<number | undefined>(), height = $bindable<number | undefined>(),
     cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true }: {
-    draft: TelescopeCaptureDraft; section: 'general' | 'throttling' | 'requests' | 'browser' | 'scripting';
+    draft: TelescopeCaptureDraft; section: 'general' | 'throttling' | 'requests' | 'authentication' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
     runCount?: number; timeout?: number; width?: number; height?: number;
     cpuThrottle?: number; cpuEmulationAvailable?: boolean;
   } = $props();
   const uid = $props.id();
+  let excludedHeader = $state('');
+  let excludedCookie = $state('');
   let flagSelection = $state('');
   let flagQuery = $state('');
   const selectedFlags = $derived(telescopeChromeFlags(draft.flags));
@@ -87,17 +89,27 @@
         </div>
       </fieldset>
     </div>
+  {:else if section === 'authentication'}
+    <CheckboxField label="Use endpoint authentication" bind:checked={draft.authEnabled} {disabled}/>
+    <p>Username and password will not be stored in configuration or persisted in results. Each HTTP authentication request counts as one run.</p>
+    <TextField label="Login endpoint" bind:value={draft.loginEndpoint} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" placeholder="https://example.com/login"/>
+    <div class="fields">
+      <TextField label="Username field/selector" bind:value={draft.usernameField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
+      <TextField label="Username" bind:value={draft.username} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off"/>
+      <TextField label="Password field/selector" bind:value={draft.passwordField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
+      <TextField label="Password" type="password" bind:value={draft.password} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" revealable/>
+    </div>
+    <SelectField label="HTTP method" bind:value={draft.loginMethod} disabled={disabled || !draft.authEnabled} options={['POST', 'PUT', 'PATCH', 'DELETE'].map(value => ({ value, label: value }))}/>
+    <CheckboxField label="Capture as step 1" bind:checked={draft.captureLogin} disabled={disabled || !draft.authEnabled} hint="Include login results as the first step. Username and password will not be stored or persisted."/>
+    <p>The Authentication header is already excluded. Authorization is also excluded.</p>
+    <TextField label="Header to exclude from capture" bind:value={excludedHeader} {disabled} autocomplete="off"/>
+    <ButtonGroup label="Add excluded header" align="start" compact><button type="button" disabled={disabled || !excludedHeader.trim() || draft.excludeHeaders.length >= 50} onclick={() => { draft.excludeHeaders = [...new Set([...draft.excludeHeaders, excludedHeader.trim().toLowerCase()])]; excludedHeader = ''; }}>Add header</button></ButtonGroup>
+    <FilterList label="Headers excluded from capture" emptyLabel="No additional headers excluded" filters={draft.excludeHeaders.map(name => ({ key: name, label: name, value: 'Excluded' }))} {disabled} onRemove={name => draft.excludeHeaders = draft.excludeHeaders.filter(item => item !== name)}/>
+    <TextField label="Cookie to exclude from capture" bind:value={excludedCookie} {disabled} autocomplete="off"/>
+    <ButtonGroup label="Add excluded cookie" align="start" compact><button type="button" disabled={disabled || !excludedCookie.trim() || draft.excludeCookies.length >= 50} onclick={() => { draft.excludeCookies = [...new Set([...draft.excludeCookies, excludedCookie.trim()])]; excludedCookie = ''; }}>Add cookie</button></ButtonGroup>
+    <FilterList label="Cookies excluded from capture" emptyLabel="No cookies excluded" filters={draft.excludeCookies.map(name => ({ key: name, label: name, value: 'Excluded' }))} {disabled} onRemove={name => draft.excludeCookies = draft.excludeCookies.filter(item => item !== name)}/>
   {:else if section === 'requests'}
     <div class="request-fields">
-      <fieldset>
-        <legend>Authentication</legend>
-        <CheckboxField hintDisplay="tooltip" label="Use HTTP authentication" bind:checked={draft.authEnabled} {disabled}/>
-        <div class="fields">
-          <TextField hintDisplay="tooltip" label="HTTP username" bind:value={draft.username} {disabled} autocomplete="off"/>
-          <TextField hintDisplay="tooltip" label="HTTP password" type="password" bind:value={draft.password} {disabled} autocomplete="new-password" revealable/>
-          <TextField hintDisplay="tooltip" label="Authentication origin" bind:value={draft.authOrigin} placeholder="Each target’s origin" hint="Leave blank to scope credentials to each bulk target’s origin. Enabled once Bulk testing is finished." disabled={true}/>
-        </div>
-      </fieldset>
       <fieldset>
         <legend>Request Headers</legend>
         <div class="request-headers">
@@ -155,7 +167,7 @@
       {/each}
       <ButtonGroup label="Add a parameter" align="start" compact><button type="button" disabled={disabled || draft.parameters.length >= 25} onclick={() => draft.parameters.push({ name: '', type: 'string', value: '', secret: false })}>Add parameter</button></ButtonGroup>
     </Panel>
-    <Panel title="Custom metrics" variant="nested" subtitle="Collected after native measurements. Metric code runs only in the test browser, with a two-second deadline and a 16 KiB output limit per metric. No extra run units. Outputs remain private.">
+    <Panel title="Custom metrics" variant="nested" subtitle="Collected after native measurements. Metric code runs only in the test browser, with a two-second deadline and a 16 KiB output limit per metric. No extra test steps. Outputs remain private.">
       <CheckboxField hintDisplay="tooltip" label="Collect custom metrics" bind:checked={draft.metricsEnabled} {disabled}/>
       {#if draft.metricsEnabled}
         {#each draft.customMetrics as metric, index}

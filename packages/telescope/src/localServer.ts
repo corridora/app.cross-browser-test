@@ -363,7 +363,13 @@ export async function startLocalServer(
     } else if (job.script) {
       executionBudget = job.options.scriptTimeout ?? executionBudget + 600_000;
     }
-    if (job.options.lighthouse) executionBudget += 150_000;
+    if (job.options.lighthouse)
+      executionBudget +=
+        150_000 *
+        (job.options.lighthouseMode === 'per-step'
+          ? (job.options.repeatView ? 2 : 1) *
+            (1 + (job.options.scriptSteps?.length ?? 0))
+          : 1);
     const deadline = setTimeout(
       () => {
         if (!active || active.job.id !== job.id) return;

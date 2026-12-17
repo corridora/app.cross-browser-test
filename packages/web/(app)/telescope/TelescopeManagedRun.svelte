@@ -94,10 +94,11 @@
   const bulkValid = $derived(bulkCount * (runCount ?? 1) <= 20);
   let repeatView = $state(false);
   let lighthouse = $state(false);
+  let lighthouseMode = $state<"first-step" | "per-step">("first-step");
   const lighthouseAvailable = $derived(agent.lighthouse === true);
   $effect(() => { if (!lighthouseAvailable) lighthouse = false; });
   const lighthouseError = $derived(lighthouse && extended.options &&
-    (extended.options.auth || extended.options.cookies?.length || extended.options.headers ||
+    (extended.options.loginRequest || extended.options.auth || extended.options.cookies?.length || extended.options.headers ||
       extended.options.device || extended.options.flags?.length || extended.options.block?.length ||
       extended.options.blockDomains?.length || extended.options.overrideHost || extended.options.delay)
     ? 'Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.' : '');
@@ -112,7 +113,7 @@
     : !cpuSettings ? `Enter a CPU slowdown from 1× to ${TELESCOPE_MAX_CPU_THROTTLE}×.` : '');
   let validScript = $state<TelescopeScriptStep[] | null>([]);
   const validCount = $derived(runCount !== undefined && Number.isInteger(runCount) && runCount >= 1 && runCount <= TELESCOPE_MAX_RUN_COUNT);
-  const charge = $derived(telescopeRunCharge({ runCount: runCount ?? 1, repeatView, lighthouse, scriptSteps: validScript ?? [] }));
+  const charge = $derived(telescopeRunCharge({ runCount: runCount ?? 1, repeatView, lighthouse, lighthouseMode, loginRequest: captureDraft.authEnabled ? {} : undefined, scriptSteps: validScript ?? [] }));
   let run = $state<Run>();
   let groupedRuns = $state<Run[]>([]);
   let error = $state('');
@@ -202,7 +203,7 @@
         quota = value.quota;
         quotaError = '';
       } catch {
-        if (!controller.signal.aborted) quotaError = 'Could not refresh your run allowance. Limits are checked when you submit.';
+        if (!controller.signal.aborted) quotaError = 'Could not refresh your step allowance. Limits are checked when you submit.';
       } finally {
         pending = false;
         if (!controller.signal.aborted) {
@@ -265,7 +266,7 @@
       ...extended.options,
       ...(runCount && runCount > 1 ? { runCount } : {}),
       ...(repeatView ? { repeatView } : {}),
-      ...(lighthouse ? { lighthouse } : {}),
+      ...(lighthouse ? { lighthouse: true, lighthouseMode } : {}),
       ...(validScript.length ? { scriptSteps: validScript } : {}),
       ...viewportSettings,
       ...cpuSettings,
@@ -329,10 +330,10 @@
       <AuthFeedback message={error} tone="error"/>
       {#if !browsers.length}<AuthFeedback message="No installed browsers are available at this location." tone="error"/>{/if}
       {#if retryAt}<p>Next available run <time datetime={retryAt.toISOString()}>{retryAt.toLocaleString()}</time></p>{/if}
-      {#if anonymous}<p>Try CBT without an account: 5 run units per day and 25 per month, shared across locations and limited by browser and network. Limits reset at midnight UTC and on the first of each month. <a href={page.data.loginHref}>Sign in</a> for your account allowance. Keep this browser’s cookies to reopen private results.</p>{/if}
+      {#if anonymous}<p>Try CBT without an account: 5 test steps per day and 25 per month, shared across locations and limited by browser and network. Limits reset at midnight UTC and on the first of each month. <a href={page.data.loginHref}>Sign in</a> for your account allowance. Keep this browser’s cookies to reopen private results.</p>{/if}
       <div class="options">
         <TelescopeWorkspaceSelect workspaces={page.data.telescopeMemberships} {workspace} disabled={busy}
-          onchange={next => void selectWorkspace(next)} hint="The selected workspace owns the results and uses its run allowance."/>
+          onchange={next => void selectWorkspace(next)} hint="The selected workspace owns the results and uses its step allowance."/>
         <TelescopeRunAllowance {anonymous} {quota} loading={quotaLoading} error={quotaError} onretry={() => { quotaVersion++; }}/>
         <div class="fields">
           <TextField label="URL" type="url" bind:value={target} maxlength={2048}
@@ -340,7 +341,7 @@
           <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
           <TextField label="Test name" bind:value={name} maxlength={120} placeholder="Optional" disabled={busy}/>
         </div>
-        <TelescopeRunChecks bind:lighthouse bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous} {lighthouseAvailable}/>
+        <TelescopeRunChecks bind:lighthouse bind:lighthouseMode bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous} {lighthouseAvailable}/>
         {#if lighthouseError}<AuthFeedback message={lighthouseError} tone="error"/>{/if}
         {#if anonymous}
           {#if page.data.authConfig.turnstileSiteKey}
@@ -357,6 +358,7 @@
           {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
+          {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet requests()}<TelescopeCaptureControls section="requests" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet browser()}<TelescopeCaptureControls section="browser" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet scripting()}
@@ -372,7 +374,7 @@
         <TelescopeRunCharge {charge} count={bulkCount} {workspaceName}
           error={!bulkValid ? 'Use up to 20 total runs across all URLs and repetitions.'
             : !validCount ? `Enter a number of runs from 1 to ${TELESCOPE_MAX_RUN_COUNT} to see the charge.`
-            : !validScript ? 'Correct the scripted steps to see the run charge.' : ''}/>
+            : !validScript ? 'Correct the scripted steps to see the step deduction.' : ''}/>
       </div>
     </Panel>
   </form>

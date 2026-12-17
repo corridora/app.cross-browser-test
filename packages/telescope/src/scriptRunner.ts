@@ -45,6 +45,7 @@ import type {
 } from './types.js';
 import type {
   ConsoleMessage as PlaywrightConsoleMessage,
+  Frame,
   Page,
   Request,
 } from 'playwright';
@@ -157,7 +158,9 @@ function atomicJSON(
     writeFileSync(
       temporary,
       JSON.stringify(
-        filename.endsWith('/console.json')
+        filename.endsWith('/console.json') ||
+          (options.loginRequest &&
+            /\/(?:resources|metrics|custom-metrics)\.json$/.test(filename))
           ? redactSensitiveHeaderValues(value, options)
           : value,
       ),
@@ -396,8 +399,8 @@ export async function executeScript(
   >();
   const knownDocuments = new Set<number>();
   let active: StepCapture | undefined;
+  let navigationOwner: ScenarioStepResult | undefined;
   let committedDocuments = new Set<string>();
-  let mainDocumentRequests = 0;
   let invariantError: Error | undefined;
   let failure: unknown;
   let calibration: StepMediaCalibration = {
@@ -437,13 +440,6 @@ export async function executeScript(
       return;
     }
     requestOwners.set(request, active?.result.id);
-    if (active && request.isNavigationRequest() && !request.redirectedFrom()) {
-      try {
-        if (request.frame() === page.mainFrame()) mainDocumentRequests++;
-      } catch {
-        /* Service worker requests do not always expose a frame. */
-      }
-    }
   };
   const rememberRequestHeader = (request: Request): boolean => {
     const owner = requestOwners.get(request);
@@ -494,6 +490,23 @@ export async function executeScript(
     }
   };
 
+  let navigationCount = 0;
+  const navigated = (frame: Frame): void => {
+    if (
+      !navigationOwner ||
+      frame !== page.mainFrame() ||
+      !/^https?:/.test(frame.url())
+    )
+      return;
+    const urls = (navigationOwner.navigationUrls ??= []);
+    if (++navigationCount > 100) {
+      invariantError = new Error('Script navigation limit exceeded');
+      void runner.closeContext().catch(() => undefined);
+      return;
+    }
+    urls.push(frame.url());
+  };
+  page.on('framenavigated', navigated);
   page.on('request', requestStarted);
   page.on('requestfinished', requestFinished);
   page.on('requestfailed', requestFinished);
@@ -587,7 +600,8 @@ export async function executeScript(
       knownDocuments.add(before.timeOrigin);
       addResources(before.timeOrigin, before.resources);
       committedDocuments = new Set<string>();
-      mainDocumentRequests = 0;
+      result.navigationUrls = [];
+      navigationOwner = result;
       result.status = 'running';
       result.startingUrl = page.url();
       mkdirSync(path.join(runner.paths.results, result.artifactBase), {
@@ -637,22 +651,10 @@ export async function executeScript(
         }
         if (
           step.kind === 'navigation' &&
-          (mainDocumentRequests > 1 ||
-            committedDocuments.size !== 1 ||
-            capture.snapshot.timeOrigin === before.timeOrigin)
+          (result.navigationUrls?.length ?? 0) < 1
         ) {
           throw new Error(
-            'A navigation step must commit exactly one main-frame document navigation',
-          );
-        }
-        if (
-          step.kind === 'interaction' &&
-          (mainDocumentRequests > 0 ||
-            committedDocuments.size > 0 ||
-            capture.snapshot.timeOrigin !== before.timeOrigin)
-        ) {
-          throw new Error(
-            'An interaction step must remain in the same document',
+            'A navigation step must commit a main-frame navigation',
           );
         }
         result.status = 'passed';
@@ -852,6 +854,7 @@ export async function executeScript(
       scenario.status = runner.options.signal?.aborted ? 'cancelled' : 'failed';
       scenario.error ??= errorMessage(error);
     }
+    page.off('framenavigated', navigated);
     page.off('request', requestStarted);
     page.off('requestfinished', requestFinished);
     page.off('requestfailed', requestFinished);

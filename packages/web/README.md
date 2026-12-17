@@ -42,7 +42,8 @@ for reviewing the Share confirmation. Visibility changes stay in fixture memory.
 provides first/repeat views for reviewing retained headers, cached artifacts,
 per-page Insights, journey details, and stable tab layouts. Submissions show an explicit fixture message; no browser tests
 are executed or submitted to production. WPT uploads are unavailable in this
-fixture preview, and native sample rows stay out of the WebPageTest runs tab.
+fixture preview. The WebPageTest runs tab is disabled with an In development
+availability hint; Import WPT results appears on Planned features for voting.
 Stopping the command stops its child
 servers and removes the temporary certificate.
 
@@ -109,7 +110,7 @@ npm run build
 
 ## Corridora accounts
 
-Hosted managed locations support anonymous browser tests with **5 run units per
+Hosted managed locations support anonymous browser tests with **5 test steps per
 UTC day and 25 per UTC calendar month**, checked against both a persistent signed
 `cbt_anonymous` cookie and the network address (IPv6 grouped by `/64`). Limits
 are shared across all locations. Clearing cookies does not reset network usage;
@@ -130,12 +131,12 @@ the `corridora_session` cookie. Managed API clients use an authorized Corridora
 API key. History and private reports require Corridora authorization for the
 owning workspace. The central site serves public reports by URL without sign-in
 for tests that opt into sharing. The shared demo account serves read-only illustrative
-results. Personal and Free organization workspaces receive Pro CBT run limits
+results. Personal and Free organization workspaces receive Pro CBT step limits
 through March 31, 2027, New York time. Normal Free limits apply at 12:00 a.m.
 ET on April 1, 2027. Active paid organizations keep their own limits.
 [Run and results guide](https://corridora.ai/docs/cbt)
 
-Managed run setup displays daily and monthly run units remaining for the selected
+Managed run setup displays daily and monthly test steps remaining for the selected
 workspace. Balances come from the read-only `/web/api/v1/cbt/quota` endpoint and
 refresh every 30 seconds and on focus. An unavailable balance stays unknown;
 the scheduler always enforces the current plan allowance when accepting work.
@@ -146,8 +147,8 @@ question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, o
 **Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
 with **Undergoing internal testing** and **In development** tooltips, respectively.
 Lighthouse is enabled when the location's controller explicitly reports its
-installed Chromium audit capability. It runs one separate desktop audit of the
-starting page per test configuration, uses one additional run unit, and publishes
+installed Chromium audit capability. Choose first-step audits or audits per navigation step. Every audit uses one
+additional test step, per repetition and URL, and publishes
 scores and findings in Insights. Authentication, custom device profiles, custom
 browser flags, and request modifications cannot be combined with this audit mode;
 the form explains incompatible settings before submission. Locations without the
@@ -269,10 +270,10 @@ Cross Browser Test (CBT) data**. Example empty and unavailable states use `_stat
 `_state=error` on Cross Browser Test (CBT) subpages.
 
 Run Test and location selection show a shared, centered, italic header:
-**Registered users have Pro access throughout the beta, and runs within the Pro
+**Registered users have Pro access throughout the beta, and test steps within the Pro
 plan limits are free.** Test setup follows the header on Run Test.
 
-Run count breakdown shows the calculated total runs in its header and is the
+Test step breakdown shows the calculated total steps in its header and is the
 last subpanel inside Test setup and starts collapsed; invalid
 charge settings expand it to show the error. Run test spans the width of the Extra
 fieldset directly beneath it. Extra spans Test setup, with its checkboxes arranged
@@ -286,14 +287,21 @@ The General tab groups request/response body capture under Capture, Number of
 runs and Enable debug logging under General, and Timeout and Filmstrip frame
 rate under Timing. `TelescopeCaptureControls` renders these fields and the
 Throttling fields, with bindings back to the managed form's state for validation,
-run charging, and submission. Installed device profiles come from the location.
+step charging, and submission. Installed device profiles come from the location.
 
 Request headers use the shared `DestinationHeaders` row editor with add/remove
 controls and optional sensitive-value masking. Header rows remain in memory and
 are converted to the existing header map only when validating a run.
 
-The Requests tab groups HTTP auth under Authentication, headers under Request
-Headers, cookies and host overrides under Request, blocked domains and URL
+The Authentication tab submits a form-encoded request to a login endpoint before each test.
+Configure the username and password field names and values, endpoint, and HTTP method
+(default POST). Capture as step 1 defaults on; disabling capture still charges one step
+for each login request. Credentials remain in component memory and transient execution
+settings and are omitted from reusable configuration and retained results. Additional
+header and cookie exclusions use removable lists without autocomplete; Authentication
+and Authorization headers are excluded automatically. Login cookies carry into the test.
+
+The Requests tab groups headers under Request Headers, cookies and host overrides under Request, blocked domains and URL
 substrings under Blocking, and response delays and their delivery method under
 Delays. Request and response body capture are configured in General.
 
@@ -435,3 +443,14 @@ docker build -f Dockerfile.run-location -t cbt-run-location:local \
   --secret id=cbt-design-system,src=/absolute/path/corridora-design-system-0.1.1-rc.0.tgz \
   --secret id=cbt-waterfall,src=/absolute/path/corridora-waterfall-0.1.3.tgz .
 ```
+
+## Step accounting
+
+The configured deduction counts first views, repeat views, explicit scripted
+navigations, authentication requests, and Lighthouse audits. Lighthouse defaults
+to `first-step` per repetition and URL; `per-step` includes every navigation in
+both views. Clicks and waits add steps only when they navigate, including soft
+navigation. Additional observed navigations settle once on verified publication.
+Bulk testing multiplies the configured charge by its URL count. Deploy the
+version 4 runner, controller, API, and managed UI together after applying the
+central queue migration.

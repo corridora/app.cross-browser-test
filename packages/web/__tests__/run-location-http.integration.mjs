@@ -524,30 +524,33 @@ test("run repetitions and extras use the selected workspace allowance", {
   );
   await page.goto(origin + "/cbt/run");
   await chooseEssentialOnly(page);
-  const balance = page.getByRole("status", { name: "Tests remaining" });
+  const balance = page.getByRole("status", { name: "Test steps remaining" });
   await balance.getByRole("button", { name: "Refresh allowance", exact: true }).waitFor();
   assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["—", "—"]);
   allowanceUnavailable = false;
   await balance.getByRole("button", { name: "Refresh allowance", exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "93",
+    () => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent?.trim() === "93",
   );
   await page.getByRole("combobox", { name: "Workspace", exact: true }).click();
   await page.getByRole("option", { name: "Storefront team", exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "493",
+    () => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent?.trim() === "493",
   );
   assert.deepEqual((await balance.locator("dd").allTextContents()).map(text => text.trim()), ["493", "4,935"]);
   await page.getByRole("textbox", { name: "URL", exact: true }).fill(run.url);
   await page.getByRole("checkbox", { name: "Repeat view", exact: true }).check();
   await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).check();
   await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
-  const charge = page.getByRole("region", { name: /^Run count breakdown/ });
-  assert.equal(await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).getAttribute("aria-expanded"), "false");
-  await charge.getByRole("button", { name: /^Expand Run count breakdown/ }).click();
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "1", "3"]);
+  const charge = page.getByRole("region", { name: /^Test step breakdown/ });
+  assert.equal(await charge.getByRole("button", { name: /^Expand Test step breakdown/ }).getAttribute("aria-expanded"), "false");
+  await charge.getByRole("button", { name: /^Expand Test step breakdown/ }).click();
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "1", "0", "0", "1", "3"]);
   await page.getByRole("spinbutton", { name: "Number of runs" }).fill("2");
-  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "1", "5"]);
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "2", "6"]);
+  await page.getByRole("combobox", { name: "Lighthouse steps", exact: true }).click();
+  await page.getByRole("option", { name: "Every step", exact: true }).click();
+  assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "4", "8"]);
   await page.getByRole("button", { name: "Run test", exact: true }).click();
   await page.waitForURL((url) => url.pathname === `/cbt/runs/${jobId}`);
   assert.equal(submitted.url, run.url);
@@ -576,10 +579,18 @@ test("Lighthouse is unavailable without a capable runner and rejects authenticat
       await page.getByRole("textbox", { name: "URL", exact: true }).fill("https://example.com/");
       await audit.check();
       await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
-      await page.getByRole("tab", { name: "Requests", exact: true }).click();
-      await page.getByRole("checkbox", { name: "Use HTTP authentication", exact: true }).check();
-      await page.getByRole("textbox", { name: "HTTP username", exact: true }).fill("fixture-user");
-      await page.getByLabel("HTTP password", { exact: true }).fill("fixture-password");
+      await page.getByRole("tab", { name: "Authentication", exact: true }).click();
+      await page.getByRole("checkbox", { name: "Use endpoint authentication", exact: true }).check();
+      await page.getByRole("textbox", { name: "Username", exact: true }).fill("fixture-user");
+      await page.getByRole("tabpanel", { name: "Authentication", exact: true }).locator('input[type="password"]').fill("fixture-password");
+      await page.getByRole("textbox", { name: "Login endpoint", exact: true }).fill("https://example.com/login");
+      assert.equal(await page.getByRole("checkbox", { name: "Capture as step 1", exact: true }).isChecked(), true);
+      assert.equal(await page.getByLabel("HTTP method", { exact: true }).inputValue(), "POST");
+      const exclusion = page.getByRole("textbox", { name: "Header to exclude from capture", exact: true });
+      assert.equal(await exclusion.getAttribute("autocomplete"), "off");
+      await exclusion.fill("X-Session");
+      await page.getByRole("button", { name: "Add header", exact: true }).click();
+      await page.getByRole("button", { name: "Remove x-session filter", exact: true }).waitFor();
       await page.getByText("Lighthouse requires an unauthenticated starting page without device profiles, custom browser flags, or request modifications.", { exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Run test", exact: true }).isDisabled(), true);
       await audit.uncheck();
@@ -600,8 +611,8 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.href === 'http://127.0.0.1:4321/health') {
         const request = new Request(input, options);
-        if (request.headers.get('X-Telescope-Token') !== '${localToken}') throw new Error('Controller capability reads require its private token.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 2, devices: [] }));
+        if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 4, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
@@ -719,7 +730,7 @@ test("standalone managed runs admit anonymous browsers with private cookies and 
     const response = await fetch(origin + path, { redirect: "manual" });
     assert.equal(response.status, 200);
     const html = await response.text();
-    if (path === "/cbt/run") assert.match(html, /5 run units per day and 25 per month/);
+    if (path === "/cbt/run") assert.match(html, /5 test steps per day and 25 per month/);
   }
   const quota = await fetch(origin + "/cbt/managed-api/quota", { headers: { "x-telescope-client-ip": "198.51.100.99", "cf-connecting-ip": "198.51.100.98" } });
   assert.equal(quota.status, 200);
@@ -1299,14 +1310,14 @@ test("managed operator location requires an administrator and follows capture pu
 
       assert.equal((await page.goto(origin + "/cbt/run")).status(), 200);
       await chooseEssentialOnly(page);
-      const allowance = page.getByRole("status", { name: "Tests remaining" });
+      const allowance = page.getByRole("status", { name: "Test steps remaining" });
       await page.waitForFunction(
-        () => document.querySelector('[aria-label="Tests remaining"] dd')?.textContent?.trim() === "93",
+        () => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent?.trim() === "93",
       );
       assert.deepEqual((await allowance.locator("dd").allTextContents()).map(text => text.trim()), ["93", "935"]);
       const setup = page.getByRole("region", { name: "Test setup", exact: true });
-      const charge = setup.getByRole("region", { name: /^Run count breakdown/ });
-      const expandCharge = charge.getByRole("button", { name: /^Expand Run count breakdown/ });
+      const charge = setup.getByRole("region", { name: /^Test step breakdown/ });
+      const expandCharge = charge.getByRole("button", { name: /^Expand Test step breakdown/ });
       assert.equal(await expandCharge.getAttribute("aria-expanded"), "false");
       assert.equal(await charge.locator(".charge-breakdown").isVisible(), false);
       assert.equal(await charge.evaluate(panel => panel.classList.contains("sub-panel")), true);
@@ -1320,7 +1331,7 @@ test("managed operator location requires an administrator and follows capture pu
       assert.ok(startBox.y >= extrasBox.y + extrasBox.height);
       assert.equal(await start.evaluate(button => button.closest('.run-submit-action').previousElementSibling.tagName), 'FIELDSET');
       await expandCharge.click();
-      assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "0", "0", "0", "1"]);
+      assert.deepEqual(await charge.locator("dd").allTextContents(), ["1", "0", "0", "0", "0", "1"]);
       const runs = page.getByRole("tabpanel", { name: "General", exact: true });
       const throttling = page.getByRole("tabpanel", { name: "Throttling", exact: true });
       const scripting = page.getByRole("tabpanel", { name: "Scripting", exact: true });
@@ -1350,8 +1361,8 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await extras.getByRole("checkbox").count(), 3);
       assert.equal(await extras.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), false);
       const helpText = [
-        ["Run Lighthouse audit", "Run a separate desktop Chromium audit of the starting page. Uses one additional run unit per test configuration. Requires a page without authentication or request modifications."],
-        ["Repeat view", "Run again with a warm browser cache. Each repeat view uses one additional run unit."],
+        ["Run Lighthouse audit", "Run a separate desktop Chromium audit on the first step or every step. Each audit deducts one additional test step. Requires a page without authentication or request modifications."],
+        ["Repeat view", "Run again with a warm browser cache. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."],
         ["Make test public", "Anyone with the link can view the report’s metrics and captured visuals."],
       ];
       for (const [label, description] of helpText) {
@@ -1483,7 +1494,7 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal((await cpuTooltip.textContent()).trim(), "1 uses normal CPU speed. 2 uses 1/2 normal CPU speed.");
       await cpuHelp.press("Escape");
       await cpuTooltip.waitFor({ state: "hidden" });
-      assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "4"]);
+      assert.deepEqual(await charge.locator("dd").allTextContents(), ["2", "2", "0", "0", "0", "4"]);
       assert.equal(await scripting.isVisible(), false);
       await runsTab.click();
       assert.equal(await timeout.inputValue(), "45");

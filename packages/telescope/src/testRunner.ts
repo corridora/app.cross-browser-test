@@ -1,3 +1,4 @@
+import { submitLoginRequest } from './loginRequest.js';
 import playwright from 'playwright';
 import {
   mkdirSync,
@@ -932,6 +933,8 @@ class TestRunner {
     if (this.options.timeout && this.options.timeout > 0) {
       await this.page.setDefaultNavigationTimeout(this.options.timeout);
     }
+    if (this.options.loginRequest && !this.options.loginRequest.capture)
+      await submitLoginRequest(this.page, this.options.loginRequest);
     await this.throttleNetwork();
     this.throwIfAborted();
   }
@@ -1033,7 +1036,9 @@ class TestRunner {
       writeFileSync(
         temporary,
         JSON.stringify(
-          filename === 'console.json'
+          filename === 'console.json' ||
+            (this.options.loginRequest &&
+              /^(?:resources|metrics|custom-metrics)\.json$/.test(filename))
             ? redactSensitiveHeaderValues(value, this.options)
             : value,
         ),
@@ -1262,7 +1267,7 @@ class TestRunner {
     if (this.options.lighthouse && status === 'passed') {
       await (
         await import('./lighthouseAudit.js')
-      ).runLighthouseAudit(this.options, this.paths.results);
+      ).runConfiguredLighthouseAudits(this.options, this.paths.results);
       this.throwIfAborted();
     }
     // Include the terminal capture state and every completed artifact in archives.

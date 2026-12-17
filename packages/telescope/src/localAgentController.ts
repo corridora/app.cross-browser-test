@@ -170,7 +170,7 @@ function expectedArtifact(filename: string): boolean {
   if (/^[^/]+\.webm$/.test(filename)) return true;
   if (/^filmstrip\/[^/]+\.(jpg|png)$/.test(filename)) return true;
   if (/^baseline\/[a-zA-Z0-9_./-]+\.json$/.test(filename)) return true;
-  return /^steps\/\d{4}\/((metrics|resources|console)\.json|pageload\.har|screenshot\.png|index\.html|video\.webm|filmstrip\/[^/]+\.(jpg|png))$/.test(
+  return /^steps\/\d{4}\/((metrics|resources|console|lighthouse)\.json|pageload\.har|screenshot\.png|index\.html|video\.webm|filmstrip\/[^/]+\.(jpg|png))$/.test(
     filename,
   );
 }

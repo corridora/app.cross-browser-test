@@ -65,6 +65,7 @@ const localOptionsSchema = z
     captureRequestBodies: z.boolean().optional(),
     captureResponseBodies: z.boolean().optional(),
     cookies: CookiesSchema.optional(),
+    loginRequest: z.record(z.string(), z.unknown()).optional(),
     auth: z.union([AuthSchema, z.literal(false)]).optional(),
     firefoxPrefs: FirefoxPrefsSchema.optional(),
     overrideHost: OverrideHostSchema.optional(),
@@ -82,6 +83,7 @@ const localOptionsSchema = z
     customMetrics: z.array(z.unknown()).max(20).optional(),
     baseline: z.boolean().optional(),
     lighthouse: z.boolean().optional(),
+    lighthouseMode: z.enum(['first-step', 'per-step']).optional(),
     userAgent: z.string().max(2048).optional(),
     agentExtra: z.string().max(2048).optional(),
   })
@@ -110,7 +112,11 @@ export function parseLocalOptions(input: unknown): LaunchOptions {
     customMetrics,
     ...options
   } = parsed;
-  const managed = parseTelescopeCaptureOptions({ parameters, customMetrics });
+  const managed = parseTelescopeCaptureOptions({
+    parameters,
+    customMetrics,
+    loginRequest: parsed.loginRequest,
+  });
   if (managedContext)
     parseTelescopeCaptureOptions(
       {
@@ -123,6 +129,7 @@ export function parseLocalOptions(input: unknown): LaunchOptions {
     );
   const config = normalizeCLIConfig({
     ...options,
+    loginRequest: managed.loginRequest,
     url: normalizedUrl,
     flags: args,
     device: typeof device === 'string' ? device : deviceName,
@@ -178,6 +185,7 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
     'disableJS',
     'baseline',
     'lighthouse',
+    'lighthouseMode',
     'userAgent',
     'agentExtra',
   ] as const;
@@ -233,7 +241,7 @@ export function redactLocalConfig(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      /^(auth|httpCredentials|cookies|headers|parameters|customMetrics|env|command|signal|onProgress)$/i.test(
+      /^(auth|loginRequest|httpCredentials|cookies|headers|parameters|customMetrics|env|command|signal|onProgress)$/i.test(
         key,
       ) || /(authorization|cookie|token|secret|password|api[-_]?key)/i.test(key)
         ? '[redacted]'

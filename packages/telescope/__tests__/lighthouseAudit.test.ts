@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -14,7 +14,10 @@ vi.mock('node:fs', () => ({ existsSync: () => true }));
 vi.mock('puppeteer-core', () => ({ launch: mocks.launch }));
 vi.mock('lighthouse', () => ({ default: mocks.lighthouse }));
 
-import { runLighthouseAudit } from '../src/lighthouseAudit.js';
+import {
+  runLighthouseAudit,
+  runConfiguredLighthouseAudits,
+} from '../src/lighthouseAudit.js';
 
 let root: string;
 const page = {};
@@ -144,3 +147,73 @@ it('kills the audit browser if graceful shutdown stalls', async () => {
   await pending;
   expect(mocks.kill).toHaveBeenCalledWith('SIGKILL');
 });
+
+it.each(['first-step', 'per-step'] as const)(
+  'audits the configured navigation scope (%s)',
+  async lighthouseMode => {
+    const steps = [
+      {
+        id: '0001',
+        artifactBase: 'steps/0001',
+        kind: 'navigation',
+        navigationUrls: ['https://example.com/'],
+      },
+      {
+        id: '0002',
+        artifactBase: 'steps/0002',
+        kind: 'interaction',
+        navigationUrls: [
+          'https://example.com/soft',
+          'https://example.com/hard',
+        ],
+      },
+      {
+        id: '0003',
+        artifactBase: 'steps/0003',
+        kind: 'interaction',
+        navigationUrls: [],
+      },
+      {
+        id: '0004',
+        artifactBase: 'steps/0004',
+        kind: 'navigation',
+        navigationUrls: ['https://example.com/'],
+      },
+    ];
+    for (const step of steps)
+      await mkdir(path.join(root, step.artifactBase), { recursive: true });
+    await writeFile(
+      path.join(root, 'scenario.json'),
+      JSON.stringify({ steps }),
+    );
+    await runConfiguredLighthouseAudits(
+      {
+        ...options,
+        lighthouseMode,
+        scriptSteps: [{ type: 'click', selector: 'a' }],
+      },
+      root,
+    );
+    expect(mocks.lighthouse.mock.calls.map(call => call[0])).toEqual(
+      lighthouseMode === 'per-step'
+        ? [
+            'https://example.com/',
+            'https://example.com/soft',
+            'https://example.com/hard',
+            'https://example.com/',
+          ]
+        : ['https://example.com/'],
+    );
+    const scenario = JSON.parse(
+      await readFile(path.join(root, 'scenario.json'), 'utf8'),
+    );
+    expect(scenario.steps[0].artifacts['lighthouse.json'].sha256).toMatch(
+      /^[a-f0-9]{64}$/,
+    );
+    expect(scenario.steps[2].artifacts).toBeUndefined();
+    if (lighthouseMode === 'per-step')
+      expect(
+        scenario.steps[1].artifacts['lighthouse.json'].size,
+      ).toBeGreaterThan(0);
+  },
+);

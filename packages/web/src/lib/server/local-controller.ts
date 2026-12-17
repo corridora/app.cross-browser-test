@@ -37,6 +37,7 @@ const JOB_OPTIONS = new Set([
   "captureRequestBodies",
   "captureResponseBodies",
   "cookies",
+  "loginRequest",
   "auth",
   "firefoxPrefs",
   "overrideHost",

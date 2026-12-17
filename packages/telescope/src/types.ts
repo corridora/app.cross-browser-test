@@ -181,6 +181,7 @@ export interface LaunchOptions {
   baseline?: boolean;
   /** Separate desktop Lighthouse audit of the starting URL. */
   lighthouse?: boolean;
+  lighthouseMode?: 'first-step' | 'per-step';
   browser?: BrowserName;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */
@@ -201,6 +202,7 @@ export interface LaunchOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   timeout?: number;
   html?: boolean;
@@ -448,6 +450,8 @@ export interface ScenarioStepResult {
   startOffsetMs?: number;
   durationMs?: number;
   documentTimeOrigin?: number;
+  /** Committed main-frame destinations, including same-document navigation. */
+  navigationUrls?: string[];
   error?: string;
   artifacts?: Record<string, ArtifactDescriptor>;
   media?: ScenarioStepMedia;
@@ -1003,6 +1007,7 @@ export interface JSAPIRegistryEntry {
 
 /** Inputs required to collect live-DOM sources in a throwaway browser. */
 export interface BaselineDetectionPassOptions {
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   browserConfig: BrowserConfigOptions;
   cookies?: Cookie | Cookie[];
@@ -1120,6 +1125,7 @@ export interface CLIOptions {
   baseline?: boolean;
   /** Separate desktop Lighthouse audit of the starting URL. */
   lighthouse?: boolean;
+  lighthouseMode?: 'first-step' | 'per-step';
   browser?: string;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */
@@ -1140,6 +1146,7 @@ export interface CLIOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: HTTPCredentials | false;
   timeout?: number;
   html?: boolean;
@@ -1257,7 +1264,19 @@ export interface TelescopeCustomMetric {
   source: string;
   scope: 'view' | 'step';
 }
+export interface TelescopeLoginRequest {
+  usernameField: string;
+  username: string;
+  passwordField: string;
+  password: string;
+  endpoint: string;
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  capture: boolean;
+  excludeHeaders: string[];
+  excludeCookies: string[];
+}
 export interface TelescopeCaptureOptions {
+  lighthouseMode?: 'first-step' | 'per-step';
   device?: string;
   headers?: Record<string, string>;
   /** Header names whose values are used by the browser but omitted from captures. */
@@ -1278,6 +1297,7 @@ export interface TelescopeCaptureOptions {
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;
+  loginRequest?: TelescopeLoginRequest;
   auth?: { username: string; password: string; origin?: string };
   overrideHost?: Record<string, string>;
   userAgent?: string;
