@@ -39,6 +39,9 @@ jobs:
               - '.github/workflows/test.yml'
               - '.github/workflows/release.yml'
               - 'scripts/publish-packages*.mjs'
+              - 'action.yml'
+              - 'scripts/github-action/**'
+              - 'examples/github-actions/**'
               - 'packages/telescope/**'
             waterfall:
               - 'package.json'
@@ -88,6 +91,9 @@ jobs:
 
       - name: Build TypeScript
         run: npm run build -w packages/telescope
+
+      - name: Check the CBT GitHub Action
+        run: npm run test:github-action
 
       - name: Lint
         run: npm run lint -w packages/telescope

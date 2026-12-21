@@ -1,0 +1,24 @@
+name: Browser performance
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pin this action to a reviewed full commit SHA for production use.
+      - name: Capture and publish browser performance
+        id: cbt
+        uses: corridora/app.cross-browser-test@main
+        with:
+          ingest-key: ${{ secrets.CORRIDORA_INGEST_KEY }}
+          organization-id: ${{ vars.CORRIDORA_ORGANIZATION_ID }}
+          working-directory: ${{ vars.CBT_WORKING_DIRECTORY || '.' }}
+          build-command: ${{ vars.CBT_BUILD_COMMAND || 'npm run build --if-present' }}
+          start-command: ${{ vars.CBT_START_COMMAND || 'npm start' }}
+          url: ${{ vars.CBT_URL || 'http://127.0.0.1:3000' }}
+          browsers: ${{ vars.CBT_BROWSERS || 'chrome' }}
