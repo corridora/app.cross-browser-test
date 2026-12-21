@@ -18,6 +18,7 @@
   import TelescopeScriptEditor from '../../src/lib/host/TelescopeScriptEditor.svelte';
   import TelescopeWorkspaceSelect from '../../src/lib/host/TelescopeWorkspaceSelect.svelte';
   import TelescopeCaptureControls from '../../src/lib/host/TelescopeCaptureControls.svelte';
+  import TelescopeQuickSettings from '../../src/lib/host/TelescopeQuickSettings.svelte';
   import { createTelescopeCaptureDraft, parseTelescopeCaptureDraft } from '../../src/lib/host/telescope-capture-controls.ts';
   import { TELESCOPE_RESULTS_PATH, telescopeResultHref } from '../../src/lib/host/experience-telescope.ts';
   import { TELESCOPE_TENANT_HEADER, telescopeWorkspaceHref } from '../../src/lib/host/telescope-workspace.ts';
@@ -341,6 +342,8 @@
           <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
           <TextField label="Test name" bind:value={name} maxlength={120} placeholder="Optional" disabled={busy}/>
         </div>
+        <TelescopeQuickSettings bind:draft={captureDraft} bind:browser bind:width bind:height bind:cpuThrottle
+          devices={agent.devices} {browsers} disabled={busy}/>
         <TelescopeRunChecks bind:lighthouse bind:lighthouseMode bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous} {lighthouseAvailable}/>
         {#if lighthouseError}<AuthFeedback message={lighthouseError} tone="error"/>{/if}
         {#if anonymous}

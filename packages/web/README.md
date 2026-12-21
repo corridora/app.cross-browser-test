@@ -141,6 +141,17 @@ workspace. Balances come from the read-only `/web/api/v1/cbt/quota` endpoint and
 refresh every 30 seconds and on focus. An unavailable balance stays unknown;
 the scheduler always enforces the current plan allowance when accepting work.
 
+**Quick settings** above Advanced settings applies a device, CPU slowdown, and
+network profile together: a small phone on Slow 3G with 6× slowdown, a budget
+phone on 3G with 4× slowdown, and iPhone 17 and iPhone 18 Pro on high speed
+(FIOS: 20 Mbps down, 5 Mbps up, 2 ms latency) at normal CPU speed. Profiles choose
+an installed Chromium browser and clear viewport overrides. Missing device
+profiles are disabled. The iPhone 18 Pro option uses an installed iPhone 18 Pro
+profile when available, otherwise it explicitly identifies its iPhone 17 Pro
+approximation. Device emulation and CPU slowdown do not reproduce physical
+phone hardware. Manual changes show Custom; Use browser defaults resets the
+device, viewport, CPU, and connection without changing other test options.
+
 The shared design-system controls put Lighthouse, repeat view, and public sharing
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,

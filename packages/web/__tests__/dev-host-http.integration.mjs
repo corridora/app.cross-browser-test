@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import { DEVELOPMENT_REPORT, DEVELOPMENT_JOURNEY } from '../scripts/dev-fixtures.mjs';
 
 async function runLauncher(port) {
@@ -108,6 +108,90 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.deepEqual(submitted.headers, { 'X-Private': 'sensitive-fixture' });
   assert.deepEqual(submitted.sensitiveHeaders, ['x-private']);
   await page.getByText('Local development uses fixture data. Browser tests are not executed or submitted to production.', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test('quick settings submit emulation profiles, clear overrides, and preserve other test options', { timeout: 120_000 }, async t => {
+  const { origin } = await startDevelopment(t);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  assert.equal((await page.goto(`${origin}/cbt/locations/local/run`)).status(), 200);
+  await page.getByRole('button', { name: 'Essential only', exact: true }).click();
+  await page.getByRole('heading', { name: 'Privacy preferences', exact: true }).waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent === '100');
+  const quick = page.getByRole('group', { name: 'Quick settings', exact: true });
+  await quick.getByText('Current settings: Browser defaults', { exact: true }).waitFor();
+  await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
+  await page.getByRole('textbox', { name: 'Test name', exact: true }).fill('Mobile checkout');
+  await page.getByRole('checkbox', { name: 'Repeat view', exact: true }).check();
+  await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'Width', exact: true }).fill('1440');
+  await page.getByRole('spinbutton', { name: 'Height', exact: true }).fill('900');
+  await quick.getByText('Current settings: Custom', { exact: true }).waitFor();
+  const browserPicker = page.getByRole('combobox', { name: 'Browser', exact: true });
+  await browserPicker.fill('Firefox');
+  await browserPicker.press('ArrowDown');
+  await browserPicker.press('Enter');
+
+  async function submit() {
+    const response = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
+    await page.getByRole('button', { name: 'Run test', exact: true }).click();
+    const submitted = await response;
+    assert.equal(submitted.status(), 501);
+    await page.getByText('Local development uses fixture data. Browser tests are not executed or submitted to production.', { exact: true }).waitFor();
+    return submitted.request().postDataJSON();
+  }
+  for (const [label, device, cpuThrottle, connectionType] of [
+    ['Small phone · poor connection', 'iPhone SE', 6, '3gslow'],
+    ['Budget phone · slow connection', 'Galaxy S5', 4, '3g'],
+    ['iPhone 17 · high speed', 'iPhone 17', undefined, 'fios'],
+    ['iPhone 18 Pro · high speed', devices['iPhone 18 Pro'] ? 'iPhone 18 Pro' : 'iPhone 17 Pro', undefined, 'fios'],
+  ]) {
+    await quick.getByRole('button', { name: label, exact: true }).click();
+    assert.equal(await quick.getByRole('button', { name: label, exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.getByRole('spinbutton', { name: 'Width', exact: true }).inputValue(), '');
+    assert.equal(await page.getByRole('spinbutton', { name: 'Height', exact: true }).inputValue(), '');
+    const submitted = await submit();
+    assert.equal(submitted.device, device);
+    assert.equal(submitted.cpuThrottle, cpuThrottle);
+    assert.equal(submitted.connectionType, connectionType);
+    assert.equal(submitted.width, undefined);
+    assert.equal(submitted.height, undefined);
+    assert.equal(submitted.browser, 'chromium');
+    assert.equal(submitted.name, 'Mobile checkout');
+    assert.equal(submitted.repeatView, true);
+  }
+  if (!devices['iPhone 18 Pro']) await quick.getByText('Approximation using iPhone 17 Pro emulation.', { exact: true }).waitFor();
+  await page.getByRole('spinbutton', { name: 'CPU slowdown', exact: true }).fill('2');
+  await quick.getByText('Current settings: Custom', { exact: true }).waitFor();
+  await quick.getByRole('button', { name: 'Use browser defaults', exact: true }).click();
+  const reset = await submit();
+  for (const key of ['device', 'cpuThrottle', 'connectionType', 'width', 'height']) assert.equal(reset[key], undefined);
+  assert.equal(reset.name, 'Mobile checkout');
+  assert.equal(reset.repeatView, true);
+  await page.setViewportSize({ width: 320, height: 568 });
+  assert.equal(await quick.evaluate(node => node.scrollWidth <= node.clientWidth), true);
+  assert.equal(await quick.getByRole('button').evaluateAll(buttons => buttons.every(button => {
+    const card = button.closest('.profile');
+    return !card || button.getBoundingClientRect().right <= card.getBoundingClientRect().right;
+  })), true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (process.env.CBT_DEV_SCREENSHOT_DIR) {
+    await mkdir(process.env.CBT_DEV_SCREENSHOT_DIR, { recursive: true });
+    await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'quick-settings-mobile.png'), fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'quick-settings-desktop.png'), fullPage: true });
+  }
   assert.deepEqual(errors, []);
 });
 
