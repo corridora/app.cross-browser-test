@@ -46,6 +46,9 @@ export function normalizeCLIConfig(options: CLIOptions): LaunchOptions {
   const config: LaunchOptions = {
     url: options.url,
     resultsDir: options.resultsDir ?? DEFAULT_OPTIONS.resultsDir,
+    includePlaywrightReport:
+      options.includePlaywrightReport ??
+      DEFAULT_OPTIONS.includePlaywrightReport,
     captureRequestBodies:
       options.captureRequestBodies ?? DEFAULT_OPTIONS.captureRequestBodies,
     captureResponseBodies:

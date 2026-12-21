@@ -28,6 +28,25 @@ Inside the test folder, the following files are added:
 - `screenshot.png` - A screenshot of the final page load
 - `/filmstrip` - A collection of screenshots during the page load that could be used for a filmstrip
 
+## Optional Playwright trace report
+
+`--includePlaywrightReport` (or `includePlaywrightReport: true` in the Node API)
+captures a native `playwright-trace.zip`; it defaults to false. Capture starts
+before navigation and stops before closing the context, including available
+failure diagnostics and the full scripted/repeat-view session. The ZIP is listed
+in the verified result manifest and travels through normal local/managed capture
+delivery. Open a downloaded trace with `npx playwright show-trace playwright-trace.zip`.
+CBT results also provide the bundled Trace Viewer under Insights → Playwright report.
+
+Trace network payloads obey `captureRequestBodies` and `captureResponseBodies`;
+marked headers, excluded login values, secret parameter strings and private
+context settings are filtered before retention. Screenshots and DOM snapshots
+remain part of the opted-in trace. When response bodies are omitted, some
+snapshot styles/images are unavailable. The raw temporary trace is deleted after
+filtering. Sources are not collected. This adds runtime/storage overhead and is
+an opt-in diagnostic artifact, restricted by hosted result access rules.
+Managed option protocol version 5 is required across the runner/controller/API/UI.
+
 ## Capture privacy
 
 Request and response bodies are not retained by default. Enable each direction

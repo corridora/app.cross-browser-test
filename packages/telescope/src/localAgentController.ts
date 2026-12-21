@@ -162,9 +162,13 @@ function expectedArtifact(filename: string): boolean {
   )
     return true;
   if (
-    ['pageload.har', 'screenshot.png', 'engine.png', 'index.html'].includes(
-      filename,
-    )
+    [
+      'pageload.har',
+      'screenshot.png',
+      'engine.png',
+      'index.html',
+      'playwright-trace.zip',
+    ].includes(filename)
   )
     return true;
   if (/^[^/]+\.webm$/.test(filename)) return true;

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import PlaywrightTraceReport from './PlaywrightTraceReport.svelte';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import MetricCardGroup from '@corridora/design-system/components/MetricCardGroup.svelte';
   import type { Metric } from '@corridora/design-system/types.ts';
   import type { TelescopeInsights } from './telescope-insights.ts';
-  let { insights }: { insights?: TelescopeInsights } = $props();
+  let { insights, playwrightTrace, active = true }: { insights?: TelescopeInsights; playwrightTrace?: string | null; active?: boolean } = $props();
   const lighthouse = $derived(insights?.lighthouse);
   const carbon = $derived(insights?.carbon);
   const labels: Record<string, string> = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
@@ -28,3 +29,5 @@
   {:else}<p>An estimate requires a completed page view with transfer sizes for every request. It is unavailable for this selection.</p>{/if}
   {#if carbon}<p>Model SWD v4 · CO₂.js 0.19.0 · Global average electricity · Green hosting unverified. This models the captured transfers, including their observed cache behavior. It does not measure the test runner's electricity usage. <a href="https://github.com/thegreenwebfoundation/co2.js">CO₂.js by the Green Web Foundation</a>.</p>{/if}
 </Panel>
+
+<PlaywrightTraceReport traceUrl={playwrightTrace} {active}/>

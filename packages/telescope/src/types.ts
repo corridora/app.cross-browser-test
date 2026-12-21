@@ -190,6 +190,8 @@ export interface LaunchOptions {
   captureRequestBodies?: boolean;
   /** Retain response payloads in HAR artifacts; disabled by default. */
   captureResponseBodies?: boolean;
+  /** Capture a Playwright Trace Viewer report; disabled by default. */
+  includePlaywrightReport?: boolean;
   cookies?: Cookie | Cookie[];
   args?: string[];
   blockDomains?: string[];
@@ -229,6 +231,7 @@ export interface DefaultOptions {
   resultsDir: string;
   captureRequestBodies: boolean;
   captureResponseBodies: boolean;
+  includePlaywrightReport: boolean;
   sensitiveHeaders: string[];
   baseline: boolean;
   browser: BrowserName;
@@ -1134,6 +1137,8 @@ export interface CLIOptions {
   captureRequestBodies?: boolean;
   /** Retain response payloads in HAR artifacts; disabled by default. */
   captureResponseBodies?: boolean;
+  /** Capture a Playwright Trace Viewer report; disabled by default. */
+  includePlaywrightReport?: boolean;
   cookies?: Cookie | Cookie[];
   flags?: string[];
   blockDomains?: string[];
@@ -1285,6 +1290,8 @@ export interface TelescopeCaptureOptions {
   captureRequestBodies?: boolean;
   /** Retain response payloads in HAR artifacts; disabled by default. */
   captureResponseBodies?: boolean;
+  /** Capture a Playwright Trace Viewer report; disabled by default. */
+  includePlaywrightReport?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];

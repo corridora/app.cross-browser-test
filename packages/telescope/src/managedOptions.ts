@@ -5,7 +5,7 @@ import type {
   TelescopeVariableContext,
 } from './types.js';
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 4;
+export const TELESCOPE_OPTIONS_VERSION = 5;
 export const TELESCOPE_CONNECTIONS = [
   'cable',
   'dsl',
@@ -23,6 +23,7 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   'sensitiveHeaders',
   'captureRequestBodies',
   'captureResponseBodies',
+  'includePlaywrightReport',
   'cookies',
   'flags',
   'blockDomains',
@@ -433,7 +434,8 @@ export function parseTelescopeCaptureOptions(
       key === 'debug' ||
       key === 'disableJS' ||
       key === 'captureRequestBodies' ||
-      key === 'captureResponseBodies'
+      key === 'captureResponseBodies' ||
+      key === 'includePlaywrightReport'
     ) {
       if (typeof value !== 'boolean') fail(`${key} must be true or false.`);
       if (value) result[key] = true;

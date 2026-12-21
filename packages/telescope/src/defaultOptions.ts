@@ -10,6 +10,7 @@ export const DEFAULT_OPTIONS: DefaultOptions = {
   // Payload collection is opt-in for each direction.
   captureRequestBodies: false,
   captureResponseBodies: false,
+  includePlaywrightReport: false,
   sensitiveHeaders: [],
   // Run Baseline compatibility analysis
   baseline: false,

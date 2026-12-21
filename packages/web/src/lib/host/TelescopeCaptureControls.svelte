@@ -55,6 +55,8 @@
             hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
           <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
             hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
+          <CheckboxField hintDisplay="tooltip" label="Include Playwright report" bind:checked={draft.includePlaywrightReport} {disabled}
+            hint="Off by default. Capture the default Playwright report"/>
           <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
         </div>
       </fieldset>

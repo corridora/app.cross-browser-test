@@ -192,6 +192,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     ...(step ? {} : selected), config, scenario, warnings, files: [...files],
     har: step ? rootHar : har,
     fullSessionVideo: step && scenario?.video?.path ? urlFor(scenario.video.path) : null,
+    playwrightTrace: isSystemAdmin ? urlFor("playwright-trace.zip") : null,
     downloads: { zip: isSystemAdmin ? safeArtifactUrl(source.zipUrl) : null, har: urlFor('pageload.har'), fullHar: step ? urlFor('pageload.har') : null },
   };
   if (step) root.steps = { [step.id]: selected };

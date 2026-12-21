@@ -326,6 +326,32 @@ Failed and Pending remain lists. Both Completed layouts use the same 25-row page
 CBT page compositions omit duplicate page-heading banners. Test progress links each
 completed child run with **View result** and provides **All results** for the current workspace.
 
+## Optional Playwright report
+
+Advanced settings → General → Capture includes **Include Playwright report**,
+off by default, with the tooltip **Off by default. Capture the default Playwright report**.
+It records a native Playwright trace of the existing browser session rather than
+running the page a second time. One `playwright-trace.zip` covers the full test,
+including scripted steps, repeat views and available failure diagnostics.
+
+The final section in Insights is **Playwright report**. When the authorized
+manifest includes the trace, it offers an inline viewer, a separate viewer tab,
+and a download. Viewer assets are bundled from matching Playwright Core 1.61.1,
+including its license and third-party notices; no trace is sent to external
+hosting. The viewer iframe is created on request and removed when Insights is
+inactive. A missing artifact stays unavailable. Traces follow the existing
+system-administrator restriction for complete diagnostic artifacts and are not
+included in public reports or ordinary account/anonymous artifact responses.
+
+The trace keeps actions, screenshots and DOM snapshots. Request and response
+payloads follow the separate capture-body switches, so omitted response bodies
+can leave snapshot resources unavailable. Configured sensitive header and login
+values are filtered before the ZIP is retained. Tracing adds capture overhead.
+Deploy the version 5 agent/controller, central API and both web hosts together;
+older capability versions cannot silently ignore this option. After building,
+run `node --test __tests__/playwright-trace-http.integration.mjs` for the native
+viewer and capture-control integration check.
+
 ## Result report components
 
 The report implementation lives in `(app)/product/telescope`. Each host
@@ -474,5 +500,5 @@ to `first-step` per repetition and URL; `per-step` includes every navigation in
 both views. Clicks and waits add steps only when they navigate, including soft
 navigation. Additional observed navigations settle once on verified publication.
 Bulk testing multiplies the configured charge by its URL count. Deploy the
-version 4 runner, controller, API, and managed UI together after applying the
+version 5 runner, controller, API, and managed UI together after applying the
 central queue migration.

@@ -316,6 +316,7 @@ export interface ConfigJson {
     auth?: unknown;
     timeout?: number;
     html?: boolean;
+    includePlaywrightReport?: boolean;
     openHtml?: boolean;
     list?: boolean;
     overrideHost?: Record<string, string>;
@@ -406,6 +407,7 @@ export interface ReportArtifacts {
   video?: string | null;
   videoMime?: string;
   fullSessionVideo?: string | null;
+  playwrightTrace?: string | null;
   scenario?: ScenarioManifest | null;
   scenarioError?: string;
   steps?: Record<string, ReportArtifacts>;

@@ -36,6 +36,7 @@ const JOB_OPTIONS = new Set([
   "sensitiveHeaders",
   "captureRequestBodies",
   "captureResponseBodies",
+  "includePlaywrightReport",
   "cookies",
   "loginRequest",
   "auth",

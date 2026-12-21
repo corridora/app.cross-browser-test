@@ -978,7 +978,9 @@ function safeArtifact(filename: string): boolean {
   )
     return true;
   if (
-    /^(pageload\.har|screenshot\.png|engine\.png|index\.html)$/.test(filename)
+    /^(pageload\.har|screenshot\.png|engine\.png|index\.html|playwright-trace\.zip)$/.test(
+      filename,
+    )
   )
     return true;
   if (/^[a-zA-Z0-9_.-]+\.webm$/.test(filename)) return true;

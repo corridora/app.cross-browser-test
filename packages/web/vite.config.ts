@@ -1,10 +1,11 @@
+import { playwrightTraceViewer } from './scripts/playwright-trace-viewer.mjs';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, loadEnv } from 'vite';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'TELESCOPE_');
   return {
-    plugins: [sveltekit()],
+    plugins: [playwrightTraceViewer(), sveltekit()],
     resolve: { dedupe: ['svelte', '@sveltejs/kit', '@corridora/waterfall'] },
     server: {
       host: '127.0.0.1',
