@@ -3,10 +3,11 @@ FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=127.0.0.1 PORT=5173
 COPY package.json package-lock.json ./
-RUN --mount=type=secret,id=cbt-design-system,target=/tmp/cbt-design-system.tgz \
-    --mount=type=secret,id=cbt-waterfall,target=/tmp/cbt-waterfall.tgz \
+# Reviewed public package archives travel in the build context. Build secrets
+# have a 500 KiB limit, which is too small for the geography assets.
+RUN --mount=type=bind,source=.,target=/tmp/cbt-release \
     set -e; \
-    for candidate in /tmp/cbt-design-system.tgz /tmp/cbt-waterfall.tgz; do \
+    for candidate in /tmp/cbt-release/vendor/*.tgz; do \
       if [ -f "$candidate" ]; then npm cache add "$candidate"; fi; \
     done; \
     npm ci --omit=dev --ignore-scripts --no-audit --no-fund --prefer-offline; \
