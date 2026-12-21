@@ -121,7 +121,7 @@ export function projectTelescopeConfiguration(config: ConfigJson): ConfigJson {
   const input = config.options ?? {}, browser = config.browserConfig ?? {};
   const options: Record<string, unknown> = { url: safeTarget(input.url), ...strings(input, ['browser', 'connectionType', 'delayUsing', 'userAgent']) };
   for (const key of ['cpuThrottle', 'width', 'height', 'frameRate', 'timeout'] as const) if (finite(input[key])) options[key] = input[key];
-  for (const key of ['disableJS', 'debug', 'html', 'openHtml', 'list', 'dry', 'zip'] as const) if (typeof input[key] === 'boolean') options[key] = input[key];
+  for (const key of ['disableJS', 'debug', 'html', 'openHtml', 'list', 'dry', 'zip', 'includePlaywrightReport'] as const) if (typeof input[key] === 'boolean') options[key] = input[key];
   if (input.connectionType === false) options.connectionType = false;
   for (const key of ['block', 'blockDomains'] as const) if (Array.isArray(input[key])) options[key] = input[key].filter(text);
   if (record(input.delay)) options.delay = Object.fromEntries(Object.entries(input.delay).filter(([key, value]) => text(key) && finite(value)));
@@ -158,6 +158,7 @@ export function projectTelescopeArtifacts(artifacts: ReportArtifacts, isSystemAd
       .map(frame => ({ filename: frame.filename, ms: frame.ms, num: frame.num, src: frame.src })),
     video: artifactReference(artifacts.video, admin, 'video'), videoMime: artifacts.videoMime, fullSessionVideo: artifactReference(artifacts.fullSessionVideo, admin, 'video'),
     scenario: projectScenario(artifacts.scenario, admin), scenarioError: artifacts.scenarioError,
+    ...(admin && artifacts.playwrightTrace ? { playwrightTrace: artifacts.playwrightTrace } : {}),
     ...(admin && artifacts.config ? { config: projectTelescopeConfiguration(artifacts.config) } : {}),
     ...(artifacts.steps ? { steps: Object.fromEntries(Object.entries(artifacts.steps).map(([id, step]) => [id, projectTelescopeArtifacts(step, admin)])) } : {}),
     files: artifacts.files?.filter(file => admin || !isRestrictedTelescopeArtifact(file)),

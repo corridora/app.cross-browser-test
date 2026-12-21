@@ -68,7 +68,7 @@
   const needsReportArtifacts = $derived((activeTab !== 'summary' && activeTab !== 'insights') || (activeTab === 'summary' && !indexedSummary));
   const showingArtifactFeedback = $derived(needsReportArtifacts && (loading || !!loadError));
   const localArtifacts = $derived(result.artifacts ?? (sample && !result.artifactSource ? sampleReportArtifacts(result) : {}));
-  const indexedMedia = $derived.by(() => {
+  const indexedMedia: ReportArtifacts = $derived.by(() => {
     const source = result.artifactSource;
     const screenshot = source?.files.find(file => /^screenshot\.(?:png|jpe?g|webp)$/i.test(file));
     return { screenshot: result.screenshot ?? (source && screenshot ? artifactUrl(source.baseUrl, screenshot) : null) };
@@ -77,6 +77,9 @@
     ? !needsReportArtifacts ? indexedMedia : loaded?.key === loadKey ? loaded.artifacts : {}
     : localArtifacts);
   const capture = $derived(captureFor(result, artifacts, requestedStep, isSystemAdmin));
+  const playwrightTrace = $derived(isSystemAdmin ? safeArtifactUrl(artifacts.playwrightTrace
+    ?? (result.artifactSource?.files.includes('playwright-trace.zip')
+      ? artifactUrl(result.artifactSource.baseUrl, 'playwright-trace.zip') : null)) : null);
   const safeUrl = $derived(safePageUrl(capture.url));
   const browserVersion = $derived(capture.har?.log.browser?.version ?? capture.rootHar?.log.browser?.version ?? result.browserVersion);
   const browserIcon = $derived.by(() => {
@@ -247,7 +250,7 @@
                     {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
                   </Panel>
                 </div>
-              {:else if tab.id === 'insights'}<TelescopeInsights insights={requestedStep ? undefined : result.summary?.insights}/>
+              {:else if tab.id === 'insights'}<TelescopeInsights insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
               {:else if tab.id === 'waterfall'}
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">

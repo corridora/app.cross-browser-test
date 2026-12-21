@@ -163,6 +163,7 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     sensitiveHeaders: options.sensitiveHeaders,
     captureRequestBodies: options.captureRequestBodies,
     captureResponseBodies: options.captureResponseBodies,
+    includePlaywrightReport: options.includePlaywrightReport,
   });
   assertSensitiveAuthorizationUrl({
     url: options.url,
@@ -188,6 +189,9 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     captureResponseBodies:
       measurements.captureResponseBodies ??
       DEFAULT_OPTIONS.captureResponseBodies,
+    includePlaywrightReport:
+      measurements.includePlaywrightReport ??
+      DEFAULT_OPTIONS.includePlaywrightReport,
     baseline: options.baseline ?? DEFAULT_OPTIONS.baseline,
   };
   if (
@@ -446,6 +450,11 @@ export default function browserAgent(): void {
           SensitiveHeadersSchema,
         ),
       ),
+    )
+    .option(
+      '--includePlaywrightReport',
+      'Capture a Playwright Trace Viewer report',
+      DEFAULT_OPTIONS.includePlaywrightReport,
     )
     .option(
       '--captureRequestBodies',

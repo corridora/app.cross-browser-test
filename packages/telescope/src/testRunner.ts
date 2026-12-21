@@ -1,3 +1,4 @@
+import { retainPlaywrightTrace } from './playwrightTrace.js';
 import { submitLoginRequest } from './loginRequest.js';
 import playwright from 'playwright';
 import {
@@ -120,6 +121,7 @@ class TestRunner {
   readonly resultsRoot: string;
   private readonly startedAt = new Date().toISOString();
   private closeContextPromise?: Promise<void>;
+  private tracingStarted = false;
   private privacyFailure?: Error;
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
@@ -564,6 +566,14 @@ class TestRunner {
    * Prepares the context by kicking off anything that needs to be attached at the context level
    */
   async prepareContext(context: BrowserContext): Promise<void> {
+    if (this.options.includePlaywrightReport) {
+      await context.tracing.start({
+        screenshots: true,
+        snapshots: true,
+        sources: false,
+      });
+      this.tracingStarted = true;
+    }
     if (this.options.allowedHosts) {
       await context.route('**/*', async route => {
         if (!this.isAllowedURL(route.request().url())) {
@@ -672,7 +682,34 @@ class TestRunner {
     if (this.closeContextPromise) return this.closeContextPromise;
     const context = this.browserInstance;
     if (!context) return;
-    this.closeContextPromise = context.close().finally(async () => {
+    this.closeContextPromise = (async () => {
+      try {
+        if (this.tracingStarted) {
+          this.tracingStarted = false;
+          const temporary = path.join(
+            this.paths.temporaryContext,
+            'playwright-trace.zip',
+          );
+          try {
+            await context.tracing.stop({ path: temporary });
+            retainPlaywrightTrace(
+              temporary,
+              path.join(this.paths.results, 'playwright-trace.zip'),
+              this.options,
+            );
+          } catch (error) {
+            rmSync(path.join(this.paths.results, 'playwright-trace.zip'), {
+              force: true,
+            });
+            throw error;
+          } finally {
+            rmSync(temporary, { force: true });
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    })().finally(async () => {
       try {
         this.finalizeCapturedHar();
       } finally {
