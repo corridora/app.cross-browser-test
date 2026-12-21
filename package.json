@@ -20,7 +20,8 @@
     "release": "node scripts/publish-packages.mjs",
     "build:web": "npm run build -w packages/waterfall && npm run build -w packages/web",
     "pack:preview": "npm run build && npm pack -w packages/waterfall -w packages/telescope -w packages/web --ignore-scripts",
-    "test:release": "node --test scripts/publish-packages.test.mjs"
+    "test:release": "node --test scripts/publish-packages.test.mjs",
+    "test:github-action": "node --test scripts/github-action/*.test.mjs"
   },
   "bin": {
     "telescope": "packages/telescope/dist/src/cli.js"

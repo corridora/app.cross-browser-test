@@ -1,0 +1,112 @@
+name: Corridora Cross Browser Test
+description: Build a repository, capture browser performance with Telescope, and publish private organization reports to CBT.
+branding:
+  icon: activity
+  color: blue
+inputs:
+  node-version:
+    description: Node.js version for the application and Telescope (24 or newer).
+    default: "24"
+  working-directory:
+    description: Application directory relative to the checked-out repository.
+    default: "."
+  install-command:
+    description: Command to install the application dependencies.
+    default: npm ci
+  build-command:
+    description: Command to build the application. An empty value skips the build.
+    default: npm run build --if-present
+  start-command:
+    description: Command to start the application when start-server is true.
+    default: npm start
+  start-server:
+    description: Start the application locally. Set false to test an existing deployment.
+    default: "true"
+  url:
+    description: URL to capture after the application is ready.
+    default: http://127.0.0.1:3000
+  browsers:
+    description: Comma-separated chrome, chrome-beta, chromium, edge, firefox, or webkit (safari). Chrome installs the latest stable release.
+    default: chrome
+  wait-timeout:
+    description: Seconds to wait for the application URL to become ready.
+    default: "120"
+  test-timeout:
+    description: Telescope navigation timeout in milliseconds.
+    default: "30000"
+  frame-rate:
+    description: Filmstrip frames per second, from 1 to 10.
+    default: "1"
+  include-playwright-report:
+    description: Capture an optional native Playwright trace, off by default.
+    default: "false"
+  ingest-key:
+    description: Organization backend ingest key. Supply a GitHub Actions secret, never a committed value.
+    required: true
+  organization-id:
+    description: Optional expected organization UUID. The ingest key determines ownership; a mismatch is rejected.
+  ingest-url:
+    description: HTTPS native capture ingestion endpoint.
+    default: https://ingest.corridora.ai/v1/cbt/captures
+outputs:
+  result-url:
+    description: Private CBT URL of the first verified report, including its organization workspace.
+    value: ${{ steps.upload.outputs.result-url }}
+  results-url:
+    description: Organization CBT results list.
+    value: ${{ steps.upload.outputs.results-url }}
+  reports:
+    description: JSON array of verified report receipts, one for each captured browser.
+    value: ${{ steps.upload.outputs.reports }}
+  report-path:
+    description: Local directory containing the report ZIPs and capture manifest.
+    value: ${{ steps.capture.outputs.report-path }}
+runs:
+  using: composite
+  steps:
+    - name: Check out the repository under test
+      uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Install Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ inputs.node-version }}
+        package-manager-cache: false
+    - name: Install Telescope and selected browsers
+      id: tools
+      shell: bash
+      env:
+        CBT_ACTION_PATH: ${{ github.action_path }}
+        CBT_BROWSERS: ${{ inputs.browsers }}
+      run: node "$CBT_ACTION_PATH/scripts/github-action/main.mjs" prepare
+    - name: Build, start and capture the application
+      id: capture
+      shell: bash
+      env:
+        CBT_ACTION_PATH: ${{ github.action_path }}
+        CBT_TOOL_ROOT: ${{ steps.tools.outputs.tool-root }}
+        CBT_REPORT_PATH: ${{ steps.tools.outputs.report-path }}
+        CBT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        CBT_INSTALL_COMMAND: ${{ inputs.install-command }}
+        CBT_BUILD_COMMAND: ${{ inputs.build-command }}
+        CBT_START_COMMAND: ${{ inputs.start-command }}
+        CBT_START_SERVER: ${{ inputs.start-server }}
+        CBT_URL: ${{ inputs.url }}
+        CBT_BROWSERS: ${{ inputs.browsers }}
+        CBT_WAIT_TIMEOUT: ${{ inputs.wait-timeout }}
+        CBT_TEST_TIMEOUT: ${{ inputs.test-timeout }}
+        CBT_FRAME_RATE: ${{ inputs.frame-rate }}
+        CBT_INCLUDE_PLAYWRIGHT_REPORT: ${{ inputs.include-playwright-report }}
+      run: node "$CBT_ACTION_PATH/scripts/github-action/main.mjs" capture
+    - name: Publish verified organization reports to CBT
+      id: upload
+      if: ${{ always() && !cancelled() && steps.capture.outputs.report-path != '' }}
+      shell: bash
+      env:
+        CBT_ACTION_PATH: ${{ github.action_path }}
+        CBT_REPORT_PATH: ${{ steps.capture.outputs.report-path }}
+        CBT_INGEST_KEY: ${{ inputs.ingest-key }}
+        CBT_ORGANIZATION_ID: ${{ inputs.organization-id }}
+        CBT_INGEST_URL: ${{ inputs.ingest-url }}
+      run: node "$CBT_ACTION_PATH/scripts/github-action/main.mjs" upload

@@ -8,6 +8,7 @@ agent and Waterfall packages.
 - [Web UI](packages/web/README.md) uses SvelteKit and Corridora components.
 - [Agent and CLI](packages/telescope/README.md) runs and stores browser tests.
 - [Waterfall](packages/waterfall/README.md) renders HAR timelines.
+- [GitHub Action](scripts/github-action/README.md) tests a repository and publishes private organization reports to CBT.
 
 ## Build and validate
 
