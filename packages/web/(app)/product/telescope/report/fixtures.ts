@@ -110,7 +110,7 @@ function sampleHar(result: TelescopeResult, resources: ResourceTiming[], navigat
     browser: { name: result.browser, version: result.browserVersion },
     pages: navigation ? [{ id: result.id, title: result.name, startedDateTime: result.capturedAt,
       pageTimings: { onContentLoad: navigation.domContentLoadedEventStart, onLoad: navigation.loadEventEnd, _lcp: result.metrics.lcp } }] : [],
-    entries: entries.map(resource => ({ startedDateTime: new Date(new Date(result.capturedAt).getTime() + resource.startTime).toISOString(), time: resource.duration,
+    entries: entries.map(resource => ({ pageref: navigation ? result.id : undefined, startedDateTime: new Date(new Date(result.capturedAt).getTime() + resource.startTime).toISOString(), time: resource.duration,
       request: { method: 'GET', url: resource.name, httpVersion: 'HTTP/2', cookies: [], headers: [{ name: 'accept', value: '*/*' }], queryString: [], headersSize: -1, bodySize: 0 },
       response: { status: resource.responseStatus ?? 200, statusText: 'OK', httpVersion: resource.nextHopProtocol === 'h3' ? 'HTTP/3' : 'HTTP/2',
         cookies: [], headers: [{ name: 'cache-control', value: 'public, max-age=3600' }], content: { size: resource.decodedBodySize ?? 0, mimeType: resource.initiatorType === 'navigation' ? 'text/html' : resource.initiatorType === 'script' ? 'application/javascript' : 'application/octet-stream' },

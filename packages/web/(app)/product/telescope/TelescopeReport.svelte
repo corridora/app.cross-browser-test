@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
-  import HarWaterfall from '@corridora/design-system/components/HarWaterfall.svelte';
+  import HarMediaWaterfall from '@corridora/design-system/components/HarMediaWaterfall.svelte';
   import MetricCardGroup from '@corridora/design-system/components/MetricCardGroup.svelte';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import StatusBadge from '@corridora/design-system/components/StatusBadge.svelte';
@@ -252,7 +252,16 @@
               {:else if tab.id === 'waterfall'}
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">
                   {#snippet actions()}<ButtonGroup label="Waterfall downloads" compact>{#if capture.downloads.har}<a href={capture.downloads.har} download="pageload.har">Download HAR</a>{:else if capture.har}<button type="button" onclick={() => downloadFile(`${result.id}.har`,JSON.stringify(capture.har,null,2))}>Download HAR</button>{/if}</ButtonGroup>{/snippet}
-                  {#if capture.har}<HarWaterfall har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}/>{:else}<p class="empty-artifact">HAR data is unavailable for this capture.</p>{/if}
+                  {#if activeTab === 'waterfall'}
+                    <HarMediaWaterfall har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
+                    frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename }))}
+                    videoSrc={capture.video} durationMs={capture.step?.durationMs ?? 0} captureKey={`${result.id}:${capture.artifactBase}`}
+                    mediaNote={[
+                      capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',
+                      capture.step?.media?.status === 'unavailable' ? capture.step.media.reason || 'Aligned media is unavailable for this step.' : '',
+                      capture.step?.media?.alignment ? `Frame times are relative to this step. Alignment uncertainty: ±${Math.ceil(capture.step.media.alignment.uncertaintyMs)} ms.` : '',
+                    ].filter(Boolean).join(' ')}/>
+                  {/if}
                 </Panel>
               {:else if tab.id === 'filmstrip'}<ReportMedia {capture}/>
               {:else if tab.id === 'resources'}<ReportResources {capture}/>

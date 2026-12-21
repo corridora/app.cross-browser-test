@@ -339,6 +339,17 @@ and configuration view. The HAR waterfall remains the shared design-system
 component, including request filters, connection phases, milestones, columns, and
 request/header details.
 
+The Waterfall tab adds a collapsed **Video and filmstrip** panel above the
+requests. Expanding it pins a video/selected-frame preview on the left and a
+horizontal filmstrip on the right within the waterfall's scroll area. Playback,
+frame selection and the time slider move a shared red waterfall marker. Collapsing
+pauses playback. Step recordings use their existing trimmed time origin and
+display alignment uncertainty; unknown HAR alignment leaves the marker hidden.
+This composition requires the design-system package containing `HarMediaWaterfall`;
+release that package before deploying the updated report consumer.
+After building, run `node --test __tests__/waterfall-media-http.integration.mjs`
+from this package to check page/journey/missing-artifact report integration.
+
 The report includes the two-track Navigation Timing diagram with selectable
 legends and timestamp highlighting; server timing, user marks and measures; paint,
 LCP candidates and layout-shift attribution; resource type/status/domain/protocol
