@@ -13,6 +13,8 @@ export const DEFAULT_OPTIONS: DefaultOptions = {
   includePlaywrightReport: false,
   browserTelemetry: false,
   visualMetrics: false,
+  browserTimings: false,
+  securityChecks: false,
   sensitiveHeaders: [],
   // Run Baseline compatibility analysis
   baseline: false,

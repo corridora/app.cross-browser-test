@@ -48,6 +48,8 @@ export function normalizeCLIConfig(options: CLIOptions): LaunchOptions {
     resultsDir: options.resultsDir ?? DEFAULT_OPTIONS.resultsDir,
     browserTelemetry: options.browserTelemetry ?? DEFAULT_OPTIONS.browserTelemetry,
     visualMetrics: options.visualMetrics ?? DEFAULT_OPTIONS.visualMetrics,
+    browserTimings: options.browserTimings ?? DEFAULT_OPTIONS.browserTimings,
+    securityChecks: options.securityChecks ?? DEFAULT_OPTIONS.securityChecks,
     includePlaywrightReport:
       options.includePlaywrightReport ??
       DEFAULT_OPTIONS.includePlaywrightReport,

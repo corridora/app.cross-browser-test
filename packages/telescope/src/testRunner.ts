@@ -1,3 +1,6 @@
+import { renderObservationReport } from './observationReport.js';
+import { BrowserTimingCollector } from './browserTimings.js';
+import { BrowserSecurityCollector } from './browserSecurity.js';
 import { BrowserTelemetryCollector } from './browserTelemetry.js';
 import { writeVisualProgress, alignNavigationRecording } from './visualMetrics.js';
 import { calibrateStepMedia, type StepMediaCalibration } from './stepMedia.js';
@@ -126,6 +129,8 @@ class TestRunner {
   private closeContextPromise?: Promise<void>;
   private tracingStarted = false;
   private telemetry?: BrowserTelemetryCollector;
+  private browserTimings?: BrowserTimingCollector;
+  private securityChecks?: BrowserSecurityCollector;
   private navigationMedia?: { calibration: StepMediaCalibration; offsetMs: number; startedMs: number; durationMs?: number };
   private privacyFailure?: Error;
   private browserProxy?: AgentBrowserProxy;
@@ -571,6 +576,15 @@ class TestRunner {
    * Prepares the context by kicking off anything that needs to be attached at the context level
    */
   async prepareContext(context: BrowserContext): Promise<void> {
+    if (this.options.browserTimings) {
+      this.browserTimings = new BrowserTimingCollector(this.options.browserTimings);
+      try { await this.browserTimings.start(context, context.pages()[0]); } catch { this.browserTimings.result.status = 'partial'; this.browserTimings.result.dropped++; }
+    }
+    if (this.options.securityChecks) {
+      this.securityChecks = new BrowserSecurityCollector(this.options.sensitiveHeaders);
+      try { await this.securityChecks.start(context, context.pages()[0]); } catch { this.securityChecks.result.status = 'partial'; this.securityChecks.result.dropped++; }
+    }
+
     if (this.options.browserTelemetry) {
       this.telemetry = new BrowserTelemetryCollector();
       try { await this.telemetry.start(context, context.pages()[0]); }
@@ -685,6 +699,7 @@ class TestRunner {
     await this.collectMetrics();
     if (!this.isScripted) {
       if (this.navigationMedia) this.navigationMedia.durationMs = performance.now() - this.navigationMedia.startedMs;
+      await this.finalizeBrowserObservations();
       if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
     }
     if (!this.isScripted && this.options.customMetrics?.length) {
@@ -698,6 +713,27 @@ class TestRunner {
     }
   }
 
+  /** Drain the shared native observers at a measured step boundary without stopping the session. */
+  async flushBrowserObservations(): Promise<void> { await this.browserTimings?.flush(); }
+
+  /** Annotate unmeasured work rather than silently incorporating it in a document score. */
+  async markBrowserObservationBoundary(name: 'setup-start' | 'setup-end' | 'custom-metric-start' | 'custom-metric-end'): Promise<void> { await this.browserTimings?.flush(false, name); }
+
+  /** Freeze optional diagnostics before custom metric code and browser shutdown. */
+  async finalizeBrowserObservations(): Promise<void> {
+    if (this.browserTimings) {
+      const timings = await this.browserTimings.stop();
+      const label = (value: string) => redactSensitiveHeaderValues(value, this.options).slice(0, 80);
+      this.writeJSON('browser-timings.json', { ...timings, entries: timings.entries.map(entry => ({ ...entry,
+        name: label(entry.name),
+        ...(entry.target ? { target: { ...entry.target, tag: label(entry.target.tag) === entry.target.tag ? entry.target.tag : 'element',
+          ...(entry.target.identifier !== undefined ? { identifier: label(entry.target.identifier) } : {}) } } : {}),
+        ...(entry.scripts ? { scripts: entry.scripts.map(script => ({ ...script, origin: redactSensitiveHeaderValues(script.origin, this.options) === script.origin ? script.origin : '' })) } : {}),
+      })) });
+    }
+    if (this.securityChecks) this.writeJSON('security-audit.json', await this.securityChecks.stop());
+  }
+
   /** Flushes HAR/video once; callers may safely await this more than once. */
   async closeContext(): Promise<void> {
     if (this.closeContextPromise) return this.closeContextPromise;
@@ -705,6 +741,7 @@ class TestRunner {
     if (!context) return;
     this.closeContextPromise = (async () => {
       try {
+        await this.finalizeBrowserObservations();
         if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
         if (this.tracingStarted) {
           this.tracingStarted = false;
@@ -1286,6 +1323,7 @@ class TestRunner {
         ).toString();
         const testHTML = ejs.render(testTemplate, {
           ...this,
+          observationsHtml: renderObservationReport(this.paths.results),
           metrics: redactSensitiveHeaderValues(this.metrics, this.options),
         });
 

@@ -66,7 +66,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   const sample = $derived(result.sample === true);
   const blocked = $derived(result.ratingEnabled === true && rating !== 'safe');
   const indexedSummary = $derived(!requestedStep && !result.artifacts?.scenario && !result.artifactSource?.files.includes('scenario.json') ? result.summary : undefined);
-  const needsReportArtifacts = $derived((result.artifactSource?.files.includes('emulation.json') || activeTab !== 'summary' && activeTab !== 'insights') || (activeTab === 'summary' && !indexedSummary));
+  const needsReportArtifacts = $derived((result.artifactSource?.files.some(file => ['emulation.json', 'browser-timings.json', 'security-audit.json'].includes(file)) || activeTab !== 'summary' && activeTab !== 'insights') || (activeTab === 'summary' && !indexedSummary));
   const showingArtifactFeedback = $derived(needsReportArtifacts && (loading || !!loadError));
   const localArtifacts = $derived(result.artifacts ?? (sample && !result.artifactSource ? sampleReportArtifacts(result) : {}));
   const indexedMedia: ReportArtifacts = $derived.by(() => {
@@ -252,7 +252,9 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
                     {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
                   </Panel>
                 </div>
-              {:else if tab.id === 'insights'}<TelescopeInsights insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
+              {:else if tab.id === 'insights'}<TelescopeInsights nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
+ timingHref={result.artifactSource?.files.includes("browser-timings.json") ? artifactUrl(result.artifactSource.baseUrl, "browser-timings.json") : null}
+ securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
               {:else if tab.id === 'waterfall'}
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">

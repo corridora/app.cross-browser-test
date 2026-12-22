@@ -1,3 +1,4 @@
+import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observations.ts";
 import type { VisualProgress, BrowserTelemetry, EmulationSnapshot } from "./telescope-diagnostics.ts";
 import type { WebPageTestMetrics } from './telescope-webpagetest.ts';
 import type { TelescopeCustomMetricValue } from './telescope-custom-metrics.ts';
@@ -397,6 +398,8 @@ export interface FilmstripFrame {
 
 /** Captured artifacts, never inferred from summary metrics for real results. */
 export interface ReportArtifacts {
+  nativeTimings?: BrowserTimings | null;
+  securityAudit?: BrowserSecurityAudit | null;
   visualProgress?: VisualProgress | null;
   telemetry?: BrowserTelemetry | null;
   emulation?: EmulationSnapshot | null;
@@ -432,6 +435,8 @@ export interface ReportArtifactSource {
 }
 
 export interface ReportCapture {
+  nativeTimings?: BrowserTimings | null;
+  securityAudit?: BrowserSecurityAudit | null;
   visualProgress?: VisualProgress | null;
   telemetry?: BrowserTelemetry | null;
   emulation?: EmulationSnapshot | null;

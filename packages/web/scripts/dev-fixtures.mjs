@@ -23,6 +23,18 @@ const plannedFeatures = [
 export const DEVELOPMENT_JOURNEY = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000902';
 export const DEVELOPMENT_REPORT = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000901';
 
+// Synthetic private observation data for the local report/browser smoke test.
+const observationFixtures = {
+  'browser-timings.json': { schemaVersion: 1, collector: 'performance-observer-v1', scope: 'main-document', status: 'ready', startedAtEpochMs: Date.parse('2026-12-08T12:00:00Z'), options: {}, dropped: 0,
+    documents: [{ id: 'd1', timeOrigin: Date.parse('2026-12-08T12:00:00Z'), initialVisibility: 'visible', late: false, supported: ['paint','event','longtask'], enabled: ['paint','event','longtask','lifecycle'], failed: [], interactionCount: 1, endTime: 600, dropped: 0, browserDropped: 0, clockUncertaintyMs: 2 }],
+    entries: [{ id:1,documentId:'d1',activation:0,entryType:'paint',name:'first-contentful-paint',startTime:50,duration:0,values:{} },
+      { id:2,documentId:'d1',activation:0,entryType:'event',name:'click',startTime:100,duration:120,values:{interactionId:7,processingStart:110,processingEnd:180},target:{id:'e1',tag:'button'} },
+      { id:3,documentId:'d1',activation:0,entryType:'longtask',name:'self',startTime:100,duration:120,values:{} }], summaries: [] },
+  'security-audit.json': { schemaVersion:1,analyzer:'passive-browser-v1',scope:'observed-main-document',status:'ready',navigations:1,requests:3,cookieCount:0,dropped:0,policyViolations:0,policyEnforced:0,policyReportOnly:0,
+    cookieAttributes:{secure:0,httpOnly:0,strict:0,lax:0,none:0,session:0},coverage:{headers:true,cookies:true,mixedContent:true,policyViolations:true},
+    findings:[{rule:'nosniff-missing',severity:'warning',confidence:'observed',navigation:1,count:1}] },
+};
+
 /** Local data for the production page components; never relays to a live service. */
 export function developmentApi(request, response) {
   const path = new URL(request.url, 'https://localhost').pathname;
@@ -30,7 +42,7 @@ export function developmentApi(request, response) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (path === '/health') return json({ status: 'ready', optionsVersion: 6, lighthouse: true, devices: profiles });
+  if (path === '/health') return json({ status: 'ready', optionsVersion: 7, lighthouse: true, devices: profiles });
   if (path === '/web/api/v1/auth/me') {
     if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`))
       return json({ error: 'Sign in to continue.' }, 401);
@@ -113,6 +125,8 @@ export function developmentApi(request, response) {
     }
     const reportPath = `/web/api/v1/cbt/tests/${DEVELOPMENT_REPORT}`;
     const publicPath = `/web/api/v1/cbt/public/tests/${DEVELOPMENT_REPORT}`;
+    const observation = path.startsWith(reportPath + '/artifacts/') ? path.slice((reportPath + '/artifacts/').length) : null;
+    if (observation && Object.hasOwn(observationFixtures, observation)) return json(observationFixtures[observation]);
     if (path === reportPath + '/visibility' && request.method === 'PATCH') {
       let body = '';
       request.on('data', chunk => { body += chunk; });
@@ -136,7 +150,7 @@ export function developmentApi(request, response) {
         isPublic: sharedReports.has(DEVELOPMENT_REPORT), visibilityRevision: sharedReports.has(DEVELOPMENT_REPORT) ? 1 : 0,
         summary: { version: 1, provenance: 'native', scope: 'navigation', availability: 'partial', metrics,
           definitions: { cls: 'session-window', ttfb: 'navigation-to-response-start', load: 'navigation-to-load-end', transferBytes: 'har-observed-transfer' } },
-        artifactSource: { baseUrl: path + '/artifacts/', files: [] },
+        artifactSource: { baseUrl: path + '/artifacts/', files: path === publicPath ? [] : Object.keys(observationFixtures) },
       } });
     }
   }

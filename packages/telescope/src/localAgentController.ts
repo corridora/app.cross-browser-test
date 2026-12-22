@@ -1,3 +1,4 @@
+import { validObservationArtifact } from './captureObservations.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -156,7 +157,7 @@ function expectedArtifact(filename: string): boolean {
   )
     return false;
   if (
-    /^(config|metrics|resources|console|result|identity|scenario|lighthouse|browser-telemetry|visual-progress|emulation)\.json$/.test(
+    /^(config|metrics|resources|console|result|identity|scenario|lighthouse|browser-telemetry|visual-progress|emulation|browser-timings|security-audit)\.json$/.test(
       filename,
     )
   )
@@ -666,6 +667,9 @@ export function createLocalAgentController(options: {
     }
     const read = (filename: string): unknown =>
       JSON.parse(fs.readFileSync(path.join(directory, filename), 'utf8'));
+    for (const name of ['browser-timings.json', 'security-audit.json']) {
+      if (attempt.transfer.files[name] && !validObservationArtifact(name, read(name))) throw new Error(`Invalid observation artifact: ${name}`);
+    }
     const config = z
       .object({
         url: z.string().url(),

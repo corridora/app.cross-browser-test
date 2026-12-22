@@ -1,3 +1,4 @@
+import { renderObservationReport } from '../src/observationReport.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as ejs from 'ejs';
@@ -456,10 +457,10 @@ function generateHtml(
   let layoutShifts = metrics.layoutShifts || [];
   let clsScore = calculateCls(layoutShifts);
   let ttfb = timing.response_time;
-  let tbt = 0;
+  // No Lighthouse TTI collector: the legacy TBT card remains unavailable.
   let lcpRating = getRating('LCP', lcpTime);
   let clsRating = getRating('CLS', clsScore);
-  let tbtRating = getRating('TBT', tbt);
+  const tbtRating = 'Unavailable';
   let legendData = [
     {
       colorClass: 'dns',
@@ -683,7 +684,8 @@ function generateHtml(
       fcp: fcpTime.toFixed(0),
       lcp: lcpTime.toFixed(0),
       cls: clsScore.toFixed(4),
-      tbt: tbt.toFixed(0),
+      tbt: 'Unavailable',
+      observationsHtml: renderObservationReport(basePath),
       lcpRating,
       clsRating,
       tbtRating,

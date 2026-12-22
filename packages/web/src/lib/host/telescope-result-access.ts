@@ -1,3 +1,4 @@
+import { readBrowserTimings, readBrowserSecurityAudit } from "./telescope-observations.ts";
 import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "./telescope-diagnostics.ts";
 import { readWebPageTestMetrics } from './telescope-webpagetest.ts';
 import { readTelescopeCustomMetrics } from './telescope-custom-metrics.ts';
@@ -35,7 +36,7 @@ export function isRestrictedTelescopeArtifact(path: unknown): boolean {
   catch { return true; }
   const basename = pathname.split('/').at(-1) ?? '';
   if (pathname.split('/').some(part => part === '..' || part === '.')) return true;
-  return !/^(?:metrics|resources|console|scenario|imported-metrics|custom-metrics|visual-progress|browser-telemetry|emulation)\.json$|^pageload\.har$|\.(?:png|jpe?g|webp|svg|webm|mp4)$/i.test(basename);
+  return !/^(?:metrics|resources|console|scenario|imported-metrics|custom-metrics|visual-progress|browser-telemetry|emulation|browser-timings|security-audit)\.json$|^pageload\.har$|\.(?:png|jpe?g|webp|svg|webm|mp4)$/i.test(basename);
 }
 
 /** Inline references need the same public boundary as manifest entries, including their expected media type. */
@@ -153,7 +154,7 @@ function projectScenario(scenario: ScenarioManifest | null | undefined, isSystem
 /** Apply before serializing inline artifacts; public loaders must also skip restricted network fetches. */
 export function projectTelescopeArtifacts(artifacts: ReportArtifacts, isSystemAdmin = false): ReportArtifacts {
   const admin = isSystemAdmin === true;
-  return { visualProgress: readVisualProgress(artifacts.visualProgress), telemetry: readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation), importedMetrics: readWebPageTestMetrics(artifacts.importedMetrics), customMetrics: readTelescopeCustomMetrics({ version: 1, source: artifacts.customMetrics?.[0]?.source ?? 'cbt', results: artifacts.customMetrics ?? [] }), metrics: artifacts.metrics, har: artifacts.har, resources: artifacts.resources, console: artifacts.console,
+  return { nativeTimings: readBrowserTimings(artifacts.nativeTimings), securityAudit: readBrowserSecurityAudit(artifacts.securityAudit), visualProgress: readVisualProgress(artifacts.visualProgress), telemetry: readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation), importedMetrics: readWebPageTestMetrics(artifacts.importedMetrics), customMetrics: readTelescopeCustomMetrics({ version: 1, source: artifacts.customMetrics?.[0]?.source ?? 'cbt', results: artifacts.customMetrics ?? [] }), metrics: artifacts.metrics, har: artifacts.har, resources: artifacts.resources, console: artifacts.console,
     screenshot: artifactReference(artifacts.screenshot, admin, 'image'),
     frames: artifacts.frames?.filter(frame => artifactReference(frame.filename, admin, 'image') && (frame.src == null || artifactReference(frame.src, admin, 'image')))
       .map(frame => ({ filename: frame.filename, ms: frame.ms, num: frame.num, src: frame.src })),
