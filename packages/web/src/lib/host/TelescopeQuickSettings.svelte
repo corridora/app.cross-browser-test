@@ -1,5 +1,6 @@
 <script lang="ts">
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
+  import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   import type { TelescopeDeviceProfile } from './telescope-capture-options.ts';
   import type { TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   import { supportsTelescopeCpuThrottle } from '../shared/telescope-run-options.ts';
@@ -32,6 +33,7 @@
     device: profile.devices.map(name => devices.find(device => device.name === name)).find(Boolean),
   })));
   let selectedId = $state('');
+  let expanded = $state(false);
   const defaults = $derived(!draft.device && !draft.connectionType && width === undefined && height === undefined && (cpuThrottle ?? 1) === 1);
   const selected = $derived(profiles.find(profile => profile.id === selectedId && profile.device
     && draft.device === profile.device.name && draft.connectionType === profile.network
@@ -62,8 +64,8 @@
   }
 </script>
 
-<fieldset class="quick-settings">
-  <legend>Quick settings</legend>
+<SubPanel title="Quick settings" collapsible bind:expanded>
+<div class="quick-settings" role="group" aria-label="Quick settings">
   <p>Choose a device and connection together, then fine-tune in Advanced settings. Profiles use a Chromium browser for CPU and network emulation.</p>
   <div class="profiles">
     {#each profiles as profile (profile.id)}
@@ -86,11 +88,11 @@
     </ButtonGroup>
   </div>
   <p>Device profiles emulate a mobile browser; CPU slowdown is relative to the test machine. High speed uses the FIOS network profile.</p>
-</fieldset>
+</div>
+</SubPanel>
 
 <style>
-  .quick-settings { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
-  legend { padding-inline: var(--space-1); color: var(--ink); font-size: var(--font-size-ui); font-weight: 600; }
+  .quick-settings { display: grid; gap: var(--space-3); min-width: 0; }
   p { margin: 0; color: var(--muted); font-size: var(--font-size-ui); }
   .profiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .profile { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }

@@ -127,6 +127,9 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
   await page.getByRole('button', { name: 'Essential only', exact: true }).click();
   await page.getByRole('heading', { name: 'Privacy preferences', exact: true }).waitFor({ state: 'hidden' });
   await page.waitForFunction(() => document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent === '100');
+  const quickToggle = page.getByRole('button', { name: 'Expand Quick settings', exact: true });
+  assert.equal(await quickToggle.getAttribute('aria-expanded'), 'false');
+  await quickToggle.click();
   const quick = page.getByRole('group', { name: 'Quick settings', exact: true });
   await quick.getByText('Current settings: Browser defaults', { exact: true }).waitFor();
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
@@ -170,6 +173,10 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
     assert.equal(submitted.name, 'Mobile checkout');
     assert.equal(submitted.repeatView, true);
   }
+  await page.getByRole('button', { name: 'Collapse Quick settings', exact: true }).click();
+  assert.equal(await quick.isVisible(), false);
+  await page.getByRole('button', { name: 'Expand Quick settings', exact: true }).press('Enter');
+  await quick.getByText('Current settings: iPhone 18 Pro · high speed', { exact: true }).waitFor();
   if (!devices['iPhone 18 Pro']) await quick.getByText('Approximation using iPhone 17 Pro emulation.', { exact: true }).waitFor();
   await page.getByRole('spinbutton', { name: 'CPU slowdown', exact: true }).fill('2');
   await quick.getByText('Current settings: Custom', { exact: true }).waitFor();
