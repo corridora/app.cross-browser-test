@@ -1,3 +1,4 @@
+import { readTelescopeEnrichments } from '../../src/lib/host/telescope-enrichments.ts';
 import { readTelescopeSummary } from '../../src/lib/host/telescope-summary.ts';
 import type { TelescopeJob, TelescopeResult } from './model.ts';
 
@@ -147,6 +148,7 @@ export function libraryResult(value: unknown): TelescopeResult {
     capturedAt: value.capturedAt, browser: value.browser, browserVersion: text(value.browserVersion, 256) ? value.browserVersion : '',
     agent: text(value.agent, 256) ? value.agent : 'Telescope', viewport: text(value.viewport, 256) ? value.viewport : 'Unavailable',
     network: text(value.network, 256) ? value.network : 'Unavailable', timeout: typeof value.timeout === 'number' ? value.timeout : 30_000,
+    enrichments: readTelescopeEnrichments(value.enrichments),
     source: value.source === 'upload' ? 'upload' : 'agent', advanced: {}, metrics, summary, screenshot,
     hasVideo: value.hasVideo === true, sample: value.sample === true || summary?.provenance === 'illustrative',
     artifactSource: { baseUrl: local + 'artifacts/', files,

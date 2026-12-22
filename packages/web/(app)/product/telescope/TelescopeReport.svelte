@@ -252,7 +252,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
                     {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
                   </Panel>
                 </div>
-              {:else if tab.id === 'insights'}<TelescopeInsights nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
+              {:else if tab.id === 'insights'}<TelescopeInsights enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
  timingHref={result.artifactSource?.files.includes("browser-timings.json") ? artifactUrl(result.artifactSource.baseUrl, "browser-timings.json") : null}
  securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>

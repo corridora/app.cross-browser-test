@@ -44,3 +44,26 @@ to the Corridora API; they are not added to the Telescope agent package.
 
 The adapter converts supplied data independently and preserves original WPT
 results. It does not incorporate the WebPageTest agent or server implementation.
+
+## Field data and central technology insights
+
+CrUX panels attribute the Chrome UX Report and link to
+[Google's methodology](https://developer.chrome.com/docs/crux/).
+Cloudflare BEACON / RUM Archive benchmark data is licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+CBT's adaptation merges 28 complete daily page-view histograms, calculates
+approximate percentiles using the published RUM Archive functions, and divides
+source CLS by 1,000. Displayed and exported snapshots retain source, dates,
+processing and attribution; preserve attribution and ShareAlike terms when
+redistributing adapted benchmark data.
+
+The central server's passive detector uses the HTTP Archive Wappalyzer fork at
+[`a30c547f49244f532d8b8ff7fd7d9c1ad14014dd`](https://github.com/HTTPArchive/wappalyzer/tree/a30c547f49244f532d8b8ff7fd7d9c1ad14014dd),
+licensed under GPL-3.0, with upstream copyright, README and full license retained.
+The worker's pinned engine, categories, rules, manifest and Corridora JSON adapter
+are maintained as corresponding source in the central service's
+`src/web/api/src/technology-detector/` directory. Preserve that source and GPL
+rights/notices with distributions of the covered worker. The worker runs as a
+separate central process and is not included in the Apache-licensed CBT agent,
+its npm package or the browser application. Detection uses existing HAR signals;
+no upstream probe, page script or target request is enabled.

@@ -21,6 +21,11 @@ const plannedFeatures = [
   { id: 'b37a0000-0000-4000-8000-000000000006', title: 'Import WPT results', description: 'Import WebPageTest results into CBT for reporting and comparison.', status: 'planned' },
 ].map(feature => ({ ...feature, upvotes: 0, downvotes: 0, vote: 0 }));
 export const DEVELOPMENT_JOURNEY = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000902';
+const enrichmentFixtures = { schemaVersion: 1,
+  crux: {source:'crux',status:'ready',revision:1,producerRevision:'crux-origin-v1',origin:'https://example.test',formFactor:'ALL',retrievedAt:'2026-12-08T10:00:00Z',period:{first:'2026-11-10',last:'2026-12-07'},metrics:{lcp:{p75:1800,histogram:[{start:0,end:2500,density:.75},{start:2500,end:4000,density:.15},{start:4000,density:.1}]},inp:{p75:200},cls:{p75:0}}},
+  beacon: {source:'beacon',status:'partial',revision:1,producerRevision:'beacon-schema1.6-pageview-28days-v1',retrievedAt:'2026-12-08T10:00:00Z',cohorts:[{id:'worldwide-all',device:'All',engine:'All',status:'ready',period:{first:'2026-11-10',last:'2026-12-07'},retrievedAt:'2026-12-08T10:00:00Z',metrics:{lcp:{p75:2200,p90:3800,samples:100000},inp:{p75:180,p90:400,samples:40000},cls:{p75:0,p90:.1,samples:100000}}},{id:'mobile-webkit',device:'Mobile',engine:'WebKit',status:'sparse',period:{first:'2026-11-10',last:'2026-12-07'},retrievedAt:'2026-12-08T10:00:00Z',metrics:{lcp:{p75:null,p90:null,samples:12},inp:{p75:null,p90:null,samples:2},cls:{p75:null,p90:null,samples:12}}}]},
+  technologies: {source:'technologies',status:'ready',revision:1,producerRevision:'http-archive-a30c547f49244f532d8b8ff7fd7d9c1ad14014dd-passive-v1',retrievedAt:'2026-12-08T10:00:00Z',coverage:{headers:true,resourceNames:true,dom:false,javascript:false,truncated:false},technologies:[{name:'WordPress',slug:'wordpress',confidence:100,categories:['CMS','Blogs'],version:'6.9',evidence:['scriptSrc']}]},
+};
 export const DEVELOPMENT_REPORT = '2026_12_08_12_00_00_00000000-0000-4000-8000-000000000901';
 
 // Synthetic private observation data for the local report/browser smoke test.
@@ -143,6 +148,7 @@ export function developmentApi(request, response) {
       if (path === publicPath && !sharedReports.has(DEVELOPMENT_REPORT)) return json({ error: 'not_found' }, 404);
       const metrics = { lcp: 1250, cls: 0, fcp: 850, ttfb: 150, load: 1600 };
       return json({ userId: DEVELOPMENT_USER, result: {
+        ...(path === publicPath ? {} : {enrichments:enrichmentFixtures}),
         id: DEVELOPMENT_REPORT, name: 'Local sharing review', description: '', url: 'https://example.test/',
         capturedAt: '2026-12-08T12:00:00Z', browser: 'chromium', browserVersion: '142', agent: 'Local development',
         viewport: '1440 × 900', network: 'Unthrottled', timeout: 30000, advanced: {}, source: 'agent',
