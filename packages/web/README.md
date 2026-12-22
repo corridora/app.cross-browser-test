@@ -306,6 +306,8 @@ controls and optional sensitive-value masking. Header rows remain in memory and
 are converted to the existing header map only when validating a run.
 
 The Authentication tab submits a form-encoded request to a login endpoint before each test.
+Username/password field names and values align in one row on wide screens and
+stack on smaller screens. Field-name descriptions appear as label tooltips.
 Configure the username and password field names and values, endpoint, and HTTP method
 (default POST). Capture as step 1 defaults on; disabling capture still charges one step
 for each login request. Credentials remain in component memory and transient execution
