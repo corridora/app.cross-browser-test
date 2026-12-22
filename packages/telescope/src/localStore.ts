@@ -362,6 +362,7 @@ export class LocalStore {
           options: {
             ...job.options,
             ...options,
+            ...(options.parameters ? { parameters: { ...job.options.parameters, ...options.parameters } } : {}),
             ...(options.headers
               ? { headers: { ...job.options.headers, ...options.headers } }
               : {}),

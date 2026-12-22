@@ -5,15 +5,16 @@
   import SelectField from '@corridora/design-system/components/SelectField.svelte';
   import TextField from '@corridora/design-system/components/TextField.svelte';
 
-  type ScriptStep = { type: 'navigate'; url: string } | { type: 'click' | 'wait'; selector: string };
-  type StepInput = { type: ScriptStep['type']; value: string };
+  import type { TelescopeScriptStep as ScriptStep } from '../shared/telescope-run-options.ts';
+  type StepInput = { type: ScriptStep['type']; value: string; argument?: string };
   type DraftStep = StepInput & { id: number };
   type TextParseResult = { steps: ScriptStep[]; error?: never } | { steps: null; error: string };
 
-  let { steps = $bindable<ScriptStep[] | null>([]), disabled = false,
+  let { steps = $bindable<ScriptStep[] | null>([]), disabled = false, richActionsAvailable = true,
     maxSteps, maxStepValueLength, parseSteps, parseText, formatText }: {
     steps?: ScriptStep[] | null;
     disabled?: boolean;
+    richActionsAvailable?: boolean;
     maxSteps: number;
     maxStepValueLength: number;
     parseSteps: (value: unknown) => ScriptStep[] | null;
@@ -21,11 +22,18 @@
     formatText: (steps: readonly StepInput[]) => string;
   } = $props();
 
-  const stepTypes: { value: ScriptStep['type']; label: string }[] = [
+  const allStepTypes: { value: ScriptStep['type']; label: string }[] = [
     { value: 'navigate', label: 'Navigate' },
     { value: 'click', label: 'Click' },
     { value: 'wait', label: 'Wait for an element' },
+    { value: 'fill', label: 'Fill a field' },
+    { value: 'select', label: 'Select an option by value' },
+    { value: 'check', label: 'Set checkbox or radio' },
+    { value: 'assert-visible', label: 'Assert visible' },
+    { value: 'assert-text', label: 'Assert exact text' },
   ];
+  const stepTypes = $derived(allStepTypes.filter(option => richActionsAvailable || ['navigate', 'click', 'wait'].includes(option.value)));
+  const hasArgument = (type: ScriptStep['type']) => ['fill', 'select', 'check', 'assert-text'].includes(type);
   const uid = $props.id();
   const textId = `${uid}-script`;
   let nextStep = 0;
@@ -37,10 +45,13 @@
   let newStep = $state<StepInput>({ type: 'navigate', value: '' });
   const canAdd = $derived(!disabled && !textError && draft.length < maxSteps && !!newStep.value.trim() && !!parseSteps([toStep(newStep)]));
   const guidedDisabled = $derived(disabled || !!textError);
-  const textHint = $derived(textError ? 'Correct the script text to edit with the guided controls.' : 'Use one command per line. Blank lines are allowed.');
+  const textHint = $derived(textError ? 'Correct the script text to edit with the guided controls.' : 'Use one command per line. Use JSON pairs for form values and text assertions. Blank lines are allowed.');
 
-  function toStep({ type, value }: StepInput): ScriptStep {
-    return type === 'navigate' ? { type, url: value.trim() } : { type, selector: value.trim() };
+  function toStep({ type, value, argument = '' }: StepInput): ScriptStep {
+    if (type === 'navigate') return { type, url: value.trim() };
+    if (type === 'check') return { type, selector: value.trim(), checked: argument === 'true' };
+    if (type === 'fill' || type === 'select' || type === 'assert-text') return { type, selector: value.trim(), value: argument };
+    return { type, selector: value.trim() };
   }
 
   function syncGuided() {
@@ -77,6 +88,7 @@
     if (!type || type === step.type) return;
     if (step.type === 'navigate' || type === 'navigate') step.value = '';
     step.type = type;
+    step.argument = type === 'check' ? 'true' : '';
     syncGuided();
   }
 
@@ -95,6 +107,7 @@
         id: draft[index]?.id ?? ++nextStep,
         type: step.type,
         value: step.type === 'navigate' ? step.url : step.selector,
+        argument: 'value' in step ? step.value : 'checked' in step ? String(step.checked) : '',
       }));
     }
   }
@@ -103,12 +116,14 @@
     if (!step.value.trim() || parseSteps([toStep(step)])) return '';
     return step.type === 'navigate'
       ? 'Enter an HTTP(S) URL or a path starting with a single slash.'
-      : 'Enter a valid CSS selector.';
+      : 'Enter a valid CSS selector and an action value of up to 512 characters.';
   }
 </script>
 
 <fieldset>
   <legend>Scripted steps</legend>
+  <p>Use marked secret parameters such as %password% for credentials. Literal field values are saved with the journey. Screenshots and video may show entered content.</p>
+  {#if !richActionsAvailable}<p>Form and assertion actions require a version 8 location.</p>{/if}
   <div class="editors">
     <div class="guided" role="group" aria-label="Guided steps">
       {#each draft as step, index (step.id)}
@@ -121,6 +136,10 @@
               maxlength={maxStepValueLength} placeholder={step.type === 'navigate' ? '/products' : '#checkout'}
               error={guidedError(step)} required disabled={guidedDisabled}
               oninput={value => changeStepValue(step, value)}/>
+            {#if hasArgument(step.type)}
+              {#if step.type === 'check'}<SelectField label="Checked" value={step.argument ?? 'true'} options={[{value:'true',label:'Checked'}, {value:'false',label:'Unchecked'}]} disabled={guidedDisabled} onchange={value => { step.argument = value; syncGuided(); }}/>
+              {:else}<TextField label={step.type === 'assert-text' ? 'Expected text' : 'Field value'} value={step.argument ?? ''} maxlength={maxStepValueLength} disabled={guidedDisabled} oninput={value => { step.argument = value; syncGuided(); }}/>{/if}
+            {/if}
             <button type="button" class="btn-secondary" disabled={guidedDisabled} aria-label={`Remove step ${index + 1}`}
               onclick={() => removeStep(step)}>Remove</button>
           </div>
@@ -134,10 +153,14 @@
           {/snippet}
           <div class="new-step" role="group" aria-label="New script step">
             <SelectField label="Action" bind:value={newStep.type} options={stepTypes}
-              onchange={value => { newStep = { type: value as ScriptStep['type'], value: '' }; }}/>
+              onchange={value => { newStep = { type: value as ScriptStep['type'], value: '', argument: value === 'check' ? 'true' : '' }; }}/>
             <TextField label={newStep.type === 'navigate' ? 'Page URL or path' : 'CSS selector'} bind:value={newStep.value}
               maxlength={maxStepValueLength} placeholder={newStep.type === 'navigate' ? '/products' : '#checkout'}
               error={guidedError(newStep)} onkeydown={addOnEnter}/>
+            {#if hasArgument(newStep.type)}
+              {#if newStep.type === 'check'}<SelectField label="Checked" bind:value={newStep.argument} options={[{value:'true',label:'Checked'}, {value:'false',label:'Unchecked'}]}/>
+              {:else}<TextField label={newStep.type === 'assert-text' ? 'Expected text' : 'Field value'} bind:value={newStep.argument} maxlength={maxStepValueLength} onkeydown={addOnEnter}/>{/if}
+            {/if}
           </div>
           {#snippet actions()}
             <button type="button" class="btn-secondary" onclick={() => { adding = false; }}>Cancel</button>
@@ -148,7 +171,7 @@
     </div>
     <FormField hintDisplay="tooltip" id={textId} label="Script text" hint={textHint} error={textError}>
       <textarea id={textId} class="script-text" value={scriptText} rows={5} spellcheck={false} {disabled}
-        placeholder={'navigate /products\nclick #checkout\nwait .summary'}
+        placeholder={'navigate /products\nfill ["#search", "shoes"]\nclick #search-button\nassert-text [".summary", "Results"]'}
         aria-invalid={!!textError || undefined} aria-describedby={`${textId}-hint${textError ? ` ${textId}-error` : ''}`}
         oninput={event => changeText(event.currentTarget.value)}></textarea>
     </FormField>
@@ -158,7 +181,7 @@
 <style>
   fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
   .editors, .guided, .step, .new-step { display: grid; gap: var(--space-3); min-width: 0; }
-  .step { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; }
+  .step { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr) auto; align-items: end; }
   textarea.script-text { box-sizing: border-box; width: 100%; resize: vertical; font-family: var(--font-mono); }
   @media (max-width: 640px) { .step { grid-template-columns: 1fr; } }
 </style>

@@ -414,7 +414,9 @@ export type ScriptStepKind = 'navigation' | 'interaction';
 
 export type DeclarativeScriptStep =
   | { type: 'navigate'; url: string }
-  | { type: 'click' | 'wait'; selector: string };
+  | { type: 'click' | 'wait' | 'assert-visible'; selector: string }
+  | { type: 'fill' | 'select' | 'assert-text'; selector: string; value: string }
+  | { type: 'check'; selector: string; checked: boolean };
 
 /** One measured action, with explicit browser readiness defined by its callback. */
 export interface ScriptStep {

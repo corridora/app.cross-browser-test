@@ -1133,7 +1133,7 @@ class TestRunner {
         temporary,
         JSON.stringify(
           filename === 'console.json' ||
-            (this.options.loginRequest &&
+            ((this.options.loginRequest || Object.values(this.options.parameters ?? {}).some(parameter => parameter.secret)) &&
               /^(?:resources|metrics|custom-metrics)\.json$/.test(filename))
             ? redactSensitiveHeaderValues(value, this.options)
             : value,

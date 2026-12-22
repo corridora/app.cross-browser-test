@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
+import { redactSensitiveHeaderValues } from './capturePrivacy.js';
 import { applyManagedNetwork } from './managedNetwork.js';
 import type { LaunchOptions, TelescopeCustomMetric } from './types.js';
 
@@ -52,7 +53,10 @@ export async function collectCustomMetrics(
             cookies: false,
             dns: false,
           },
-          results,
+          results: results.map(entry => ({
+            ...entry,
+            value: redactSensitiveHeaderValues(entry.value, options),
+          })),
         }),
         { flag: 'wx', mode: 0o600 },
       );

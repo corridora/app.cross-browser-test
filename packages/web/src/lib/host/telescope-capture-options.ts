@@ -8,7 +8,7 @@ export interface BrowserTimingOptions {
 
 // Snapshot of the shared managed CBT contract; keep changes synchronized.
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 7;
+export const TELESCOPE_OPTIONS_VERSION = 8;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
