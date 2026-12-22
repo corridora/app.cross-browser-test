@@ -23,7 +23,7 @@ export type Cookie = Parameters<BrowserContext['addCookies']>[0][number];
  * Available connection types for network throttling
  */
 export type ConnectionType =
-  '3g' | '3gfast' | '3gslow' | '2g' | 'cable' | 'dsl' | '4g' | 'fios' | false;
+  '3g' | '3gfast' | '3gslow' | '2g' | 'cable' | 'dsl' | '4g' | 'fios' | 'conservative-mobile' | 'faster' | false;
 
 /**
  * Network profile configuration for throttling
@@ -113,6 +113,7 @@ export type BrowserConfigEntry =
  * Full browser configuration with all runtime options
  */
 export interface BrowserConfigOptions {
+  screen?: { width: number; height: number };
   engine: PlaywrightEngine;
   channel?: BrowserChannel;
   headless: boolean;
@@ -192,6 +193,8 @@ export interface LaunchOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  browserTelemetry?: boolean;
+  visualMetrics?: boolean;
   cookies?: Cookie | Cookie[];
   args?: string[];
   blockDomains?: string[];
@@ -232,6 +235,8 @@ export interface DefaultOptions {
   captureRequestBodies: boolean;
   captureResponseBodies: boolean;
   includePlaywrightReport: boolean;
+  browserTelemetry: boolean;
+  visualMetrics: boolean;
   sensitiveHeaders: string[];
   baseline: boolean;
   browser: BrowserName;
@@ -789,6 +794,45 @@ export interface FilmstripFrame {
   ms: number;
 }
 
+/** Captured-image progress against an observed final image, not a WPT metric definition. */
+export interface VisualProgress {
+  schemaVersion: 1;
+  method: 'rgb-difference-v1';
+  origin: 'recording' | 'navigation' | 'interval';
+  alignmentUncertaintyMs?: number;
+  status: 'ready' | 'partial' | 'unavailable';
+  reference: 'last-recorded-frame';
+  sampleWidth: number;
+  sampleHeight: number;
+  noiseThreshold: number;
+  samples: { ms: number; percent: number }[];
+  durationMs: number;
+  cadenceMs?: number;
+  speedIndex: number | null;
+  visuallyComplete: number | null;
+  reason?: string;
+}
+
+/** Bounded, URL-free target diagnostics; clocks are mapped rather than assumed identical. */
+export interface BrowserTelemetry {
+  schemaVersion: 1;
+  collector: 'cdp-performance-v1';
+  startedAtEpochMs: number;
+  durationMs: number;
+  intervalMs: number;
+  scope: 'page-main-thread';
+  status: 'ready' | 'partial' | 'unsupported';
+  cpuStatus: 'ready' | 'unsupported';
+  mainThreadStatus: 'ready' | 'unsupported';
+  bandwidthStatus: 'ready' | 'unsupported';
+  longTasksStatus: 'ready' | 'unsupported';
+  clockUncertaintyMs: number;
+  dropped: number;
+  samples: { ms: number; durationMs: number; cpuPercent: number | null; mainThreadMs: number | null; receivedBytes: number | null }[];
+  longTasks: { ms: number; durationMs: number }[];
+  reason?: string;
+}
+
 /**
  * Result assets from test
  */
@@ -1139,6 +1183,8 @@ export interface CLIOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  browserTelemetry?: boolean;
+  visualMetrics?: boolean;
   cookies?: Cookie | Cookie[];
   flags?: string[];
   blockDomains?: string[];
@@ -1177,6 +1223,7 @@ export interface CLIOptions {
  * Based on Playwright's internal DeviceDescriptor type.
  */
 export interface CustomDeviceDescriptor {
+  screen?: { width: number; height: number };
   /**
    * The viewport dimensions (width and height in pixels) for the emulated device.
    * This controls the visible page area within the browser window.
@@ -1292,6 +1339,8 @@ export interface TelescopeCaptureOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  browserTelemetry?: boolean;
+  visualMetrics?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -1300,7 +1349,7 @@ export interface TelescopeCaptureOptions {
   delayUsing?: 'continue' | 'fulfill';
   firefoxPrefs?: Record<string, string | number | boolean>;
   connectionType?:
-    'cable' | 'dsl' | '4g' | '3g' | '3gfast' | '3gslow' | '2g' | 'fios';
+    'cable' | 'dsl' | '4g' | '3g' | '3gfast' | '3gslow' | '2g' | 'fios' | 'conservative-mobile' | 'faster';
   frameRate?: number;
   disableJS?: boolean;
   debug?: boolean;

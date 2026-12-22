@@ -1,3 +1,6 @@
+import { BrowserTelemetryCollector } from './browserTelemetry.js';
+import { writeVisualProgress, alignNavigationRecording } from './visualMetrics.js';
+import { calibrateStepMedia, type StepMediaCalibration } from './stepMedia.js';
 import { retainPlaywrightTrace } from './playwrightTrace.js';
 import { submitLoginRequest } from './loginRequest.js';
 import playwright from 'playwright';
@@ -122,6 +125,8 @@ class TestRunner {
   private readonly startedAt = new Date().toISOString();
   private closeContextPromise?: Promise<void>;
   private tracingStarted = false;
+  private telemetry?: BrowserTelemetryCollector;
+  private navigationMedia?: { calibration: StepMediaCalibration; offsetMs: number; startedMs: number; durationMs?: number };
   private privacyFailure?: Error;
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
@@ -566,6 +571,11 @@ class TestRunner {
    * Prepares the context by kicking off anything that needs to be attached at the context level
    */
   async prepareContext(context: BrowserContext): Promise<void> {
+    if (this.options.browserTelemetry) {
+      this.telemetry = new BrowserTelemetryCollector();
+      try { await this.telemetry.start(context, context.pages()[0]); }
+      catch { this.telemetry.result.status = 'partial'; this.telemetry.result.reason = 'Diagnostic initialization failed; native capture remains available.'; }
+    }
     if (this.options.includePlaywrightReport) {
       await context.tracing.start({
         screenshots: true,
@@ -624,6 +634,13 @@ class TestRunner {
     }
     this.throwIfAborted();
     this.reportProgress('running');
+    if (this.options.visualMetrics) {
+      const started = performance.now();
+      const calibration = await calibrateStepMedia(this.page, started, this.options.signal);
+      if (calibration.cleanupFailed) throw new Error('Visual calibration cleanup failed before navigation.');
+      const now = performance.now();
+      this.navigationMedia = { calibration, offsetMs: now - started, startedMs: now };
+    }
 
     try {
       await this.page.goto(this.testURL, { waitUntil: 'networkidle' });
@@ -666,6 +683,10 @@ class TestRunner {
     }
     //collect metrics
     await this.collectMetrics();
+    if (!this.isScripted) {
+      if (this.navigationMedia) this.navigationMedia.durationMs = performance.now() - this.navigationMedia.startedMs;
+      if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
+    }
     if (!this.isScripted && this.options.customMetrics?.length) {
       await this.writeArtifacts();
       await collectCustomMetrics(
@@ -684,6 +705,7 @@ class TestRunner {
     if (!context) return;
     this.closeContextPromise = (async () => {
       try {
+        if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
         if (this.tracingStarted) {
           this.tracingStarted = false;
           const temporary = path.join(
@@ -1092,6 +1114,18 @@ class TestRunner {
 
   /** Persists the available diagnostic snapshots, including partial captures. */
   async writeArtifacts(): Promise<void> {
+    if (this.options.device) this.writeJSON('emulation.json', {
+      schemaVersion: 1, executionKind: 'emulated', profileId: ({ 'CBT Android lower v1': 'android-lower-v1', 'CBT Android flagship v1': 'android-flagship-v1', 'CBT iPhone lower v1': 'iphone-lower-v1', 'CBT iPhone flagship v1': 'iphone-flagship-v1' } as Record<string, string>)[this.options.deviceName ?? ''] ?? 'custom-device', profileVersion: 1,
+      calibration: 'uncalibrated', engine: this.selectedBrowser.engine, viewport: this.selectedBrowser.viewport,
+      screen: this.selectedBrowser.screen ?? this.selectedBrowser.viewport,
+      customized: Boolean(this.options.width || this.options.height || (this.options.deviceName?.startsWith('CBT Android')
+        ? (this.options.cpuThrottle ?? 1) !== (this.options.deviceName.includes('lower') ? 6 : 2) || this.options.connectionType !== 'conservative-mobile' || this.selectedBrowser.engine !== 'chromium'
+        : this.options.deviceName?.startsWith('CBT iPhone') ? (this.options.cpuThrottle ?? 1) !== 1 || !!this.options.connectionType || this.selectedBrowser.engine !== 'webkit' : true)),
+      deviceScaleFactor: this.selectedBrowser.deviceScaleFactor ?? 1, isMobile: this.selectedBrowser.isMobile ?? false,
+      hasTouch: this.selectedBrowser.hasTouch ?? false, cpuSlowdown: this.options.cpuThrottle ?? 1,
+      connectionType: this.options.connectionType || null,
+      network: this.options.connectionType ? networkTypes[this.options.connectionType] : null,
+    });
     this.writeJSON('console.json', this.consoleMessages);
     this.writeJSON('resources.json', this.resourceTimings);
     if (this.metrics && !this.isScripted)
@@ -1215,8 +1249,23 @@ class TestRunner {
       }
     }
 
-    //create our filmstrip
+    // Establish the real media origin before extracting timed frames.
+    let alignment: number | null = null;
+    if (this.navigationMedia && this.videoRecordingFile) alignment = await alignNavigationRecording(
+      this.videoRecordingFile, this.paths.temporaryContext, this.navigationMedia.calibration,
+      this.navigationMedia.offsetMs, this.navigationMedia.durationMs ?? performance.now() - this.navigationMedia.startedMs);
+    // A persistent context can record additional blank/pop-up pages. Give the measured
+    // page a stable name so reports never choose an unrelated recording by directory order.
+    if (!this.isScripted && this.videoRecordingFile && existsSync(this.videoRecordingFile)) {
+      const primary = path.join(this.paths.results, 'video.webm');
+      if (this.videoRecordingFile !== primary) renameSync(this.videoRecordingFile, primary);
+      this.videoRecordingFile = primary;
+      this.resultAssets.videoFile = 'video.webm';
+    }
     await this.createFilmStrip();
+    if (this.options.visualMetrics) await writeVisualProgress(this.paths.results,
+      !this.isScripted && alignment === null ? [] : this.resultAssets.filmstrip ?? [],
+      alignment === null ? 'recording' : 'navigation', alignment ?? undefined);
 
     if (this.options.html && this.metrics && !this.isScripted) {
       try {

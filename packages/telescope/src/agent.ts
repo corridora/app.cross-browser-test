@@ -1,3 +1,4 @@
+import { emulatedDevices } from './emulatedDevices.js';
 import { execFile, fork } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
@@ -706,7 +707,7 @@ export async function startAgent(options: AgentOptions): Promise<void> {
   }
 
   try {
-    const devices = Object.entries(playwright.devices)
+    const devices = Object.entries(emulatedDevices)
       .filter(([, descriptor]) => descriptor.defaultBrowserType === 'chromium')
       .map(([name]) => name);
     const preferredBrowser = browsers.includes('chrome')

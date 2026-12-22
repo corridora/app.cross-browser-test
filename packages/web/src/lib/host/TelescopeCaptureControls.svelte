@@ -18,11 +18,11 @@
   let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false,
     runCount = $bindable<number | undefined>(), timeout = $bindable<number | undefined>(),
     width = $bindable<number | undefined>(), height = $bindable<number | undefined>(),
-    cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true }: {
+    cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true, frameRateMax = 10 }: {
     draft: TelescopeCaptureDraft; section: 'general' | 'throttling' | 'requests' | 'authentication' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
     runCount?: number; timeout?: number; width?: number; height?: number;
-    cpuThrottle?: number; cpuEmulationAvailable?: boolean;
+    cpuThrottle?: number; cpuEmulationAvailable?: boolean; frameRateMax?: number;
   } = $props();
   const uid = $props.id();
   let excludedHeader = $state('');
@@ -55,6 +55,8 @@
             hint="Off by default. Enable to store request payloads in private results. Bodies can contain sensitive values."/>
           <CheckboxField hintDisplay="tooltip" label="Capture response bodies" bind:checked={draft.captureResponseBodies} {disabled}
             hint="Off by default. Enable to store response content in private results. Bodies can contain sensitive values."/>
+          <CheckboxField hintDisplay="tooltip" label="Visual completeness" bind:checked={draft.visualMetrics} {disabled} hint="Measure recorded visual progress after capture. Final-image stability and sampling determine available metrics."/>
+          <CheckboxField hintDisplay="tooltip" label="Runtime charts" bind:checked={draft.browserTelemetry} {disabled} hint="Capture supported page CPU, bandwidth, main-thread and long-task samples. Scope and unavailable collectors are recorded."/>
           <CheckboxField hintDisplay="tooltip" label="Include Playwright report" bind:checked={draft.includePlaywrightReport} {disabled}
             hint="Off by default. Capture the default Playwright report"/>
           <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>
@@ -64,7 +66,7 @@
         <legend>Timing</legend>
         <div class="run-options">
           <NumberField label="Timeout" bind:value={timeout} min={1} max={120} unit="seconds" required {disabled}/>
-          <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={10} unit="FPS" required {disabled}
+          <NumberField hintDisplay="tooltip" label="Filmstrip frame rate" bind:value={draft.frameRate} min={1} max={frameRateMax} unit="FPS" required {disabled}
             hint="Number of still images extracted per second of recorded video for the filmstrip. 1 FPS means one image per second; 10 FPS means one every 100 milliseconds. Higher values show finer detail and create larger results."/>
         </div>
       </fieldset>
@@ -82,7 +84,7 @@
         <legend>Emulation</legend>
         <div class="emulation-fields">
           <TelescopeCpuOptions bind:value={cpuThrottle} available={cpuEmulationAvailable} max={TELESCOPE_MAX_CPU_THROTTLE} {disabled}/>
-          <SelectField hintDisplay="tooltip" label="Device" bind:value={draft.device} {disabled}
+          <SelectField hintDisplay="tooltip" label="Emulated device" bind:value={draft.device} {disabled}
             options={[{ value: '', label: 'Browser default' }, ...devices.map(device => ({ value: device.name, label: `${device.name} · ${device.width} × ${device.height}` }))]}
             hint={illustrative ? 'Illustrative Playwright profiles. Emulation does not use a physical device.' : 'Installed Playwright profiles. Safari uses WebKit on Linux; emulation does not use a physical device.'}/>
           <SelectField hintDisplay="tooltip" label="Browser Network profile" bind:value={draft.connectionType} {disabled}

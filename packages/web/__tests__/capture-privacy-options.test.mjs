@@ -4,21 +4,21 @@ import { parseTelescopeCaptureOptions as parseHost, TELESCOPE_OPTIONS_VERSION as
 import { parseTelescopeCaptureOptions as parseShared, TELESCOPE_OPTIONS_VERSION as sharedVersion } from '../src/lib/shared/telescope-capture-options.ts';
 import { managedAgentMetadata } from '../src/lib/server/local-controller.ts';
 
-test('both capture contracts advertise the privacy-aware version', () => {
-  assert.equal(hostVersion, 5);
-  assert.equal(sharedVersion, 5);
+test('both capture contracts advertise the diagnostics contract version', () => {
+  assert.equal(hostVersion, 6);
+  assert.equal(sharedVersion, 6);
 });
 
-test('local capability discovery accepts only the privacy-aware contract', async () => {
+test('local capability discovery accepts only the current diagnostics contract', async () => {
   const environment = {
     TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
     TELESCOPE_LOCAL_TOKEN: 'fixture-controller-token-32-chars',
   };
-  for (const optionsVersion of [0, 1, 2, 3, 4, 5, '2', undefined]) {
+  for (const optionsVersion of [0, 1, 2, 3, 4, 5, 6, '2', undefined]) {
     const metadata = await managedAgentMetadata(environment, async () =>
       Response.json({ optionsVersion, agentVersion: '1.2.2', devices: [] }),
     );
-    assert.equal(metadata.optionsVersion, optionsVersion === 5 ? 5 : 0);
+    assert.equal(metadata.optionsVersion, optionsVersion === 6 ? 6 : 0);
   }
 });
 
@@ -41,10 +41,10 @@ test('managed UI discovers public loopback capabilities without controller crede
   }, async (url, options) => {
     assert.equal(String(url), 'http://127.0.0.1:4321/health');
     assert.equal(options.headers, undefined);
-    return Response.json({ lighthouse: true, optionsVersion: 5 });
+    return Response.json({ lighthouse: true, optionsVersion: 6 });
   });
   assert.equal(metadata.lighthouse, true);
-  assert.equal(metadata.optionsVersion, 5);
+  assert.equal(metadata.optionsVersion, 6);
   for (const origin of ['https://example.com', 'http://127.0.0.1:4321/private']) {
     assert.equal((await managedAgentMetadata({ TELESCOPE_LOCAL_CONTROLLER_URL: origin }, async () => {
       assert.fail('Invalid controller origins must not be contacted');

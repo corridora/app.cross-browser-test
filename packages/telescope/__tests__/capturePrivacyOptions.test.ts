@@ -5,8 +5,8 @@ import {
 } from '../src/managedOptions.js';
 
 describe('capture privacy options', () => {
-  test('advertises the trace-report-aware contract version', () => {
-    expect(TELESCOPE_OPTIONS_VERSION).toBe(5);
+  test('advertises the diagnostics contract version', () => {
+    expect(TELESCOPE_OPTIONS_VERSION).toBe(6);
   });
 
   test('requires an explicit boolean opt-in for each body direction', () => {

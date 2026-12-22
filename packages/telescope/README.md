@@ -606,7 +606,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 1`, the installed package
+Managed controller health exposes `optionsVersion: 6`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -644,3 +644,38 @@ after the timed capture and require unauthenticated pages without request
 modifications. Per-step reports are retained as `steps/<id>/lighthouse.json`,
 with all navigation reports retained when one action navigates more than once.
 Scenario steps record their committed destinations for managed step deductions.
+
+
+### Visual progress and runtime diagnostics
+
+Opt into `visualMetrics: true` and `browserTelemetry: true` through the library,
+controller or managed contract. The CLI accepts `--visualMetrics` and
+`--browserTelemetry`; both default to false outside fresh managed UI defaults.
+They produce bounded, manifest-verified `visual-progress.json` and
+`browser-telemetry.json`, with actual sample timestamps, coverage and unavailable
+states. Journey steps retain their own measured media origins and visual artifacts.
+
+Visual processing requires FFmpeg and at least three retained frames. Method
+`rgb-difference-v1` compares 32 × 32 RGB samples with the final recorded image,
+ignores channel differences up to 8, retains greatest observed progress and
+integrates the remaining fraction using preceding samples over actual intervals.
+Only a final three-sample image stable across at least 100 ms permits observed
+99% completion and RGB Speed Index. This definition differs from WPT/Lighthouse
+and must retain its own label. Ambiguous or unsettled images remain unavailable
+or partial; processing never manufactures frames or measurement resolution.
+
+Runtime collection uses 250 ms Chromium CDP task counters and encoded received
+HTTP-data events, plus supported main-document long-task observations installed
+before navigation. CPU is page-main-thread CPU, task busy time is wall-clock
+activity, and neither is whole-browser/host utilization. Firefox/WebKit CDP
+counters remain unsupported. Samples include clock uncertainty, null/reset gaps
+and bounded omitted counts; no page source, task names or request metadata are
+needed in these diagnostic artifacts. Collection is optional and adds overhead.
+
+Managed device catalogs additionally expose four frozen `CBT ... v1` software
+layouts. Emulated captures retain a safe `emulation.json` condition snapshot.
+Android 6×/2× slowdown choices are uncalibrated and host-relative. iPhone choices
+use WebKit layout-only without CPU/network conditioning. Connection profiles
+`conservative-mobile` (9/3 Mbps, 100 ms RTT) and `faster` (20/5 Mbps, 40 ms RTT)
+are distinct from the unchanged legacy profiles. Device descriptors do not
+reproduce physical phone hardware or establish calibrated performance.

@@ -1,3 +1,4 @@
+import type { VisualProgress, BrowserTelemetry, EmulationSnapshot } from "./telescope-diagnostics.ts";
 import type { WebPageTestMetrics } from './telescope-webpagetest.ts';
 import type { TelescopeCustomMetricValue } from './telescope-custom-metrics.ts';
 import type { Har } from '@corridora/waterfall';
@@ -387,6 +388,7 @@ export interface ScenarioManifest {
 }
 
 export interface FilmstripFrame {
+  completeness?: number;
   filename: string;
   ms: number;
   num?: number;
@@ -395,6 +397,9 @@ export interface FilmstripFrame {
 
 /** Captured artifacts, never inferred from summary metrics for real results. */
 export interface ReportArtifacts {
+  visualProgress?: VisualProgress | null;
+  telemetry?: BrowserTelemetry | null;
+  emulation?: EmulationSnapshot | null;
   customMetrics?: TelescopeCustomMetricValue[] | null;
   importedMetrics?: WebPageTestMetrics | null;
   metrics?: MetricsJson | null;
@@ -427,6 +432,9 @@ export interface ReportArtifactSource {
 }
 
 export interface ReportCapture {
+  visualProgress?: VisualProgress | null;
+  telemetry?: BrowserTelemetry | null;
+  emulation?: EmulationSnapshot | null;
   customMetrics?: TelescopeCustomMetricValue[] | null;
   importedMetrics?: WebPageTestMetrics | null;
   metrics: MetricsJson | null;

@@ -335,7 +335,9 @@ function quotaData(value: unknown) {
   if (!jsonObject(value)) return undefined;
   const daily = quotaWindow(value.daily);
   const monthly = quotaWindow(value.monthly);
-  return daily && monthly ? { daily, monthly } : undefined;
+  const maxFrameRate = value.maxFrameRate;
+  if (maxFrameRate !== undefined && (typeof maxFrameRate !== "number" || !Number.isInteger(maxFrameRate) || maxFrameRate < 0 || maxFrameRate > 60)) return undefined;
+  return daily && monthly ? { daily, monthly, ...(maxFrameRate !== undefined ? { maxFrameRate } : {}) } : undefined;
 }
 
 /** Relay fixed managed operations without disclosing the location credential or controller. */

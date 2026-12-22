@@ -30,6 +30,7 @@ test('development API authenticates only its fixture identity and never executes
   assert.equal(wpt.total, 0);
   const native = await fetch(`${origin}/web/api/v1/cbt/tests?source=cbt`).then(response => response.json());
   assert.equal(native.total, 31);
+  assert.ok(native.runs.every(run => !Object.hasOwn(run, 'runNumber')));
   assert.equal((await fetch(`${origin}/web/api/v1/cbt/imports/webpagetest`, { method: 'POST', body: '{}' })).status, 501);
   assert.ok(health.devices.some(device => device.name === 'Desktop Chrome' && device.browser === 'chrome'));
 });

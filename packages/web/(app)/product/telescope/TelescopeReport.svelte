@@ -1,4 +1,5 @@
 <script lang="ts">
+import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics.ts";
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -20,7 +21,7 @@
   import ReportBottlenecks from './report/ReportBottlenecks.svelte';
   import ReportConsole from './report/ReportConsole.svelte';
   import ReportConfiguration from './report/ReportConfiguration.svelte';
-  import { artifactUrl, captureFor, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
+  import { artifactUrl, captureFor, captureOriginEpoch, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
   import { sampleReportArtifacts } from './report/fixtures.ts';
   import type { ReportArtifacts } from './report/types.ts';
   import { bytes, dateTime, downloadFile, milliseconds, reportTabs, statusTone } from './model.ts';
@@ -65,7 +66,7 @@
   const sample = $derived(result.sample === true);
   const blocked = $derived(result.ratingEnabled === true && rating !== 'safe');
   const indexedSummary = $derived(!requestedStep && !result.artifacts?.scenario && !result.artifactSource?.files.includes('scenario.json') ? result.summary : undefined);
-  const needsReportArtifacts = $derived((activeTab !== 'summary' && activeTab !== 'insights') || (activeTab === 'summary' && !indexedSummary));
+  const needsReportArtifacts = $derived((result.artifactSource?.files.includes('emulation.json') || activeTab !== 'summary' && activeTab !== 'insights') || (activeTab === 'summary' && !indexedSummary));
   const showingArtifactFeedback = $derived(needsReportArtifacts && (loading || !!loadError));
   const localArtifacts = $derived(result.artifacts ?? (sample && !result.artifactSource ? sampleReportArtifacts(result) : {}));
   const indexedMedia: ReportArtifacts = $derived.by(() => {
@@ -235,6 +236,7 @@
                       <div><dt>Test ID</dt><dd>{result.id}</dd></div>
                       <div><dt>URL</dt><dd>{#if safeUrl}<a href={safeUrl} target="_blank" rel="noopener noreferrer">{capture.url}</a>{:else}{capture.url}{/if}</dd></div>
                       <div><dt>Viewport</dt><dd>{result.viewport}</dd></div>
+                      <div><dt>Device execution</dt><dd>{capture.emulation ? `Emulated device: ${emulatedDeviceLabel(capture.emulation)} · ${capture.emulation.cpuSlowdown}× host-relative CPU · uncalibrated` : 'Unknown'}</dd></div>
                       <div><dt>Execution location</dt><dd>{location}</dd></div>
                       {#if browserLocal}<div><dt>Result storage</dt><dd><StatusBadge label="Browser only" tone="neutral"/></dd></div>
                       {:else if runtimeResult.storage}<div><dt>Result storage</dt><dd><StatusBadge label={receipt.state} tone={receipt.tone}/></dd></div>{/if}
@@ -257,7 +259,9 @@
                   {#snippet actions()}<ButtonGroup label="Waterfall downloads" compact>{#if capture.downloads.har}<a href={capture.downloads.har} download="pageload.har">Download HAR</a>{:else if capture.har}<button type="button" onclick={() => downloadFile(`${result.id}.har`,JSON.stringify(capture.har,null,2))}>Download HAR</button>{/if}</ButtonGroup>{/snippet}
                   {#if activeTab === 'waterfall'}
                     <HarMediaWaterfall har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
-                    frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename }))}
+                    frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename, completeness: frame.completeness }))}
+                    telemetry={capture.telemetry} originEpochMs={captureOriginEpoch(capture)}
+                    mediaAligned={capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation' || capture.visualProgress?.origin === 'interval'}
                     videoSrc={capture.video} durationMs={capture.step?.durationMs ?? 0} captureKey={`${result.id}:${capture.artifactBase}`}
                     mediaNote={[
                       capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',
