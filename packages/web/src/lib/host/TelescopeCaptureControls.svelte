@@ -95,10 +95,10 @@
     <CheckboxField label="Use endpoint authentication" bind:checked={draft.authEnabled} {disabled}/>
     <p>Username and password will not be stored in configuration or persisted in results. Each HTTP authentication request counts as one run.</p>
     <TextField label="Login endpoint" bind:value={draft.loginEndpoint} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" placeholder="https://example.com/login"/>
-    <div class="fields">
-      <TextField label="Username field/selector" bind:value={draft.usernameField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
+    <div class="authentication-fields">
+      <TextField hintDisplay="tooltip" label="Username field/selector" bind:value={draft.usernameField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
       <TextField label="Username" bind:value={draft.username} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off"/>
-      <TextField label="Password field/selector" bind:value={draft.passwordField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
+      <TextField hintDisplay="tooltip" label="Password field/selector" bind:value={draft.passwordField} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" hint="Form field name submitted to the login endpoint."/>
       <TextField label="Password" type="password" bind:value={draft.password} disabled={disabled || !draft.authEnabled} required={draft.authEnabled} autocomplete="off" revealable/>
     </div>
     <SelectField label="HTTP method" bind:value={draft.loginMethod} disabled={disabled || !draft.authEnabled} options={['POST', 'PUT', 'PATCH', 'DELETE'].map(value => ({ value, label: value }))}/>
@@ -203,10 +203,12 @@
   .chrome-flags { display: grid; gap: var(--space-2); min-width: 0; }
   .header-label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-control); }
   .fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+  .authentication-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: var(--space-4); min-width: 0; }
   .request-fields { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-4); }
   fieldset { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); }
   legend { padding-inline: var(--space-1); color: var(--ink); font-size: var(--font-size-ui); font-weight: 600; }
   .parameter { border-block-end: 1px solid var(--line); padding-block: var(--space-3); }
   button { justify-self: start; }
-  @media (max-width: 650px) { .fields, .viewport-fields { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) { .authentication-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 650px) { .fields, .viewport-fields, .authentication-fields { grid-template-columns: 1fr; } }
 </style>

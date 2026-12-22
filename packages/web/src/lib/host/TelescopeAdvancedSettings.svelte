@@ -77,7 +77,7 @@
 
 <style>
   .advanced-settings { min-width: 0; }
-  .settings { display: grid; gap: var(--space-3); min-width: 0; }
-  .tab-panels, .cx-tab-panel { min-width: 0; }
+  .settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+  .advanced-tabs, .tab-panels, .cx-tab-panel { min-width: 0; }
   .cx-tab-panel:not([hidden]) { display: grid; align-content: start; gap: var(--space-4); }
 </style>
