@@ -1,3 +1,4 @@
+import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "../../../../src/lib/host/telescope-diagnostics.ts";
 import { readWebPageTestMetrics, type WebPageTestMetrics } from '../../../../src/lib/host/telescope-webpagetest.ts';
 import { readTelescopeCustomMetrics } from '../../../../src/lib/host/telescope-custom-metrics.ts';
 import type { Har } from '@corridora/waterfall';
@@ -88,7 +89,9 @@ export function captureFor(result: TelescopeResult, artifacts: ReportArtifacts, 
   const blocked = !!scenarioError;
   const mediaAvailable = !step || step.media?.status === 'available';
   const screenshot = safeArtifactUrl(capture.screenshot);
-  return {
+  const progress = readVisualProgress(capture.visualProgress);
+  const percentages = new Map(progress?.samples.map(sample => [sample.ms, sample.percent]) ?? []);
+  return { visualProgress: blocked ? null : progress, telemetry: blocked ? null : readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation),
     customMetrics: blocked ? null : capture.customMetrics ?? null,
     importedMetrics: blocked ? null : capture.importedMetrics ?? null,
     metrics: blocked ? null : capture.metrics ?? null,
@@ -100,7 +103,7 @@ export function captureFor(result: TelescopeResult, artifacts: ReportArtifacts, 
     screenshot: blocked ? null : screenshot,
     frames: blocked || !mediaAvailable ? [] : (capture.frames ?? []).flatMap(frame => {
       const src = safeArtifactUrl(frame.src ?? frame.filename);
-      return src && Number.isFinite(frame.ms) && frame.ms >= 0 ? [{ ...frame, src }] : [];
+      return src && Number.isFinite(frame.ms) && frame.ms >= 0 ? [{ ...frame, src, completeness: percentages.get(frame.ms) }] : [];
     }).sort((a, b) => a.ms - b.ms),
     video: blocked || !mediaAvailable ? null : safeArtifactUrl(capture.video),
     videoMime: capture.videoMime ?? 'video/webm',
@@ -153,7 +156,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   const step = selectedScenarioStep(scenario, requestedStep);
   const prefix = step ? `${step.artifactBase}/` : '';
   const isHar = (value: unknown) => record(value) && record(value.log) && Array.isArray(value.log.entries);
-  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom] = await Promise.all([
+  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom, visualRaw, telemetryRaw, emulationRaw] = await Promise.all([
     read<MetricsJson>(`${prefix}metrics.json`, record),
     read<Har>(`${prefix}pageload.har`, isHar),
     read<ResourceTiming[]>(`${prefix}resources.json`, value => Array.isArray(value) && value.every(item => record(item) && typeof item.name === 'string' && typeof item.startTime === 'number' && typeof item.duration === 'number')),
@@ -161,6 +164,9 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     step ? read<Har>('pageload.har', isHar) : Promise.resolve(null),
     read<WebPageTestMetrics>('imported-metrics.json', value => !!readWebPageTestMetrics(value)),
     read<unknown>(`${prefix}custom-metrics.json`, value => readTelescopeCustomMetrics(value) !== null),
+    read<unknown>(`${prefix}visual-progress.json`, value => readVisualProgress(value) !== null),
+    read<unknown>('browser-telemetry.json', value => readBrowserTelemetry(value) !== null),
+    read<unknown>('emulation.json', value => readEmulationSnapshot(value) !== null),
   ]);
   const urlFor = (filename: string) => files.has(filename) ? artifactUrl(source.baseUrl, filename) : null;
   const validFrameRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -181,14 +187,16 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     });
   if (!step && frameRate !== null && frames.length < rootFrames.length) warnings.push('Some filmstrip frames have no usable captured frame index and could not be placed on the timeline.');
   const videoPath = step ? step.media?.status === 'available' && step.media.videoPath?.startsWith(prefix) ? step.media.videoPath : null
-    : [...files].find(name => !name.includes('/') && name.endsWith('.webm')) ?? null;
+    : files.has('video.webm') ? 'video.webm' : [...files].find(name => !name.includes('/') && name.endsWith('.webm')) ?? null;
   const selected: ReportArtifacts = {
+    visualProgress: readVisualProgress(visualRaw), telemetry: readBrowserTelemetry(telemetryRaw), emulation: readEmulationSnapshot(emulationRaw),
     importedMetrics, customMetrics: readTelescopeCustomMetrics(custom), metrics, har, resources, console: consoleMessages,
     screenshot: urlFor(`${prefix}screenshot.png`) ?? urlFor(`${prefix}screenshot.jpg`) ?? urlFor(`${prefix}screenshot.jpeg`), frames,
     video: videoPath ? urlFor(videoPath) : null,
     downloads: { har: urlFor(`${prefix}pageload.har`) },
   };
   const root: ReportArtifacts = {
+    telemetry: readBrowserTelemetry(telemetryRaw), emulation: readEmulationSnapshot(emulationRaw),
     ...(step ? {} : selected), config, scenario, warnings, files: [...files],
     har: step ? rootHar : har,
     fullSessionVideo: step && scenario?.video?.path ? urlFor(scenario.video.path) : null,
@@ -197,4 +205,16 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   };
   if (step) root.steps = { [step.id]: selected };
   return projectTelescopeArtifacts(root, isSystemAdmin);
+}
+
+/** Wall-clock origin for mapping session diagnostics to a selected navigation or interaction. */
+export function captureOriginEpoch(capture: ReportCapture): number | null {
+  if (capture.scenario && capture.step && typeof capture.step.startOffsetMs === 'number') {
+    const start = Date.parse(capture.scenario.startedAt);
+    if (Number.isFinite(start)) return start + capture.step.startOffsetMs;
+  }
+  const first = capture.har?.log.entries[0] as { pageref?: string } | undefined;
+  const page = capture.har?.log.pages?.find(page => page.id === first?.pageref) ?? capture.har?.log.pages?.[0];
+  const epoch = Date.parse(page?.startedDateTime ?? '');
+  return Number.isFinite(epoch) ? epoch : null;
 }

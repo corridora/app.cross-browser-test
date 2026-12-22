@@ -108,6 +108,14 @@
     if (!failedFrames.includes(src)) failedFrames = [...failedFrames, src];
   }
 </script>
+{#if capture.visualProgress}
+  <Panel title="Visual completeness">
+    <p>RGB difference v1 · compared with the final recorded image · {capture.visualProgress.status}.</p>
+    {#if capture.visualProgress.status === 'ready'}<p>Recorded visual Speed Index: {capture.visualProgress.speedIndex} ms. Observed 99% progress: {capture.visualProgress.visuallyComplete} ms. This definition is not interchangeable with imported WPT or Lighthouse metrics.</p>
+    {:else}<p>{capture.visualProgress.reason}</p>{/if}
+  </Panel>
+{/if}
+
 
 <div class="media-flow">
   {#if capture.sample}<p class="media-note">These are illustrative sample media artifacts, not a recording of a live browser run.</p>{/if}
@@ -133,7 +141,7 @@
               <figure>
                 {#if failedFrames.includes(frame.src)}<span class="failed-image">Frame unavailable</span>
                 {:else}<img src={frame.src} alt={`${capture.sample ? 'Illustrative sample page' : 'Captured page'} at ${formatTime(frame.ms)}`} loading="eager" onerror={() => failedFrame(frame.src)}/>{/if}
-                <figcaption><strong>{formatTime(frame.ms)}</strong><span class="frame-marks">{#if frame.isFcp}<StatusBadge label="FCP" tone="warning" dot={false}/>{/if}{#if frame.isLcp}<StatusBadge label="LCP" tone="info" dot={false}/>{/if}{#if frame.hasShift}<StatusBadge label="Shift" tone="critical" dot={false}/>{/if}</span></figcaption>
+                <figcaption>{#if typeof frame.completeness === 'number'}<span>{frame.completeness.toFixed(1)}% visual progress</span>{/if}<strong>{formatTime(frame.ms)}</strong><span class="frame-marks">{#if frame.isFcp}<StatusBadge label="FCP" tone="warning" dot={false}/>{/if}{#if frame.isLcp}<StatusBadge label="LCP" tone="info" dot={false}/>{/if}{#if frame.hasShift}<StatusBadge label="Shift" tone="critical" dot={false}/>{/if}</span></figcaption>
               </figure>
             </button>
           {/each}

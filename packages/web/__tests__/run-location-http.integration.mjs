@@ -612,7 +612,7 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       if (url.href === 'http://127.0.0.1:4321/health') {
         const request = new Request(input, options);
         if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 5, devices: [] }));
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 6, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {

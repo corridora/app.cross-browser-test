@@ -142,16 +142,30 @@ refresh every 30 seconds and on focus. An unavailable balance stays unknown;
 the scheduler always enforces the current plan allowance when accepting work.
 
 **Quick settings** is a collapsible panel above Advanced settings, closed
-initially. Expand it to apply a device, CPU slowdown, and
-network profile together: a small phone on Slow 3G with 6× slowdown, a budget
-phone on 3G with 4× slowdown, and iPhone 17 and iPhone 18 Pro on high speed
-(FIOS: 20 Mbps down, 5 Mbps up, 2 ms latency) at normal CPU speed. Profiles choose
-an installed Chromium browser and clear viewport overrides. Missing device
-profiles are disabled. The iPhone 18 Pro option uses an installed iPhone 18 Pro
-profile when available, otherwise it explicitly identifies its iPhone 17 Pro
-approximation. Device emulation and CPU slowdown do not reproduce physical
-phone hardware. Manual changes show Custom; Use browser defaults resets the
-device, viewport, CPU, and connection without changing other test options.
+initially. A new compatible managed form selects the versioned lower-powered
+Android software layout with 6× host-relative CPU, a distinct conservative
+9 Mbps down / 3 Mbps up / 100 ms RTT connection and `min(10, plan allowance)` FPS.
+Anonymous tests allow 1 FPS, Free/Personal 4, Pro 10, Business 20 and Enterprise
+its configured allowance up to 60 (missing configuration falls back to 4).
+Server admission enforces cadence before reserving test steps and rejects an
+estimated inventory above 1,800 frames; temporary step offers do not change FPS.
+
+Four quick selects cover lower-powered and flagship Android/iPhone layouts.
+Android 6×/2× multipliers are explicitly uncalibrated; selecting an Android keeps
+the chosen connection. iPhone choices use actual WebKit layout-only mode and
+clear unsupported CPU/network controls. No physical A24/iPhone performance is
+claimed. Faster/unthrottled connections, desktop layout and browser reset remain
+independent choices; manual changes show Custom. Saved tests and omitted API/CLI
+options retain compatible defaults. A visible summary survives panel collapse.
+
+New managed forms on contract v6 enable Visual completeness and Runtime charts;
+bodies, Playwright report and debug logging stay off. Both report hosts consume
+bounded, authorized visual/runtime/emulation artifacts. Filmstrip percentages
+and separately labeled RGB Speed Index require measured frames and a stable
+recorded final image. CPU is page-main-thread CPU, bandwidth is encoded target
+HTTP data, and counter/long-task support is browser-dependent. Unknown alignment
+and missing/reset samples are explicit. Generic indexed Speed Index remains null
+rather than mixing this RGB method with WPT/Lighthouse definitions.
 
 The shared design-system controls put Lighthouse, repeat view, and public sharing
 in an **Extra** fieldset below the URL, with their descriptions available through
@@ -165,7 +179,7 @@ scores and findings in Insights. Authentication, custom device profiles, custom
 browser flags, and request modifications cannot be combined with this audit mode;
 the form explains incompatible settings before submission. Locations without the
 capability keep the option disabled with an availability explanation.
-Throttling groups CPU slowdown, Device, and Browser Network profile in an **Emulation** fieldset. The
+Throttling groups CPU slowdown, Emulated device, and Browser Network profile in an **Emulation** fieldset. The
 charge panel totals repetitions, repeat views, and Lighthouse audits before
 submission. It sits below the setup options with **Run test** in its header.
 Advanced settings use a

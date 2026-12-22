@@ -156,7 +156,7 @@ function expectedArtifact(filename: string): boolean {
   )
     return false;
   if (
-    /^(config|metrics|resources|console|result|identity|scenario|lighthouse)\.json$/.test(
+    /^(config|metrics|resources|console|result|identity|scenario|lighthouse|browser-telemetry|visual-progress|emulation)\.json$/.test(
       filename,
     )
   )
@@ -174,7 +174,7 @@ function expectedArtifact(filename: string): boolean {
   if (/^[^/]+\.webm$/.test(filename)) return true;
   if (/^filmstrip\/[^/]+\.(jpg|png)$/.test(filename)) return true;
   if (/^baseline\/[a-zA-Z0-9_./-]+\.json$/.test(filename)) return true;
-  return /^steps\/\d{4}\/((metrics|resources|console|lighthouse)\.json|pageload\.har|screenshot\.png|index\.html|video\.webm|filmstrip\/[^/]+\.(jpg|png))$/.test(
+  return /^steps\/\d{4}\/((metrics|resources|console|lighthouse|visual-progress)\.json|pageload\.har|screenshot\.png|index\.html|video\.webm|filmstrip\/[^/]+\.(jpg|png))$/.test(
     filename,
   );
 }

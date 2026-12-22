@@ -1,5 +1,5 @@
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 5;
+export const TELESCOPE_OPTIONS_VERSION = 6;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -9,6 +9,8 @@ export const TELESCOPE_CONNECTIONS = [
   "3gslow",
   "2g",
   "fios",
+  "conservative-mobile",
+  "faster",
 ] as const;
 export interface TelescopeDeviceProfile {
   name: string;
@@ -53,6 +55,8 @@ export interface TelescopeCaptureOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  browserTelemetry?: boolean;
+  visualMetrics?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -79,6 +83,8 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   "captureRequestBodies",
   "captureResponseBodies",
   "includePlaywrightReport",
+  "browserTelemetry",
+  "visualMetrics",
   "cookies",
   "flags",
   "blockDomains",
@@ -378,7 +384,9 @@ export function parseTelescopeCaptureOptions(
       key === "disableJS" ||
       key === "captureRequestBodies" ||
       key === "captureResponseBodies" ||
-      key === "includePlaywrightReport"
+      key === "includePlaywrightReport" ||
+      key === "browserTelemetry" ||
+      key === "visualMetrics"
     ) {
       if (typeof value !== "boolean") fail(`${key} must be true or false.`);
       if (value) result[key] = true;

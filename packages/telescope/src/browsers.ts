@@ -303,6 +303,7 @@ class BrowserConfig {
 
     // collect device info and insert device emulation settings into browser config
     if (options.device) {
+      if (options.device.screen) browserConfig.screen = { ...options.device.screen };
       browserConfig.userAgent = options.device.userAgent;
       browserConfig.deviceScaleFactor = options.device.deviceScaleFactor;
       browserConfig.isMobile = options.device.isMobile;

@@ -1,3 +1,4 @@
+import { writeVisualProgress } from './visualMetrics.js';
 import { redactSensitiveHeaderValues } from './capturePrivacy.js';
 import crypto from 'crypto';
 import {
@@ -821,6 +822,12 @@ export async function executeScript(
           };
       }
       for (const capture of captures.values()) {
+        if (runner.options.visualMetrics) {
+          const directory = path.join(runner.paths.results, capture.result.artifactBase);
+          await writeVisualProgress(directory, (capture.result.media?.frames ?? []).map(frame => ({
+            ms: frame.ms, filename: path.relative(directory, path.join(runner.paths.results, frame.path)),
+          })), capture.result.kind === 'navigation' ? 'navigation' : 'interval', capture.result.media?.alignment?.uncertaintyMs);
+        }
         const diagnostics = capture.metrics?.capture;
         if (diagnostics && typeof diagnostics === 'object') {
           Object.assign(diagnostics, {

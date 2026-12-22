@@ -1,6 +1,8 @@
 <script lang="ts">
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
   import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
+  import SelectField from '@corridora/design-system/components/SelectField.svelte';
+  import { MOBILE_TEST_PRESETS } from '@corridora/design-system/mobile-presets';
   import type { TelescopeDeviceProfile } from './telescope-capture-options.ts';
   import type { TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   import { supportsTelescopeCpuThrottle } from '../shared/telescope-run-options.ts';
@@ -17,28 +19,21 @@
     disabled?: boolean;
   } = $props();
 
-  const definitions = [
-    { id: 'small-slow', label: 'Small phone · poor connection', devices: ['iPhone SE'], cpu: 6,
-      network: '3gslow', detail: '6× CPU slowdown · Slow 3G · 400 Kbps · 200 ms latency' },
-    { id: 'budget-slow', label: 'Budget phone · slow connection', devices: ['Galaxy S5'], cpu: 4,
-      network: '3g', detail: '4× CPU slowdown · 3G · 1.6 Mbps down · 150 ms latency' },
-    { id: 'iphone-17-fast', label: 'iPhone 17 · high speed', devices: ['iPhone 17'], cpu: 1,
-      network: 'fios', detail: 'Normal CPU speed · 20 Mbps down / 5 Mbps up · 2 ms latency' },
-    { id: 'iphone-18-fast', label: 'iPhone 18 Pro · high speed', devices: ['iPhone 18 Pro', 'iPhone 17 Pro'], cpu: 1,
-      network: 'fios', detail: 'Normal CPU speed · 20 Mbps down / 5 Mbps up · 2 ms latency' },
-  ];
-  const chromium = $derived(browsers.find(option => option.value === browser && supportsTelescopeCpuThrottle(option.value))
-    ?? browsers.find(option => supportsTelescopeCpuThrottle(option.value)));
+  const definitions = MOBILE_TEST_PRESETS;
+  function compatibleBrowser(engine: string) {
+    return browsers.find(option => option.value === browser && (engine === 'webkit' ? option.value === 'safari' : supportsTelescopeCpuThrottle(option.value)))
+      ?? browsers.find(option => engine === 'webkit' ? option.value === 'safari' : supportsTelescopeCpuThrottle(option.value));
+  }
   const profiles = $derived(definitions.map(profile => ({ ...profile,
     device: profile.devices.map(name => devices.find(device => device.name === name)).find(Boolean),
   })));
-  let selectedId = $state('');
+  let selectedId = $state('android-lower-v1');
   let expanded = $state(false);
   const defaults = $derived(!draft.device && !draft.connectionType && width === undefined && height === undefined && (cpuThrottle ?? 1) === 1);
   const selected = $derived(profiles.find(profile => profile.id === selectedId && profile.device
-    && draft.device === profile.device.name && draft.connectionType === profile.network
+    && draft.device === profile.device.name && draft.connectionType === (profile.engine === 'webkit' ? '' : 'conservative-mobile')
     && width === undefined && height === undefined && cpuThrottle === profile.cpu
-    && supportsTelescopeCpuThrottle(browser)));
+    && (profile.engine === 'webkit' ? browser === 'safari' : supportsTelescopeCpuThrottle(browser))));
 
   function apply(id: string) {
     if (disabled) return;
@@ -52,10 +47,11 @@
       return;
     }
     const profile = profiles.find(profile => profile.id === id);
-    if (!profile?.device || !chromium) return;
-    browser = chromium.value;
+    const compatible = profile ? compatibleBrowser(profile.engine) : null;
+    if (!profile?.device || !compatible) return;
+    browser = compatible.value;
     draft.device = profile.device.name;
-    draft.connectionType = profile.network;
+    if (profile.engine === 'webkit') draft.connectionType = ''; // Explicit layout-only mode has no performance conditioning.
     // Clear independent viewport overrides so the selected device supplies both dimensions.
     width = undefined;
     height = undefined;
@@ -66,12 +62,12 @@
 
 <SubPanel title="Quick settings" collapsible bind:expanded>
 <div class="quick-settings" role="group" aria-label="Quick settings">
-  <p>Choose a device and connection together, then fine-tune in Advanced settings. Profiles use a Chromium browser for CPU and network emulation.</p>
+  <p>Choose an emulated device. Android presets keep your selected network; CPU slowdown is host-relative and uncalibrated. iPhone choices explicitly use WebKit layout-only mode without CPU/network conditioning.</p>
   <div class="profiles">
     {#each profiles as profile (profile.id)}
       <div class="profile">
         <ButtonGroup label={profile.label} align="start" compact>
-          <button type="button" disabled={disabled || !chromium || !profile.device}
+          <button type="button" disabled={disabled || !compatibleBrowser(profile.engine) || !profile.device}
             aria-pressed={selected?.id === profile.id} onclick={() => apply(profile.id)}>{profile.label}</button>
         </ButtonGroup>
         <p>{#if profile.device}{profile.device.width} × {profile.device.height} · {/if}{profile.detail}</p>
@@ -80,14 +76,22 @@
       </div>
     {/each}
   </div>
-  {#if !chromium}<p>These profiles require a Chromium browser installed at this location.</p>{/if}
+  <SelectField label="Connection" bind:value={draft.connectionType} disabled={disabled || browser === 'safari'}
+    options={[{ value: 'conservative-mobile', label: 'Conservative mobile · 9/3 Mbps · 100 ms RTT' },
+      { value: 'faster', label: 'Faster connection · 20/5 Mbps · 40 ms RTT' }, { value: '', label: 'Unthrottled · diagnostic' },
+      ...(!['conservative-mobile', 'faster', ''].includes(draft.connectionType) ? [{ value: draft.connectionType, label: `Custom · ${draft.connectionType}` }] : [])]}/>
+  <p>Switching to an iPhone layout clears unsupported CPU/network settings. These modes do not reproduce physical iPhone performance.</p>
   <div class="current-settings">
-    <p role="status">Current settings: {selected?.label ?? (defaults ? 'Browser defaults' : 'Custom')}</p>
+    <p role="status">Current settings: {selected?.label ?? (defaults ? 'Browser defaults' : selectedId ? `Custom — based on ${definitions.find(profile => profile.id === selectedId)?.label ?? 'selected profile'}` : 'Custom')}</p>
     <ButtonGroup label="Reset quick settings" align="start" compact>
+      <button type="button" disabled={disabled || !compatibleBrowser('chromium')} onclick={() => {
+        const compatible = compatibleBrowser('chromium'); if (!compatible) return;
+        browser = compatible.value; draft.device = ''; width = 1366; height = 768; cpuThrottle = 1; selectedId = '';
+      }}>Desktop layout</button>
       <button type="button" {disabled} onclick={() => apply('')}>Use browser defaults</button>
     </ButtonGroup>
   </div>
-  <p>Device profiles emulate a mobile browser; CPU slowdown is relative to the test machine. High speed uses the FIOS network profile.</p>
+  <p>Emulated device profiles configure a desktop browser. They do not reproduce a phone’s CPU, GPU, memory, thermals, operating system or radio.</p>
 </div>
 </SubPanel>
 

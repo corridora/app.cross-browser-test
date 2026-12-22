@@ -11,6 +11,8 @@ export const DEFAULT_OPTIONS: DefaultOptions = {
   captureRequestBodies: false,
   captureResponseBodies: false,
   includePlaywrightReport: false,
+  browserTelemetry: false,
+  visualMetrics: false,
   sensitiveHeaders: [],
   // Run Baseline compatibility analysis
   baseline: false,

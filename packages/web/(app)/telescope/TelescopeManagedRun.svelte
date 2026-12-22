@@ -56,7 +56,7 @@
     repeatView?: boolean;
   };
   type QuotaWindow = { limit: string | null; used: number; resetsAt: string };
-  type Quota = { daily: QuotaWindow; monthly: QuotaWindow };
+  type Quota = { daily: QuotaWindow; monthly: QuotaWindow; maxFrameRate?: number };
   type RunResponse = { run: Run; runs?: Run[]; quota?: Quota };
 
   class RunRequestError extends Error {
@@ -85,6 +85,8 @@
   let name = $state('');
   let browser = $state<string>('chrome');
   let captureDraft = $state(createTelescopeCaptureDraft());
+  let quota = $state<Quota>();
+  const frameRateMax = $derived(Math.max(1, Math.min(60, quota?.maxFrameRate ?? 1)));
   const agent = $derived(page.data.managedAgent);
   const effectiveBrowser = $derived(browser);
   const extended = $derived(parseTelescopeCaptureDraft(captureDraft, effectiveBrowser));
@@ -111,6 +113,7 @@
   const cpuSettings = $derived(parseTelescopeCaptureSettings({ cpuThrottle: cpuEmulationAvailable ? cpuThrottle : undefined }, effectiveBrowser));
   const captureSettingsError = $derived(!viewportSettings
     ? `Enter viewport dimensions as whole numbers from 1 to ${TELESCOPE_MAX_VIEWPORT_DIMENSION} pixels.`
+    : (captureDraft.frameRate ?? 1) > frameRateMax ? `Your workspace allows up to ${frameRateMax} FPS.`
     : !cpuSettings ? `Enter a CPU slowdown from 1× to ${TELESCOPE_MAX_CPU_THROTTLE}×.` : '');
   let validScript = $state<TelescopeScriptStep[] | null>([]);
   const validCount = $derived(runCount !== undefined && Number.isInteger(runCount) && runCount >= 1 && runCount <= TELESCOPE_MAX_RUN_COUNT);
@@ -118,10 +121,22 @@
   let run = $state<Run>();
   let groupedRuns = $state<Run[]>([]);
   let error = $state('');
-  let quota = $state<Quota>();
   let quotaLoading = $state(true);
   let quotaError = $state('');
   let quotaVersion = $state(0);
+  let defaultsInitialized = $state(false);
+  $effect(() => {
+    if (defaultsInitialized || !quota || id) return;
+    defaultsInitialized = true;
+    captureDraft.frameRate = Math.min(10, frameRateMax);
+    if ((agent.optionsVersion ?? 0) >= 6) {
+      captureDraft.browserTelemetry = true; captureDraft.visualMetrics = true;
+      const device = agent.devices.find((profile: { name: string }) => profile.name === 'CBT Android lower v1');
+      if (device && supportsTelescopeCpuThrottle(browser)) {
+        captureDraft.device = device.name; captureDraft.connectionType = 'conservative-mobile'; cpuThrottle = 6;
+      }
+    } else { captureDraft.browserTelemetry = false; captureDraft.visualMetrics = false; }
+  });
   let retryAt = $state<Date>();
   let loading = $state(true);
   let busy = $state(false);
@@ -342,6 +357,7 @@
           <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
           <TextField label="Test name" bind:value={name} maxlength={120} placeholder="Optional" disabled={busy}/>
         </div>
+        <p class="preset-summary">{captureDraft.device ? `Emulated device: ${captureDraft.device} · ${cpuThrottle ?? 1}× host-relative CPU (uncalibrated)` : 'Browser layout defaults'} · {captureDraft.connectionType === 'conservative-mobile' ? '9 Mbps down / 3 Mbps up · 100 ms RTT' : captureDraft.connectionType || 'No network throttling'} · {captureDraft.frameRate} FPS</p>
         <TelescopeQuickSettings bind:draft={captureDraft} bind:browser bind:width bind:height bind:cpuThrottle
           devices={agent.devices} {browsers} disabled={busy}/>
         <TelescopeRunChecks bind:lighthouse bind:lighthouseMode bind:repeatView bind:publicResult disabled={busy} sharingDisabled={anonymous} {lighthouseAvailable}/>
@@ -358,7 +374,7 @@
           </ButtonGroup>
         </div>
         <TelescopeAdvancedSettings>
-          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout disabled={busy}/>{/snippet}
+          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
           {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy}/>{/snippet}

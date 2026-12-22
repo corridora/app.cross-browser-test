@@ -164,6 +164,8 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     captureRequestBodies: options.captureRequestBodies,
     captureResponseBodies: options.captureResponseBodies,
     includePlaywrightReport: options.includePlaywrightReport,
+    browserTelemetry: options.browserTelemetry,
+    visualMetrics: options.visualMetrics,
   });
   assertSensitiveAuthorizationUrl({
     url: options.url,
@@ -192,6 +194,8 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     includePlaywrightReport:
       measurements.includePlaywrightReport ??
       DEFAULT_OPTIONS.includePlaywrightReport,
+    browserTelemetry: measurements.browserTelemetry ?? DEFAULT_OPTIONS.browserTelemetry,
+    visualMetrics: measurements.visualMetrics ?? DEFAULT_OPTIONS.visualMetrics,
     baseline: options.baseline ?? DEFAULT_OPTIONS.baseline,
   };
   if (
@@ -247,6 +251,8 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     config.browser || 'chrome',
     config,
   );
+
+  if ((config.cpuThrottle ?? 1) > 1 && browserConfig.engine !== 'chromium') throw new Error('CPU slowdown requires a Chromium browser.');
 
   if (config.debug) {
     process.env.DEBUG_MODE = 'true';
@@ -450,6 +456,16 @@ export default function browserAgent(): void {
           SensitiveHeadersSchema,
         ),
       ),
+    )
+    .option(
+      '--browserTelemetry',
+      'Capture browser identity and available runtime diagnostics.',
+      DEFAULT_OPTIONS.browserTelemetry,
+    )
+    .option(
+      '--visualMetrics',
+      'Measure visual progress from the recorded filmstrip',
+      DEFAULT_OPTIONS.visualMetrics,
     )
     .option(
       '--includePlaywrightReport',

@@ -6,7 +6,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { chromium, devices } from 'playwright';
+import { chromium } from 'playwright';
 import { DEVELOPMENT_REPORT, DEVELOPMENT_JOURNEY } from '../scripts/dev-fixtures.mjs';
 
 async function runLauncher(port) {
@@ -98,6 +98,7 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.equal(await requestBodies.isChecked(), false);
   assert.equal(await responseBodies.isChecked(), true);
   await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+  assert.deepEqual(await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(field => ({ name: field.getAttribute('aria-label') || field.getAttribute('name') || field.id, message: field.validationMessage })))), []);
   const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
   await page.getByRole('button', { name: 'Run test', exact: true }).click();
   const response = await submission;
@@ -131,7 +132,7 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
   assert.equal(await quickToggle.getAttribute('aria-expanded'), 'false');
   await quickToggle.click();
   const quick = page.getByRole('group', { name: 'Quick settings', exact: true });
-  await quick.getByText('Current settings: Browser defaults', { exact: true }).waitFor();
+  await quick.getByText('Current settings: Emulated Android · Lower powered', { exact: true }).waitFor();
   await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/');
   await page.getByRole('textbox', { name: 'Test name', exact: true }).fill('Mobile checkout');
   await page.getByRole('checkbox', { name: 'Repeat view', exact: true }).check();
@@ -139,7 +140,7 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
   await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
   await page.getByRole('spinbutton', { name: 'Width', exact: true }).fill('1440');
   await page.getByRole('spinbutton', { name: 'Height', exact: true }).fill('900');
-  await quick.getByText('Current settings: Custom', { exact: true }).waitFor();
+  await quick.getByText(/^Current settings: Custom/).waitFor();
   const browserPicker = page.getByRole('combobox', { name: 'Browser', exact: true });
   await browserPicker.fill('Firefox');
   await browserPicker.press('ArrowDown');
@@ -153,11 +154,11 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
     await page.getByText('Local development uses fixture data. Browser tests are not executed or submitted to production.', { exact: true }).waitFor();
     return submitted.request().postDataJSON();
   }
-  for (const [label, device, cpuThrottle, connectionType] of [
-    ['Small phone · poor connection', 'iPhone SE', 6, '3gslow'],
-    ['Budget phone · slow connection', 'Galaxy S5', 4, '3g'],
-    ['iPhone 17 · high speed', 'iPhone 17', undefined, 'fios'],
-    ['iPhone 18 Pro · high speed', devices['iPhone 18 Pro'] ? 'iPhone 18 Pro' : 'iPhone 17 Pro', undefined, 'fios'],
+  for (const [label, device, cpuThrottle, connectionType, expectedBrowser] of [
+    ['Emulated Android · Lower powered', 'CBT Android lower v1', 6, 'conservative-mobile', 'chromium'],
+    ['Emulated Android · Flagship', 'CBT Android flagship v1', 2, 'conservative-mobile', 'chromium'],
+    ['Emulated iPhone · Lower powered · Layout only', 'CBT iPhone lower v1', undefined, undefined, 'safari'],
+    ['Emulated iPhone · Flagship · Layout only', 'CBT iPhone flagship v1', undefined, undefined, 'safari'],
   ]) {
     await quick.getByRole('button', { name: label, exact: true }).click();
     assert.equal(await quick.getByRole('button', { name: label, exact: true }).getAttribute('aria-pressed'), 'true');
@@ -169,17 +170,17 @@ test('quick settings submit emulation profiles, clear overrides, and preserve ot
     assert.equal(submitted.connectionType, connectionType);
     assert.equal(submitted.width, undefined);
     assert.equal(submitted.height, undefined);
-    assert.equal(submitted.browser, 'chromium');
+    assert.equal(submitted.browser, expectedBrowser);
     assert.equal(submitted.name, 'Mobile checkout');
     assert.equal(submitted.repeatView, true);
   }
   await page.getByRole('button', { name: 'Collapse Quick settings', exact: true }).click();
   assert.equal(await quick.isVisible(), false);
   await page.getByRole('button', { name: 'Expand Quick settings', exact: true }).press('Enter');
-  await quick.getByText('Current settings: iPhone 18 Pro · high speed', { exact: true }).waitFor();
-  if (!devices['iPhone 18 Pro']) await quick.getByText('Approximation using iPhone 17 Pro emulation.', { exact: true }).waitFor();
-  await page.getByRole('spinbutton', { name: 'CPU slowdown', exact: true }).fill('2');
-  await quick.getByText('Current settings: Custom', { exact: true }).waitFor();
+  await quick.getByText('Current settings: Emulated iPhone · Flagship · Layout only', { exact: true }).waitFor();
+  await quick.getByRole('button', { name: 'Emulated Android · Lower powered', exact: true }).click();
+  await page.getByRole('spinbutton', { name: 'CPU slowdown', exact: true }).fill('3');
+  await quick.getByText(/^Current settings: Custom/).waitFor();
   await quick.getByRole('button', { name: 'Use browser defaults', exact: true }).click();
   const reset = await submit();
   for (const key of ['device', 'cpuThrottle', 'connectionType', 'width', 'height']) assert.equal(reset[key], undefined);
@@ -263,6 +264,7 @@ test('Chrome flag combobox adds removable pills, replaces singleton values, and 
   await page.getByRole('tab', { name: 'General', exact: true }).click();
   await page.getByRole('tab', { name: 'Browser', exact: true }).click();
   assert.equal(await pills.getByRole('listitem').count(), 2);
+  assert.deepEqual(await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(field => ({ name: field.getAttribute('aria-label') || field.getAttribute('name') || field.id, message: field.validationMessage })))), []);
   const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
   await page.getByRole('button', { name: 'Run test', exact: true }).click();
   const response = await submission;
@@ -332,6 +334,10 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   const runSettings = runsPanel.getByRole('group', { name: 'Runs', exact: true });
   const capture = runsPanel.getByRole('group', { name: 'Capture', exact: true });
   const timing = runsPanel.getByRole('group', { name: 'Timing', exact: true });
+  assert.equal(await timing.getByRole('spinbutton', { name: 'Filmstrip frame rate', exact: true }).inputValue(), '10');
+  assert.equal(await timing.getByRole('spinbutton', { name: 'Filmstrip frame rate', exact: true }).getAttribute('max'), '10');
+  assert.equal(await capture.getByRole('checkbox', { name: 'Visual completeness', exact: true }).isChecked(), true);
+  assert.equal(await capture.getByRole('checkbox', { name: 'Runtime charts', exact: true }).isChecked(), true);
   const runCount = runSettings.getByRole('spinbutton', { name: 'Number of runs', exact: true });
   await runCount.fill('');
   assert.equal(await runCount.inputValue(), '');
@@ -359,7 +365,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await throttlingPanel.getByRole('spinbutton', { name: 'Width', exact: true }).fill('1280');
   await throttlingPanel.getByRole('spinbutton', { name: 'Height', exact: true }).fill('720');
   await throttlingPanel.getByRole('spinbutton', { name: 'CPU slowdown', exact: true }).fill('2.5');
-  await throttlingPanel.getByRole('combobox', { name: 'Device', exact: true }).fill('Desktop Chrome');
+  await throttlingPanel.getByRole('combobox', { name: 'Emulated device', exact: true }).fill('Desktop Chrome');
   await page.getByRole('option', { name: /^Desktop Chrome ·/ }).click();
   const viewportBounds = await throttlingFieldsets.nth(0).boundingBox();
   const emulationBounds = await throttlingFieldsets.nth(1).boundingBox();
@@ -392,6 +398,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   if (process.env.CBT_DEV_SCREENSHOT_DIR)
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'run-mobile.png') });
+  assert.deepEqual(await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(field => ({ name: field.getAttribute('aria-label') || field.getAttribute('name') || field.id, message: field.validationMessage })))), []);
   const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
   await page.getByRole('button', { name: 'Run test', exact: true }).click();
   const submissionResponse = await submission;
@@ -414,9 +421,12 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.waitForLoadState('networkidle');
   await page.setViewportSize({ width: 1280, height: 900 });
   const completed = page.getByRole('tabpanel', { name: 'Completed', exact: true });
-  await completed.getByRole('table').waitFor();
-  assert.equal(await completed.getByRole('row').count(), 26);
   const layout = completed.getByRole('group', { name: 'Results layout', exact: true });
+  await layout.getByRole('button', { name: 'List', exact: true }).click();
+  try { await completed.getByRole('table').waitFor({ timeout: 5000 }); } catch (error) {
+    assert.fail(JSON.stringify({ pageErrors: errors, content: (await completed.innerText()).slice(0, 2500), tables: await completed.getByRole('table').count(), message: error.message }));
+  }
+  assert.equal(await completed.getByRole('row').count(), 26);
   await layout.getByRole('button', { name: 'Grid', exact: true }).click();
   const grid = completed.getByRole('list', { name: 'Completed test results', exact: true });
   await grid.waitFor();
@@ -572,6 +582,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.getByText('111 observed bytes · 1/1 requests with transfer sizes.', { exact: true }).waitFor();
   let releaseRepeat;
   const repeatGate = new Promise(resolve => { releaseRepeat = resolve; });
+  t.after(() => releaseRepeat());
   await page.route(`**/${DEVELOPMENT_JOURNEY}/artifacts/steps/0002/metrics.json`, async route => { await repeatGate; await route.continue(); });
   await journey.getByRole('link', { name: '2. Repeat view', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('step') === '0002');
@@ -606,7 +617,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   assert.deepEqual(demoSignIns, [], 'The existing developer account should not sign in again to view the demo.');
   assert.equal((await page.goto(`${origin}/cbt/planned-features`)).status(), 200);
   const wptFeature = page.getByRole('region', { name: 'Import WPT results', exact: true });
-  await wptFeature.getByText('In development', { exact: true }).waitFor();
+  await wptFeature.getByText('Planned', { exact: true }).waitFor();
   const upvote = wptFeature.getByRole('button', { name: 'Upvote Import WPT results', exact: true });
   await upvote.click();
   await page.waitForFunction(() => document.querySelector('[aria-label="Upvote Import WPT results"]')?.getAttribute('aria-pressed') === 'true');

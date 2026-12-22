@@ -1,5 +1,10 @@
 import { createServer } from 'node:https';
-import { devices } from 'playwright';
+import { devices as installedDevices } from 'playwright';
+const devices = { ...installedDevices };
+for (const [name, reference, width, height] of [
+  ['CBT Android lower v1', 'Galaxy S24', 360, 780], ['CBT Android flagship v1', 'Galaxy S24', 360, 780],
+  ['CBT iPhone lower v1', 'iPhone SE (3rd gen)', 375, 667], ['CBT iPhone flagship v1', 'iPhone 17 Pro', 402, 681],
+]) if (installedDevices[reference]) devices[name] = { ...installedDevices[reference], viewport: { width, height } };
 import { randomUUID } from 'node:crypto';
 
 export const DEVELOPMENT_SESSION = 'cbt-local-development';
@@ -25,7 +30,7 @@ export function developmentApi(request, response) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (path === '/health') return json({ status: 'ready', optionsVersion: 5, lighthouse: true, devices: profiles });
+  if (path === '/health') return json({ status: 'ready', optionsVersion: 6, lighthouse: true, devices: profiles });
   if (path === '/web/api/v1/auth/me') {
     if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`))
       return json({ error: 'Sign in to continue.' }, 401);
@@ -71,7 +76,7 @@ export function developmentApi(request, response) {
   }
   if (path === '/web/api/v1/cbt/quota') {
     const now = new Date();
-    return json({ quota: {
+    return json({ quota: { maxFrameRate: 10,
       daily: { limit: '100', used: 0, resetsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString() },
       monthly: { limit: '1000', used: 0, resetsAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString() },
     } });
@@ -146,7 +151,7 @@ export function developmentApi(request, response) {
           id: kind === 'tests' ? `${capturedAt.slice(0, 10).replaceAll('-', '_')}_12_00_00_${uuid}` : uuid,
           name: 'Name-only needle', url: `https://${index < 26 ? 'target' : 'another'}.example/case/${index + 1}`,
           browser: index % 2 ? 'chrome' : 'chromium', location: 'Local development', locationSlug: 'local',
-          createdAt: capturedAt, capturedAt, finishedAt: capturedAt, runNumber: null,
+          createdAt: capturedAt, capturedAt, finishedAt: capturedAt, runNumber: kind === 'tests' ? undefined : null,
           status: kind === 'tests' ? 'completed' : kind === 'run-history' ? index === 30 ? 'cancelled' : 'failed' : 'scheduled',
           cancelRequested: false, sample: true,
         };

@@ -198,7 +198,8 @@ function colorAt(buffer: Buffer, frame: number): number {
   return colors.every(color => color === colors[0]) ? colors[0] : -1;
 }
 
-async function locateCalibration(
+/** Map retained video timestamps to the measured pre-navigation color sequence. */
+export async function locateCalibration(
   videoPath: string,
   calibration: StepMediaCalibration,
 ): Promise<VideoAlignment> {

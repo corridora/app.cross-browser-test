@@ -10,7 +10,7 @@ import { parseUnknown } from './validation.js';
 import { StringArraySchema } from './schemas.js';
 
 import { DEFAULT_OPTIONS } from './defaultOptions.js';
-import { devices } from 'playwright';
+import { emulatedDevices as devices } from './emulatedDevices.js';
 
 /**
  * Maps a Playwright engine name to the corresponding Telescope BrowserName.
@@ -46,6 +46,8 @@ export function normalizeCLIConfig(options: CLIOptions): LaunchOptions {
   const config: LaunchOptions = {
     url: options.url,
     resultsDir: options.resultsDir ?? DEFAULT_OPTIONS.resultsDir,
+    browserTelemetry: options.browserTelemetry ?? DEFAULT_OPTIONS.browserTelemetry,
+    visualMetrics: options.visualMetrics ?? DEFAULT_OPTIONS.visualMetrics,
     includePlaywrightReport:
       options.includePlaywrightReport ??
       DEFAULT_OPTIONS.includePlaywrightReport,

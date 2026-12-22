@@ -102,6 +102,7 @@ test("a managed location requires an account even with stale guest configuration
 
 test("quota reads keep credentials private, forward workspace scope and reject malformed upstream balances", async () => {
   const quota = {
+    maxFrameRate: 10,
     daily: { limit: "100", used: 12, resetsAt: "2026-12-04T00:00:00Z" },
     monthly: { limit: null, used: 110, resetsAt: "2027-01-01T00:00:00Z" },
   };
@@ -130,6 +131,10 @@ test("quota reads keep credentials private, forward workspace scope and reject m
     Response.json({ quota: { ...quota, daily: { ...quota.daily, used: -1 } } }),
   );
   assert.equal(malformed.status, 503);
+  for (const maxFrameRate of ['10', -1, 61, 2.5]) {
+    const invalid = await relayManagedRun(request, "quota", managed, signedSession, async () => Response.json({ quota: { ...quota, maxFrameRate } }));
+    assert.equal(invalid.status, 503);
+  }
   assert.equal(
     (
       await relayManagedRun(

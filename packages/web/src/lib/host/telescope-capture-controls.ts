@@ -58,7 +58,7 @@ export function removeTelescopeChromeFlag(current: string, choice: string): stri
 export interface TelescopeCaptureDraft {
   device: string; connectionType: string; frameRate: number | undefined; debug: boolean; disableJS: boolean;
   headers: DestinationHeaderRow[]; cookies: string; flags: string; blockDomains: string; block: string; delay: string;
-  captureRequestBodies: boolean; captureResponseBodies: boolean; includePlaywrightReport: boolean;
+  captureRequestBodies: boolean; captureResponseBodies: boolean; includePlaywrightReport: boolean; browserTelemetry: boolean; visualMetrics: boolean;
   delayUsing: string; firefoxPrefs: string; overrideHost: string; userAgent: string; agentExtra: string;
   loginEndpoint: string; usernameField: string; passwordField: string; loginMethod: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; captureLogin: boolean; excludeHeaders: string[]; excludeCookies: string[];
   authEnabled: boolean; username: string; password: string; authOrigin: string;
@@ -67,7 +67,7 @@ export interface TelescopeCaptureDraft {
 }
 export function createTelescopeCaptureDraft(): TelescopeCaptureDraft {
   return { device: '', connectionType: '', frameRate: 1, debug: false, disableJS: false,
-    headers: [], cookies: '', captureRequestBodies: false, captureResponseBodies: false, includePlaywrightReport: false,
+    headers: [], cookies: '', captureRequestBodies: false, captureResponseBodies: false, includePlaywrightReport: false, browserTelemetry: false, visualMetrics: false,
     flags: '', blockDomains: '', block: '', delay: '', delayUsing: 'continue',
     firefoxPrefs: '', overrideHost: '', userAgent: '', agentExtra: '', authEnabled: false,
     loginEndpoint: '', usernameField: 'username', passwordField: 'password', loginMethod: 'POST', captureLogin: true, excludeHeaders: [], excludeCookies: [],
@@ -97,7 +97,7 @@ export function parseTelescopeCaptureDraft(draft: TelescopeCaptureDraft, browser
     for (const key of ['flags', 'blockDomains', 'block'] as const) if (draft[key].trim()) values[key] = draft[key].split(/[,\n]/).map(value => value.trim()).filter(Boolean);
     for (const key of ['device', 'connectionType', 'userAgent', 'agentExtra'] as const) if (draft[key]) values[key] = draft[key];
     Object.assign(values, { frameRate: draft.frameRate, debug: draft.debug, disableJS: draft.disableJS, delayUsing: draft.delayUsing,
-      captureRequestBodies: draft.captureRequestBodies, captureResponseBodies: draft.captureResponseBodies, includePlaywrightReport: draft.includePlaywrightReport });
+      captureRequestBodies: draft.captureRequestBodies, captureResponseBodies: draft.captureResponseBodies, includePlaywrightReport: draft.includePlaywrightReport, browserTelemetry: draft.browserTelemetry, visualMetrics: draft.visualMetrics });
     if (draft.authEnabled) values.loginRequest = { endpoint: draft.loginEndpoint, usernameField: draft.usernameField, username: draft.username, passwordField: draft.passwordField, password: draft.password, method: draft.loginMethod, capture: draft.captureLogin, excludeHeaders: draft.excludeHeaders, excludeCookies: draft.excludeCookies };
     if (draft.parameters.length) {
       const parameters: Record<string, unknown> = Object.create(null);

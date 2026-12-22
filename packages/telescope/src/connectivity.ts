@@ -1,6 +1,8 @@
 import type { NetworkTypes } from './types.js';
 
 export const networkTypes: NetworkTypes = {
+  'conservative-mobile': { down: 9000, up: 3000, rtt: 100 },
+  faster: { down: 20000, up: 5000, rtt: 40 },
   '3g': {
     down: 1600,
     up: 768,
