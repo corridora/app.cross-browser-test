@@ -141,7 +141,8 @@ workspace. Balances come from the read-only `/web/api/v1/cbt/quota` endpoint and
 refresh every 30 seconds and on focus. An unavailable balance stays unknown;
 the scheduler always enforces the current plan allowance when accepting work.
 
-**Quick settings** above Advanced settings applies a device, CPU slowdown, and
+**Quick settings** is a collapsible panel above Advanced settings, closed
+initially. Expand it to apply a device, CPU slowdown, and
 network profile together: a small phone on Slow 3G with 6× slowdown, a budget
 phone on 3G with 4× slowdown, and iPhone 17 and iPhone 18 Pro on high speed
 (FIOS: 20 Mbps down, 5 Mbps up, 2 ms latency) at normal CPU speed. Profiles choose
