@@ -43,3 +43,11 @@ export const StringArraySchema = z.array(z.string());
 
 export const PositiveIntSchema = z.coerce.number().int().positive();
 export const PositiveFloatSchema = z.coerce.number().positive();
+
+/** Bounded passive observer selection; native browser feature detection remains authoritative. */
+export const BrowserTimingsSchema = z.union([z.literal(false), z.object({
+  element: z.boolean().optional(), event: z.boolean().optional(), longtask: z.boolean().optional(),
+  longAnimationFrame: z.boolean().optional(), softNavigation: z.boolean().optional(), lifecycle: z.boolean().optional(),
+  navigation: z.boolean().optional(), resource: z.boolean().optional(),
+  eventDurationThreshold: z.number().int().min(16).max(104).refine(value => value % 8 === 0).optional(),
+}).strict()]);

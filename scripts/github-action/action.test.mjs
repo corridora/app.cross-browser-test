@@ -45,6 +45,9 @@ test("defaults select only Chrome and force installation of the current stable c
   assert.throws(() => settings({ CBT_START_SERVER: "yes" }));
   assert.throws(() => settings({ CBT_FRAME_RATE: "100" }));
   assert.equal(settings({}).includePlaywrightReport, false);
+  assert.equal(settings({}).browserTimings, false);
+  assert.equal(settings({}).securityChecks, false);
+  assert.throws(() => settings({ CBT_SECURITY_CHECKS: "yes" }));
   assert.throws(() => endpoint("http://example.com/upload"));
   assert.throws(() => endpoint("https://user:password@example.com/upload"));
 });
@@ -89,6 +92,8 @@ test(
     const config = settings({
       GITHUB_WORKSPACE: directory,
       CBT_BROWSERS: "chromium",
+      CBT_BROWSER_TIMINGS: "true",
+      CBT_SECURITY_CHECKS: "true",
       CBT_URL: `http://127.0.0.1:${port}`,
       CBT_INSTALL_COMMAND: `${process.execPath} -e 'require("fs").writeFileSync("env.json",JSON.stringify({key:process.env.CBT_INGEST_KEY??null}))'`,
       CBT_BUILD_COMMAND: `${process.execPath} -e 'require("fs").writeFileSync("built.txt","yes")'`,
@@ -120,6 +125,9 @@ test(
     assert.ok(zip.getEntry("result.json"));
     assert.ok(zip.getEntry("pageload.har"));
     assert.ok(zip.getEntry("index.html"));
+    assert.ok(zip.getEntry("browser-timings.json"));
+    assert.ok(zip.getEntry("security-audit.json"));
+    assert.match(zip.readAsText("index.html"), /Native browser timings/);
     assert.equal(zip.getEntry("playwright-trace.zip"), null);
     assert.equal(zip.readAsText("config.json").includes(noKey), false);
     const received = [];

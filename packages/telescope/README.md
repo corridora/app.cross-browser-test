@@ -45,7 +45,8 @@ remain part of the opted-in trace. When response bodies are omitted, some
 snapshot styles/images are unavailable. The raw temporary trace is deleted after
 filtering. Sources are not collected. This adds runtime/storage overhead and is
 an opt-in diagnostic artifact, restricted by hosted result access rules.
-Managed option protocol version 5 is required across the runner/controller/API/UI.
+The current managed option protocol is version 7 across the runner/controller/API/UI;
+Playwright trace support was introduced in version 5.
 
 ## Capture privacy
 
@@ -606,7 +607,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 6`, the installed package
+Managed controller health exposes `optionsVersion: 7`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -679,3 +680,40 @@ use WebKit layout-only without CPU/network conditioning. Connection profiles
 `conservative-mobile` (9/3 Mbps, 100 ms RTT) and `faster` (20/5 Mbps, 40 ms RTT)
 are distinct from the unchanged legacy profiles. Device descriptors do not
 reproduce physical phone hardware or establish calibrated performance.
+
+### Native browser timings and passive security review
+
+Both options are off by default. Enable `browserTimings: {}` / CLI
+`--browserTimings '{}'` for supported passive main-document timing observations,
+and `securityChecks: true` / `--securityChecks` for passive policy/cookie/mixed-
+content/CSP review. Managed dispatch requires options version 7. The GitHub Action
+accepts independent `browser-timings: 'true'` and `security-checks: 'true'` inputs.
+
+Native observers span ordinary captures and journeys, retaining original document
+clocks, activation/navigation/element identities, support/drop outcomes and bounded
+attribution. `browser-timings.json` is capped at 2,000 entries, 64 documents and
+1 MiB. Individual passive feature switches and a 16–104 ms Event Timing threshold
+(in multiples of 8) are available in the structured option. No experimental flag,
+page annotation, subframe/worker instrumentation or profiler is implied.
+
+Observed lab INP groups native interaction IDs and selects the descending rank
+`floor(interactionCount / 50)`; unknown count makes the retained-interaction result
+provisional. Missing input/visibility or incomplete capture withholds scores.
+Setup/custom-metric boundaries remain annotated. Windowed blocking merges task
+segments beyond 50 ms between FCP and capture end/first hidden, and remains
+separate from Lighthouse's TTI TBT. Generic indexed INP/TBT are not populated with
+a different definition; the static processor no longer fabricates TBT zero.
+
+`security-audit.json` contains at most 256 fixed findings within 128 KiB, including
+aggregate cookie attributes and separate enforced/report-only CSP counts. It
+retains no cookie identities/values, raw policies, target URLs or source text.
+Analysis adds no scan requests or attack payloads. Findings are review guidance,
+not proof of exploitability or a full security assessment. Cookie evidence covers
+accepted cookies applicable to the final URL. Other capture artifacts keep their
+existing privacy rules.
+
+Both hosts show these datasets in private Insights; ordinary/journey static
+reports and the standalone processor use the same validated definitions.
+Known malformed sidecars are rejected before import/storage; bounded unknown
+positive versions remain opaque in authorized exports with an unsupported-view
+message. These observation artifacts are excluded from public report URLs.

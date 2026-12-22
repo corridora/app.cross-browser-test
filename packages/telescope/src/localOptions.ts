@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BrowserTimingsSchema } from './schemas.js';
 
 import { normalizeCLIConfig } from './config.js';
 import { assertSensitiveAuthorizationUrl } from './capturePrivacy.js';
@@ -56,7 +57,7 @@ const localOptionsSchema = z
     connectionType: z
       .union([
         z.literal(false),
-        z.enum(['cable', 'dsl', '4g', '3g', '3gfast', '3gslow', '2g', 'fios']),
+        z.enum(['cable', 'dsl', '4g', '3g', '3gfast', '3gslow', '2g', 'fios', 'conservative-mobile', 'faster']),
       ])
       .optional(),
     cpuThrottle: z.number().positive().max(100).optional(),
@@ -67,6 +68,8 @@ const localOptionsSchema = z
     includePlaywrightReport: z.boolean().optional(),
     browserTelemetry: z.boolean().optional(),
     visualMetrics: z.boolean().optional(),
+    browserTimings: BrowserTimingsSchema.optional(),
+    securityChecks: z.boolean().optional(),
     cookies: CookiesSchema.optional(),
     loginRequest: z.record(z.string(), z.unknown()).optional(),
     auth: z.union([AuthSchema, z.literal(false)]).optional(),
@@ -176,6 +179,8 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
     'includePlaywrightReport',
     'browserTelemetry',
     'visualMetrics',
+    'browserTimings',
+    'securityChecks',
     'sensitiveHeaders',
     'scriptTimeout',
     'frameRate',

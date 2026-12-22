@@ -885,3 +885,13 @@ it.skipIf(process.platform === 'win32')(
   },
   30_000,
 );
+
+
+it('rejects malformed known timing sidecars and preserves bounded future schemas through local export', async () => {
+  const store = openStore();
+  expect(() => store.importResult(zipBytes({ ...captureFiles(), 'browser-timings.json': jsonBytes({ schemaVersion: 1 }) }))).toThrow(/observation artifact/);
+  const opaque = jsonBytes({ schemaVersion: 2, future: { observations: [1, 2] } });
+  const imported = store.importResult(zipBytes({ ...captureFiles(), 'browser-timings.json': opaque }));
+  const exported = new AdmZip(await exportedBytes(store, imported.testId));
+  expect(exported.readFile('browser-timings.json')).toEqual(opaque);
+});

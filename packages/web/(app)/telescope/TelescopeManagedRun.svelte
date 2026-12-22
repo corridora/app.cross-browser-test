@@ -17,6 +17,7 @@
   import TelescopePublicResultLink from '../../src/lib/host/TelescopePublicResultLink.svelte';
   import TelescopeScriptEditor from '../../src/lib/host/TelescopeScriptEditor.svelte';
   import TelescopeWorkspaceSelect from '../../src/lib/host/TelescopeWorkspaceSelect.svelte';
+  import { TELESCOPE_OPTIONS_VERSION } from '../../src/lib/host/telescope-capture-options.ts';
   import TelescopeCaptureControls from '../../src/lib/host/TelescopeCaptureControls.svelte';
   import TelescopeQuickSettings from '../../src/lib/host/TelescopeQuickSettings.svelte';
   import { createTelescopeCaptureDraft, parseTelescopeCaptureDraft } from '../../src/lib/host/telescope-capture-controls.ts';
@@ -88,6 +89,7 @@
   let quota = $state<Quota>();
   const frameRateMax = $derived(Math.max(1, Math.min(60, quota?.maxFrameRate ?? 1)));
   const agent = $derived(page.data.managedAgent);
+  const nativeObservationsAvailable = $derived((agent.optionsVersion ?? 0) >= TELESCOPE_OPTIONS_VERSION);
   const effectiveBrowser = $derived(browser);
   const extended = $derived(parseTelescopeCaptureDraft(captureDraft, effectiveBrowser));
   const browsers = $derived(page.data.localBrowsers as { value: string; label: string }[]);
@@ -113,6 +115,7 @@
   const cpuSettings = $derived(parseTelescopeCaptureSettings({ cpuThrottle: cpuEmulationAvailable ? cpuThrottle : undefined }, effectiveBrowser));
   const captureSettingsError = $derived(!viewportSettings
     ? `Enter viewport dimensions as whole numbers from 1 to ${TELESCOPE_MAX_VIEWPORT_DIMENSION} pixels.`
+    : (captureDraft.nativeTimings || captureDraft.securityChecks) && !nativeObservationsAvailable ? 'Native observations require a compatible version 7 location.'
     : (captureDraft.frameRate ?? 1) > frameRateMax ? `Your workspace allows up to ${frameRateMax} FPS.`
     : !cpuSettings ? `Enter a CPU slowdown from 1× to ${TELESCOPE_MAX_CPU_THROTTLE}×.` : '');
   let validScript = $state<TelescopeScriptStep[] | null>([]);
@@ -129,7 +132,7 @@
     if (defaultsInitialized || !quota || id) return;
     defaultsInitialized = true;
     captureDraft.frameRate = Math.min(10, frameRateMax);
-    if ((agent.optionsVersion ?? 0) >= 6) {
+    if ((agent.optionsVersion ?? 0) >= TELESCOPE_OPTIONS_VERSION) {
       captureDraft.browserTelemetry = true; captureDraft.visualMetrics = true;
       const device = agent.devices.find((profile: { name: string }) => profile.name === 'CBT Android lower v1');
       if (device && supportsTelescopeCpuThrottle(browser)) {
@@ -374,7 +377,7 @@
           </ButtonGroup>
         </div>
         <TelescopeAdvancedSettings>
-          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} disabled={busy}/>{/snippet}
+          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
           {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy}/>{/snippet}

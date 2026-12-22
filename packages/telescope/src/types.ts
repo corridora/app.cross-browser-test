@@ -195,6 +195,8 @@ export interface LaunchOptions {
   includePlaywrightReport?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
+  browserTimings?: BrowserTimingOptions | false;
+  securityChecks?: boolean;
   cookies?: Cookie | Cookie[];
   args?: string[];
   blockDomains?: string[];
@@ -237,6 +239,8 @@ export interface DefaultOptions {
   includePlaywrightReport: boolean;
   browserTelemetry: boolean;
   visualMetrics: boolean;
+  browserTimings: BrowserTimingOptions | false;
+  securityChecks: boolean;
   sensitiveHeaders: string[];
   baseline: boolean;
   browser: BrowserName;
@@ -1185,6 +1189,8 @@ export interface CLIOptions {
   includePlaywrightReport?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
+  browserTimings?: BrowserTimingOptions | false;
+  securityChecks?: boolean;
   cookies?: Cookie | Cookie[];
   flags?: string[];
   blockDomains?: string[];
@@ -1341,6 +1347,8 @@ export interface TelescopeCaptureOptions {
   includePlaywrightReport?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
+  browserTimings?: BrowserTimingOptions | false;
+  securityChecks?: boolean;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -1368,4 +1376,49 @@ export interface TelescopeVariableContext {
   run: number;
   cached: boolean;
   version: string;
+}
+
+/** Passive main-document timing options. Experimental flags and page mutation are never implied. */
+export interface BrowserTimingOptions {
+  element?: boolean; event?: boolean; longtask?: boolean; longAnimationFrame?: boolean;
+  softNavigation?: boolean; lifecycle?: boolean; navigation?: boolean; resource?: boolean;
+  eventDurationThreshold?: number;
+}
+export type BrowserTimingType = 'element' | 'event' | 'first-input' | 'longtask' | 'long-animation-frame' | 'soft-navigation' | 'interaction-contentful-paint' | 'paint' | 'largest-contentful-paint' | 'navigation' | 'resource' | 'layout-shift' | 'lifecycle';
+export interface BrowserTimingRecord {
+  id: number; documentId: string; activation: number; entryType: BrowserTimingType;
+  name: string; startTime: number; duration: number; values: Record<string, number>;
+  navigationId?: string;
+  target?: { id?: string; tag: string; identifier?: string };
+  scripts?: { origin: string; duration: number; forcedStyleAndLayoutDuration?: number }[];
+}
+export interface BrowserTimingDocument {
+  id: string; timeOrigin: number; initialVisibility: 'visible' | 'hidden'; late: boolean;
+  supported: string[]; enabled: string[]; failed: string[]; interactionCount: number | null;
+  endTime: number; dropped: number; browserDropped: number; clockUncertaintyMs: number;
+  clockMapping?: 'bracketed' | 'epoch-only'; clockOffsetMs?: number;
+}
+export interface BrowserTimingSummary {
+  documentId: string; activation: number; status: 'observed' | 'partial' | 'unavailable';
+  observedInpMs: number | null; observedInteractions: number; interactionCount: number | null;
+  blockingMs: number | null; windowStart: number | null; windowEnd: number;
+  sourceIds: number[]; algorithm: 'observed-inp-p98-and-fcp-window-v1';
+}
+export interface BrowserTimings {
+  schemaVersion: 1; collector: 'performance-observer-v1'; scope: 'main-document';
+  status: 'ready' | 'partial' | 'unavailable'; startedAtEpochMs: number;
+  options: BrowserTimingOptions; documents: BrowserTimingDocument[]; entries: BrowserTimingRecord[];
+  summaries: BrowserTimingSummary[]; dropped: number;
+}
+export interface BrowserSecurityFinding {
+  rule: string; severity: 'warning' | 'info'; confidence: 'observed' | 'heuristic';
+  navigation: number; count: number;
+}
+export interface BrowserSecurityAudit {
+  schemaVersion: 1; analyzer: 'passive-browser-v1'; scope: 'observed-main-document';
+  status: 'ready' | 'partial' | 'unavailable'; navigations: number; requests: number;
+  cookieCount: number; dropped: number; policyViolations: number; policyEnforced: number; policyReportOnly: number;
+  cookieAttributes: { secure: number; httpOnly: number; strict: number; lax: number; none: number; session: number };
+  coverage: { headers: boolean; cookies: boolean; mixedContent: boolean; policyViolations: boolean };
+  findings: BrowserSecurityFinding[];
 }

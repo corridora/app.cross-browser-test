@@ -84,6 +84,10 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.equal(await page.getByRole('checkbox', { name: 'Capture request bodies', exact: true }).count(), 1);
   assert.equal(await requestBodies.isChecked(), false);
   assert.equal(await responseBodies.isChecked(), false);
+  assert.equal(await general.getByRole('checkbox', { name: 'Native browser timings', exact: true }).isChecked(), false);
+  assert.equal(await general.getByRole('checkbox', { name: 'Browser security checks', exact: true }).isChecked(), false);
+  await general.getByRole('checkbox', { name: 'Native browser timings', exact: true }).check();
+  await general.getByRole('checkbox', { name: 'Browser security checks', exact: true }).check();
   await requestBodies.check();
   assert.equal(await responseBodies.isChecked(), false);
   await requestBodies.uncheck();
@@ -104,6 +108,8 @@ test('request capture privacy controls default off and preserve execution-only h
   const response = await submission;
   assert.equal(response.status(), 501);
   const submitted = response.request().postDataJSON();
+  assert.deepEqual(submitted.browserTimings, {});
+  assert.equal(submitted.securityChecks, true);
   assert.equal(Boolean(submitted.captureRequestBodies), false);
   assert.equal(submitted.captureResponseBodies, true);
   assert.deepEqual(submitted.headers, { 'X-Private': 'sensitive-fixture' });
@@ -519,6 +525,12 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.setViewportSize({ width: 1280, height: 900 });
   assert.equal((await page.goto(`${origin}/cbt/results/${DEVELOPMENT_REPORT}?view=owner`)).status(), 200);
   await page.waitForLoadState('networkidle');
+  await page.getByRole('tab', { name: 'Insights', exact: true }).click();
+  const nativePanel = page.getByRole('region', { name: 'Native browser timings', exact: true });
+  await nativePanel.getByText('120.0 ms', { exact: true }).first().waitFor();
+  assert.match(await nativePanel.innerText(), /Input: 10.0 ms.*Processing: 70.0 ms.*Presentation: 40.0 ms/s);
+  await page.getByRole('region', { name: 'Browser security checks', exact: true }).getByText('No nosniff response policy observed', { exact: true }).waitFor();
+  await page.getByRole('tab', { name: 'Summary', exact: true }).click();
   const navigation = page.getByRole('group', { name: 'Result navigation', exact: true });
   assert.deepEqual(await navigation.locator(':scope > a, :scope > button').allTextContents(), ['Back to results list', 'Share']);
   const visibilityRequests = [];

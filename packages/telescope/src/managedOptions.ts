@@ -1,11 +1,12 @@
 import type {
   TelescopeCaptureOptions,
+  BrowserTimingOptions,
   TelescopeCustomMetric,
   TelescopeParameter,
   TelescopeVariableContext,
 } from './types.js';
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 6;
+export const TELESCOPE_OPTIONS_VERSION = 7;
 export const TELESCOPE_CONNECTIONS = [
   'cable',
   'dsl',
@@ -28,6 +29,8 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   'includePlaywrightReport',
   'browserTelemetry',
   'visualMetrics',
+  'browserTimings',
+  'securityChecks',
   'cookies',
   'flags',
   'blockDomains',
@@ -434,6 +437,15 @@ export function parseTelescopeCaptureOptions(
       )
         fail('Filmstrip frame rate must be from 1 to 60 FPS.');
       if (value !== 1) result.frameRate = value;
+    } else if (key === 'browserTimings') {
+      if (value === false) continue;
+      const timing = object(value, 'Browser timings', 9);
+      const keys = ['element', 'event', 'longtask', 'longAnimationFrame', 'softNavigation', 'lifecycle', 'navigation', 'resource'];
+      if (Object.keys(timing).some(name => ![...keys, 'eventDurationThreshold'].includes(name))) fail('Unknown browser timing option.');
+      for (const name of keys) if (timing[name] !== undefined && typeof timing[name] !== 'boolean') fail('Timing selections must be booleans.');
+      const threshold = timing.eventDurationThreshold;
+      if (threshold !== undefined && (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 16 || threshold > 104 || threshold % 8)) fail('Event duration threshold must be 16–104 ms in multiples of 8.');
+      result.browserTimings = { ...timing } as BrowserTimingOptions;
     } else if (
       key === 'debug' ||
       key === 'disableJS' ||
@@ -441,7 +453,7 @@ export function parseTelescopeCaptureOptions(
       key === 'captureResponseBodies' ||
       key === 'includePlaywrightReport' ||
       key === 'browserTelemetry' ||
-      key === 'visualMetrics'
+      key === 'visualMetrics' || key === 'securityChecks'
     ) {
       if (typeof value !== 'boolean') fail(`${key} must be true or false.`);
       if (value) result[key] = true;

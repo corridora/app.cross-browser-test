@@ -40,6 +40,12 @@ inputs:
   include-playwright-report:
     description: Capture an optional native Playwright trace, off by default.
     default: "false"
+  browser-timings:
+    description: Capture supported passive native browser timing observations, off by default.
+    default: "false"
+  security-checks:
+    description: Capture private passive browser security findings, off by default.
+    default: "false"
   ingest-key:
     description: Organization backend ingest key. Supply a GitHub Actions secret, never a committed value.
     required: true
@@ -98,6 +104,8 @@ runs:
         CBT_TEST_TIMEOUT: ${{ inputs.test-timeout }}
         CBT_FRAME_RATE: ${{ inputs.frame-rate }}
         CBT_INCLUDE_PLAYWRIGHT_REPORT: ${{ inputs.include-playwright-report }}
+        CBT_BROWSER_TIMINGS: ${{ inputs.browser-timings }}
+        CBT_SECURITY_CHECKS: ${{ inputs.security-checks }}
       run: node "$CBT_ACTION_PATH/scripts/github-action/main.mjs" capture
     - name: Publish verified organization reports to CBT
       id: upload

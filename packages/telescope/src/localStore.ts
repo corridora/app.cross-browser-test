@@ -1,3 +1,4 @@
+import { validObservationArtifact } from './captureObservations.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -902,6 +903,10 @@ export class LocalStore {
       ).testId !== testId
     )
       throw new Error('Archive identities disagree');
+    for (const name of ['browser-timings.json', 'security-audit.json']) {
+      const entry = normalized.get(prefix + name);
+      if (entry && !validObservationArtifact(name, JSON.parse(entry.getData().toString('utf8')))) throw new Error(`Invalid observation artifact: ${name}`);
+    }
     const destination = path.join(this.root, testId);
     if (fs.existsSync(destination)) {
       const incoming = [...normalized.entries()]

@@ -1,3 +1,4 @@
+import { renderObservationReport } from './observationReport.js';
 import { writeVisualProgress } from './visualMetrics.js';
 import { redactSensitiveHeaderValues } from './capturePrivacy.js';
 import crypto from 'crypto';
@@ -574,12 +575,17 @@ export async function executeScript(
     await page.addInitScript({ content: initialize });
     await page.evaluate(initialize);
     if (script.setup) {
-      await boundedAction(
-        () => script.setup!(scriptContext),
-        remaining(defaultTimeout),
-        'Script setup',
-        runner,
-      );
+      await runner.markBrowserObservationBoundary('setup-start');
+      try {
+        await boundedAction(
+          () => script.setup!(scriptContext),
+          remaining(defaultTimeout),
+          'Script setup',
+          runner,
+        );
+      } finally {
+        await runner.markBrowserObservationBoundary('setup-end');
+      }
       if (invariantError) throw invariantError;
     }
     for (const [index, step] of script.steps.entries()) {
@@ -737,6 +743,7 @@ export async function executeScript(
             path.join(runner.paths.results, 'screenshot.png'),
           );
         }
+        await runner.flushBrowserObservations();
         active = undefined;
         persist();
         if (
@@ -747,14 +754,19 @@ export async function executeScript(
             index === script.steps.length - 1 ||
             (runner.options.repeatView &&
               index === script.steps.length / 2 - 1);
-          await collectCustomMetrics(
-            page,
-            runner.options,
-            path.join(runner.paths.results, result.artifactBase),
-            'step',
-            result.id,
-            viewEnd,
-          );
+          await runner.markBrowserObservationBoundary('custom-metric-start');
+          try {
+            await collectCustomMetrics(
+              page,
+              runner.options,
+              path.join(runner.paths.results, result.artifactBase),
+              'step',
+              result.id,
+              viewEnd,
+            );
+          } finally {
+            await runner.markBrowserObservationBoundary('custom-metric-end');
+          }
         }
       }
     }
@@ -1095,7 +1107,7 @@ export function renderScenarioReport(resultsPath: string): void {
   );
   const html = ejs.render(
     readFileSync(path.join(currentDir, 'templates/scenario.ejs'), 'utf8'),
-    { scenario, payload },
+    { scenario, payload, observationsHtml: renderObservationReport(resultsPath) },
   );
   writeFileSync(path.join(resultsPath, 'index.html'), html, 'utf8');
 }

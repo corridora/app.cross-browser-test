@@ -1,3 +1,4 @@
+import { BrowserTimingsSchema } from './schemas.js';
 import { Command, Option, InvalidArgumentError } from 'commander';
 const program = new Command();
 import { BrowserConfig } from './browsers.js';
@@ -166,6 +167,8 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     includePlaywrightReport: options.includePlaywrightReport,
     browserTelemetry: options.browserTelemetry,
     visualMetrics: options.visualMetrics,
+    browserTimings: options.browserTimings,
+    securityChecks: options.securityChecks,
   });
   assertSensitiveAuthorizationUrl({
     url: options.url,
@@ -196,6 +199,8 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
       DEFAULT_OPTIONS.includePlaywrightReport,
     browserTelemetry: measurements.browserTelemetry ?? DEFAULT_OPTIONS.browserTelemetry,
     visualMetrics: measurements.visualMetrics ?? DEFAULT_OPTIONS.visualMetrics,
+    browserTimings: measurements.browserTimings ?? DEFAULT_OPTIONS.browserTimings,
+    securityChecks: measurements.securityChecks ?? DEFAULT_OPTIONS.securityChecks,
     baseline: options.baseline ?? DEFAULT_OPTIONS.baseline,
   };
   if (
@@ -462,6 +467,8 @@ export default function browserAgent(): void {
       'Capture browser identity and available runtime diagnostics.',
       DEFAULT_OPTIONS.browserTelemetry,
     )
+    .addOption(new Option('--browserTimings <json>', 'Capture passive native browser timings; use {} for supported defaults').argParser(value => parseJSON('--browserTimings', value, BrowserTimingsSchema)))
+    .option('--securityChecks', 'Capture passive browser security review findings', DEFAULT_OPTIONS.securityChecks)
     .option(
       '--visualMetrics',
       'Measure visual progress from the recorded filmstrip',

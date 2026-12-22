@@ -519,3 +519,21 @@ navigation. Additional observed navigations settle once on verified publication.
 Bulk testing multiplies the configured charge by its URL count. Deploy the
 version 5 runner, controller, API, and managed UI together after applying the
 central queue migration.
+
+## Native observations in private Insights
+
+General → Capture adds **Native browser timings** and **Browser security checks**,
+both off by default and gated on managed options version 7. The first submits
+`browserTimings: {}`, the second `securityChecks: true`; saved/API/CLI structured
+configuration retains independently selected passive timing options.
+
+Private Insights loads bounded `browser-timings.json` / `security-audit.json`
+through the existing authorized artifact path. Native rows preserve document and
+activation clocks, selected-step overlaps, support/drop states and qualified lab
+summaries. Cookie/policy review uses fixed guidance and value-free counts. Existing
+Playwright report remains at the bottom. The new files are excluded from public
+reports; unsupported schemas preserve the base report and authorized exports.
+
+Observed lab INP/windowed blocking are separate from field INP and Lighthouse TTI
+TBT. Generic indexed fields remain unavailable. The UI never treats missing input,
+unsupported APIs or dropped coverage as a measured zero or security success.

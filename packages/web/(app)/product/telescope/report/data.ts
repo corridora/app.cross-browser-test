@@ -1,3 +1,4 @@
+import { readBrowserTimings, readBrowserSecurityAudit } from "../../../../src/lib/host/telescope-observations.ts";
 import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "../../../../src/lib/host/telescope-diagnostics.ts";
 import { readWebPageTestMetrics, type WebPageTestMetrics } from '../../../../src/lib/host/telescope-webpagetest.ts';
 import { readTelescopeCustomMetrics } from '../../../../src/lib/host/telescope-custom-metrics.ts';
@@ -91,7 +92,7 @@ export function captureFor(result: TelescopeResult, artifacts: ReportArtifacts, 
   const screenshot = safeArtifactUrl(capture.screenshot);
   const progress = readVisualProgress(capture.visualProgress);
   const percentages = new Map(progress?.samples.map(sample => [sample.ms, sample.percent]) ?? []);
-  return { visualProgress: blocked ? null : progress, telemetry: blocked ? null : readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation),
+  return { nativeTimings: blocked ? null : readBrowserTimings(artifacts.nativeTimings), securityAudit: blocked ? null : readBrowserSecurityAudit(artifacts.securityAudit), visualProgress: blocked ? null : progress, telemetry: blocked ? null : readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation),
     customMetrics: blocked ? null : capture.customMetrics ?? null,
     importedMetrics: blocked ? null : capture.importedMetrics ?? null,
     metrics: blocked ? null : capture.metrics ?? null,
@@ -156,7 +157,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   const step = selectedScenarioStep(scenario, requestedStep);
   const prefix = step ? `${step.artifactBase}/` : '';
   const isHar = (value: unknown) => record(value) && record(value.log) && Array.isArray(value.log.entries);
-  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom, visualRaw, telemetryRaw, emulationRaw] = await Promise.all([
+  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom, visualRaw, telemetryRaw, emulationRaw, nativeRaw, securityRaw] = await Promise.all([
     read<MetricsJson>(`${prefix}metrics.json`, record),
     read<Har>(`${prefix}pageload.har`, isHar),
     read<ResourceTiming[]>(`${prefix}resources.json`, value => Array.isArray(value) && value.every(item => record(item) && typeof item.name === 'string' && typeof item.startTime === 'number' && typeof item.duration === 'number')),
@@ -167,7 +168,11 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     read<unknown>(`${prefix}visual-progress.json`, value => readVisualProgress(value) !== null),
     read<unknown>('browser-telemetry.json', value => readBrowserTelemetry(value) !== null),
     read<unknown>('emulation.json', value => readEmulationSnapshot(value) !== null),
+    read<unknown>("browser-timings.json", record),
+    read<unknown>("security-audit.json", record),
   ]);
+  if (nativeRaw && !readBrowserTimings(nativeRaw)) warnings.push('Native timing schema is unavailable or unsupported. Original evidence remains in authorized exports.');
+  if (securityRaw && !readBrowserSecurityAudit(securityRaw)) warnings.push('Browser security schema is unavailable or unsupported. Original evidence remains in authorized exports.');
   const urlFor = (filename: string) => files.has(filename) ? artifactUrl(source.baseUrl, filename) : null;
   const validFrameRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
   const frameRate = validFrameRate(source.mediaFrameRate) ? source.mediaFrameRate
@@ -189,6 +194,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   const videoPath = step ? step.media?.status === 'available' && step.media.videoPath?.startsWith(prefix) ? step.media.videoPath : null
     : files.has('video.webm') ? 'video.webm' : [...files].find(name => !name.includes('/') && name.endsWith('.webm')) ?? null;
   const selected: ReportArtifacts = {
+    nativeTimings: readBrowserTimings(nativeRaw), securityAudit: readBrowserSecurityAudit(securityRaw),
     visualProgress: readVisualProgress(visualRaw), telemetry: readBrowserTelemetry(telemetryRaw), emulation: readEmulationSnapshot(emulationRaw),
     importedMetrics, customMetrics: readTelescopeCustomMetrics(custom), metrics, har, resources, console: consoleMessages,
     screenshot: urlFor(`${prefix}screenshot.png`) ?? urlFor(`${prefix}screenshot.jpg`) ?? urlFor(`${prefix}screenshot.jpeg`), frames,
@@ -196,6 +202,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     downloads: { har: urlFor(`${prefix}pageload.har`) },
   };
   const root: ReportArtifacts = {
+    nativeTimings: readBrowserTimings(nativeRaw), securityAudit: readBrowserSecurityAudit(securityRaw),
     telemetry: readBrowserTelemetry(telemetryRaw), emulation: readEmulationSnapshot(emulationRaw),
     ...(step ? {} : selected), config, scenario, warnings, files: [...files],
     har: step ? rootHar : har,

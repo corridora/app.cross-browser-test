@@ -82,6 +82,8 @@ export function settings(env = process.env) {
       "test-timeout",
     ),
     frameRate: integer(env.CBT_FRAME_RATE, 1, 1, 10, "frame-rate"),
+    browserTimings: boolean(env.CBT_BROWSER_TIMINGS, false, "browser-timings"),
+    securityChecks: boolean(env.CBT_SECURITY_CHECKS, false, "security-checks"),
     includePlaywrightReport: boolean(
       env.CBT_INCLUDE_PLAYWRIGHT_REPORT,
       false,
