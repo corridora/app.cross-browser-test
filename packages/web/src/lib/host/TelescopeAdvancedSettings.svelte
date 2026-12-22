@@ -5,7 +5,8 @@
   import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
 
-  let { general, throttling, scripting, bulk, requests, authentication, browser }: {
+  let { general, throttling, scripting, bulk, requests, authentication, browser, scriptingAvailable = false }: {
+    scriptingAvailable?: boolean;
     general: Snippet;
     throttling: Snippet;
     scripting: Snippet;
@@ -22,7 +23,7 @@
     ...(requests ? [{ id: 'requests', label: 'Requests', content: requests, disabled: false }] : []),
     ...(authentication ? [{ id: 'authentication', label: 'Authentication', content: authentication, disabled: false }] : []),
     ...(browser ? [{ id: 'browser', label: 'Browser', content: browser, disabled: false }] : []),
-    { id: 'scripting', label: 'Scripting', ariaLabel: 'Scripting (Undergoing internal testing)', unavailableHint: 'Undergoing internal testing', content: scripting, disabled: true },
+    { id: 'scripting', label: 'Scripting', ariaLabel: scriptingAvailable ? 'Scripting' : 'Scripting (Requires compatible location)', unavailableHint: 'Requires a version 8 location', content: scripting, disabled: !scriptingAvailable },
     ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: 'Bulk testing (In development)', unavailableHint: 'In development', content: bulk, disabled: true }] : []),
   ]);
   let activeTab = $state('general');

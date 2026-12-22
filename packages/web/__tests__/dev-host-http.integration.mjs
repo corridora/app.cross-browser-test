@@ -102,6 +102,24 @@ test('request capture privacy controls default off and preserve execution-only h
   assert.equal(await requestBodies.isChecked(), false);
   assert.equal(await responseBodies.isChecked(), true);
   await page.getByRole('tab', { name: 'Requests', exact: true }).click();
+  await page.getByRole('tab', { name: 'Scripting', exact: true }).click();
+  const scripting = page.getByRole('tabpanel', { name: 'Scripting', exact: true });
+  const scriptText = scripting.getByRole('textbox', { name: 'Script text', exact: true });
+  await scriptText.fill('fill ["#password", "%password%"]\nselect ["#region", "eu"]\ncheck ["#terms", true]\nassert-text ["#status", "Welcome aboard"]');
+  assert.equal(await scripting.getByRole('textbox', {name:'CSS selector',exact:true}).count(),4);
+  await scripting.getByRole('textbox', {name:'Expected text',exact:true}).fill('Ready');
+  assert.match(await scriptText.inputValue(), /assert-text \["#status","Ready"\]/);
+  await scripting.getByRole('button', {name:'Add step',exact:true}).click();
+  const addDialog = page.getByRole('dialog');
+  await addDialog.getByRole('combobox', {name:'Action',exact:true}).fill('Assert visible');
+  await page.getByRole('option', {name:'Assert visible',exact:true}).click();
+  await addDialog.getByRole('textbox', {name:'CSS selector',exact:true}).fill('#status');
+  await addDialog.getByRole('button', {name:'Add step',exact:true}).click();
+  await scripting.getByRole('button', {name:'Add parameter',exact:true}).click();
+  await scripting.getByRole('textbox', {name:'Parameter name',exact:true}).fill('password');
+  await scripting.getByRole('textbox', {name:'Parameter value',exact:true}).fill('journey-secret-fixture');
+  await scripting.getByRole('checkbox', {name:'Secret value',exact:true}).check();
+  assert.equal(await scripting.getByLabel('Parameter value',{exact:true}).getAttribute('type'),'password');
   assert.deepEqual(await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('input:invalid, select:invalid, textarea:invalid')].map(field => ({ name: field.getAttribute('aria-label') || field.getAttribute('name') || field.id, message: field.validationMessage })))), []);
   const submission = page.waitForResponse(response => response.url() === `${origin}/cbt/locations/local/managed-api/runs`);
   await page.getByRole('button', { name: 'Run test', exact: true }).click();
@@ -110,6 +128,8 @@ test('request capture privacy controls default off and preserve execution-only h
   const submitted = response.request().postDataJSON();
   assert.deepEqual(submitted.browserTimings, {});
   assert.equal(submitted.securityChecks, true);
+  assert.deepEqual(submitted.scriptSteps, [{type:'fill',selector:'#password',value:'%password%'},{type:'select',selector:'#region',value:'eu'},{type:'check',selector:'#terms',checked:true},{type:'assert-text',selector:'#status',value:'Ready'},{type:'assert-visible',selector:'#status'}]);
+  assert.deepEqual(submitted.parameters.password,{type:'string',value:'journey-secret-fixture',secret:true});
   assert.equal(Boolean(submitted.captureRequestBodies), false);
   assert.equal(submitted.captureResponseBodies, true);
   assert.deepEqual(submitted.headers, { 'X-Private': 'sensitive-fixture' });
@@ -363,7 +383,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
     await page.evaluate(() => { document.activeElement?.blur(); });
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'runs-desktop.png'), fullPage: true });
   }
-  assert.equal(await page.getByRole('tab', { name: 'Scripting (Undergoing internal testing)', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('tab', { name: 'Scripting', exact: true }).isDisabled(), false);
   await page.getByRole('tab', { name: 'Throttling', exact: true }).click();
   await page.getByRole('group', { name: 'Emulation', exact: true }).waitFor();
   const throttlingFieldsets = page.locator('.throttling-fields > fieldset');

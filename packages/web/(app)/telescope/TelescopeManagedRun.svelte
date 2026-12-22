@@ -113,12 +113,13 @@
   const cpuEmulationAvailable = $derived(supportsTelescopeCpuThrottle(effectiveBrowser));
   const viewportSettings = $derived(parseTelescopeCaptureSettings({ width, height }, effectiveBrowser));
   const cpuSettings = $derived(parseTelescopeCaptureSettings({ cpuThrottle: cpuEmulationAvailable ? cpuThrottle : undefined }, effectiveBrowser));
+  let validScript = $state<TelescopeScriptStep[] | null>([]);
   const captureSettingsError = $derived(!viewportSettings
     ? `Enter viewport dimensions as whole numbers from 1 to ${TELESCOPE_MAX_VIEWPORT_DIMENSION} pixels.`
-    : (captureDraft.nativeTimings || captureDraft.securityChecks) && !nativeObservationsAvailable ? 'Native observations require a compatible version 7 location.'
+    : (captureDraft.nativeTimings || captureDraft.securityChecks) && !nativeObservationsAvailable ? 'Native observations require a compatible location.'
+    : validScript?.some(step => !['navigate', 'click', 'wait'].includes(step.type)) && (agent.optionsVersion ?? 0) < 8 ? 'Form and assertion actions require a version 8 location.'
     : (captureDraft.frameRate ?? 1) > frameRateMax ? `Your workspace allows up to ${frameRateMax} FPS.`
     : !cpuSettings ? `Enter a CPU slowdown from 1× to ${TELESCOPE_MAX_CPU_THROTTLE}×.` : '');
-  let validScript = $state<TelescopeScriptStep[] | null>([]);
   const validCount = $derived(runCount !== undefined && Number.isInteger(runCount) && runCount >= 1 && runCount <= TELESCOPE_MAX_RUN_COUNT);
   const charge = $derived(telescopeRunCharge({ runCount: runCount ?? 1, repeatView, lighthouse, lighthouseMode, loginRequest: captureDraft.authEnabled ? {} : undefined, scriptSteps: validScript ?? [] }));
   let run = $state<Run>();
@@ -376,7 +377,7 @@
               data-tone="primary">{busy ? 'Scheduling…' : 'Run test'}</button>
           </ButtonGroup>
         </div>
-        <TelescopeAdvancedSettings>
+        <TelescopeAdvancedSettings scriptingAvailable={(agent.optionsVersion ?? 0) >= 8}>
           {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
@@ -384,7 +385,7 @@
           {#snippet requests()}<TelescopeCaptureControls section="requests" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet browser()}<TelescopeCaptureControls section="browser" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet scripting()}
-            <TelescopeScriptEditor bind:steps={validScript} disabled={busy}
+            <TelescopeScriptEditor bind:steps={validScript} disabled={busy} richActionsAvailable={(agent.optionsVersion ?? 0) >= 8}
               maxSteps={TELESCOPE_MAX_SCRIPT_STEPS} maxStepValueLength={TELESCOPE_MAX_STEP_VALUE_LENGTH}
               parseSteps={parseTelescopeScriptSteps} parseText={parseTelescopeScriptText} formatText={formatTelescopeScriptText}/>
             <TelescopeCaptureControls section="scripting" bind:draft={captureDraft} disabled={busy}/>

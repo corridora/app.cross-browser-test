@@ -41,6 +41,14 @@ export function capturedOptions(options: LaunchOptions): LaunchOptions {
     delete safe.cookies;
   // A command line can contain the original JSON header map in either flag form.
   if (sensitive.size) delete safe.command;
+  if (safe.parameters) {
+    safe.parameters = Object.fromEntries(
+      Object.entries(safe.parameters).filter(([, parameter]) => !parameter.secret),
+    );
+    if (!Object.keys(safe.parameters).length) delete safe.parameters;
+  }
+  if (Object.values(options.parameters ?? {}).some(parameter => parameter.secret))
+    delete safe.command;
   delete safe.allowedHosts;
   delete safe.signal;
   delete safe.onProgress;
@@ -52,6 +60,16 @@ function suppliedSensitiveValues(options: LaunchOptions): string[] {
   const values = Object.entries(options.headers ?? {})
     .filter(([name]) => sensitive.has(name.toLowerCase()))
     .map(([, item]) => item);
+  for (const parameter of Object.values(options.parameters ?? {})) {
+    if (parameter.secret) {
+      const value = String(parameter.value);
+      values.push(
+        value,
+        encodeURIComponent(value),
+        new URLSearchParams({ value }).toString().slice(6),
+      );
+    }
+  }
   if (sensitive.has('authorization') && options.auth) {
     const { username, password } = options.auth;
     const basic = Buffer.from(`${username}:${password}`).toString('base64');
@@ -176,6 +194,14 @@ export function sanitizeCapturedHar(
     if (sensitive.has('cookie')) request.cookies = [];
     if (sensitive.has('set-cookie')) response.cookies = [];
     if (!options.captureRequestBodies) delete request.postData;
+    if (
+      Object.values(options.parameters ?? {}).some(parameter => parameter.secret) &&
+      object(response.content).encoding === 'base64'
+    ) {
+      // Binary payloads cannot be reliably text-redacted; retain their metadata only.
+      for (const key of ['text', 'encoding', '_file', '_sha1'])
+        delete object(response.content)[key];
+    }
     if (!options.captureResponseBodies) {
       const content = object(response.content);
       for (const key of ['text', 'encoding', '_file', '_sha1'])
@@ -203,7 +229,10 @@ export function sanitizeCapturedHar(
       request.postData = redactValues(request.postData, values);
     response.content = redactValues(response.content, values);
   }
-  if (options.loginRequest) {
+  if (
+    options.loginRequest ||
+    Object.values(options.parameters ?? {}).some(parameter => parameter.secret)
+  ) {
     for (const raw of log.entries) {
       const entry = object(raw);
       for (const message of [object(entry.request), object(entry.response)]) {

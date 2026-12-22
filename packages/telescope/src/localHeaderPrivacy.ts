@@ -3,7 +3,12 @@ import type { LaunchOptions } from './types.js';
 
 export type LocalSensitiveOptions = Pick<
   LaunchOptions,
-  'headers' | 'sensitiveHeaders' | 'auth' | 'cookies' | 'loginRequest'
+  | 'headers'
+  | 'sensitiveHeaders'
+  | 'auth'
+  | 'cookies'
+  | 'loginRequest'
+  | 'parameters'
 >;
 
 /** Selects only explicitly marked custom headers for transient execution. */
@@ -46,7 +51,13 @@ export function localSensitiveOptions(
     ].map(name => name.toLowerCase()),
   );
   const headers = localSensitiveHeaders(options);
+  const parameters = Object.fromEntries(
+    Object.entries(options.parameters ?? {}).filter(
+      ([, parameter]) => parameter.secret,
+    ),
+  );
   return {
+    ...(Object.keys(parameters).length ? { parameters } : {}),
     ...(options.loginRequest ? { loginRequest: options.loginRequest } : {}),
     sensitiveHeaders: options.sensitiveHeaders,
     ...(Object.keys(headers).length ? { headers } : {}),
@@ -68,6 +79,7 @@ export function localSensitiveHeaderNames(
   return [
     ...new Set([
       ...Object.keys(values.headers ?? {}).map(name => name.toLowerCase()),
+      ...Object.keys(values.parameters ?? {}).map(name => `parameter:${name}`),
       ...(values.loginRequest ? ['loginRequest'] : []),
       ...(values.auth ? ['authorization'] : []),
       ...(values.cookies ? ['cookie'] : []),
@@ -91,7 +103,12 @@ export function withoutLocalSensitiveHeaders<T extends LocalSensitiveOptions>(
         : []),
     ].map(name => name.toLowerCase()),
   );
-  if (!sensitive.size && !options.loginRequest) return options;
+  if (
+    !sensitive.size &&
+    !options.loginRequest &&
+    !Object.values(options.parameters ?? {}).some(parameter => parameter.secret)
+  )
+    return options;
   const headers = Object.fromEntries(
     Object.entries(options.headers ?? {}).filter(
       ([name]) => !sensitive.has(name.toLowerCase()),
@@ -99,6 +116,14 @@ export function withoutLocalSensitiveHeaders<T extends LocalSensitiveOptions>(
   );
   const safe = { ...options };
   delete safe.loginRequest;
+  if (safe.parameters)
+    safe.parameters = Object.fromEntries(
+      Object.entries(safe.parameters).filter(
+        ([, parameter]) => !parameter.secret,
+      ),
+    );
+  if (safe.parameters && !Object.keys(safe.parameters).length)
+    delete safe.parameters;
   if (Object.keys(headers).length) safe.headers = headers;
   else delete safe.headers;
   if (sensitive.has('authorization')) delete safe.auth;

@@ -51,6 +51,26 @@ export const DeclarativeScriptStepsSchema: z.ZodType<DeclarativeScriptStep[]> =
         z.strictObject({ type: z.literal('navigate'), url }),
         z.strictObject({ type: z.literal('click'), selector }),
         z.strictObject({ type: z.literal('wait'), selector }),
+        z.strictObject({ type: z.literal('assert-visible'), selector }),
+        ...(['fill', 'select', 'assert-text'] as const).map(type =>
+          z.strictObject({
+            type: z.literal(type),
+            selector,
+            value: z
+              .string()
+              .max(512)
+              .refine(value =>
+                [...value].every(
+                  character => character >= ' ' && character !== '\x7f',
+                ),
+              ),
+          }),
+        ),
+        z.strictObject({
+          type: z.literal('check'),
+          selector,
+          checked: z.boolean(),
+        }),
       ]),
     )
     .max(10);
@@ -138,7 +158,7 @@ export function managedScenario(options: LaunchOptions): TestScript {
       continue;
     }
     steps.push({
-      name: `${action.type === 'click' ? 'Click' : 'Wait'} (${stepNumber})`,
+      name: `${{ click: 'Click', wait: 'Wait', fill: 'Fill', select: 'Select', check: 'Set checkbox', 'assert-visible': 'Assert visible', 'assert-text': 'Assert text' }[action.type]} (${stepNumber})`,
       kind: 'interaction',
       run: async ({ page }) => {
         const value = expand(action.selector);
@@ -148,7 +168,36 @@ export function managedScenario(options: LaunchOptions): TestScript {
           );
         const locator = page.locator(`css=${value}`);
         if (action.type === 'click') await locator.click();
-        else await locator.waitFor({ state: 'visible' });
+        else if (action.type === 'fill')
+          await locator.fill(expand(action.value));
+        else if (action.type === 'select')
+          await locator.selectOption({ value: expand(action.value) });
+        else if (action.type === 'check')
+          await locator.setChecked(action.checked);
+        else if (action.type === 'assert-text') {
+          const expected = expand(action.value);
+          const deadline =
+            performance.now() + (options.timeout ?? DEFAULT_OPTIONS.timeout);
+          while (true) {
+            try {
+              await locator.waitFor({
+                state: 'visible',
+                timeout: Math.max(1, deadline - performance.now()),
+              });
+              if (
+                (await locator.innerText({
+                  timeout: Math.max(1, deadline - performance.now()),
+                })) === expected
+              )
+                break;
+            } catch {
+              /* Retry until the bounded assertion deadline; do not retain expected or actual text. */
+            }
+            if (performance.now() >= deadline)
+              throw new Error(`Text assertion failed at step ${stepNumber}`);
+            await page.waitForTimeout(50);
+          }
+        } else await locator.waitFor({ state: 'visible' });
       },
     });
   }

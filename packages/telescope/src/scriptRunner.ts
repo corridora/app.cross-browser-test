@@ -161,7 +161,8 @@ function atomicJSON(
       temporary,
       JSON.stringify(
         filename.endsWith('/console.json') ||
-          (options.loginRequest &&
+          ((options.loginRequest ||
+            Object.values(options.parameters ?? {}).some(parameter => parameter.secret)) &&
             /\/(?:resources|metrics|custom-metrics)\.json$/.test(filename))
           ? redactSensitiveHeaderValues(value, options)
           : value,
@@ -416,7 +417,21 @@ export async function executeScript(
   const resourceBinding = '__telescopeResources' + suffix;
   const persist = (): void => {
     scenario.durationMs = performance.now() - started;
-    atomicJSON(scenarioPath, scenario, runner.options);
+    atomicJSON(
+      scenarioPath,
+      {
+        ...scenario,
+        steps: scenario.steps.map(step => ({
+          ...step,
+          startingUrl: redactSensitiveHeaderValues(step.startingUrl, runner.options),
+          endingUrl: redactSensitiveHeaderValues(step.endingUrl, runner.options),
+          navigationUrls: step.navigationUrls?.map(url =>
+            redactSensitiveHeaderValues(url, runner.options),
+          ),
+        })),
+      },
+      runner.options,
+    );
   };
   const addResources = (origin: number, values: ResourceTiming[]): void => {
     for (const resource of values) {

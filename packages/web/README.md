@@ -170,8 +170,9 @@ rather than mixing this RGB method with WPT/Lighthouse definitions.
 The shared design-system controls put Lighthouse, repeat view, and public sharing
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,
-**Requests**, and **Browser** tabs. **Scripting** and **Bulk testing** are disabled
-with **Undergoing internal testing** and **In development** tooltips, respectively.
+**Requests**, **Authentication**, and **Browser** tabs. **Scripting** is enabled
+on compatible v8 locations; **Bulk testing** remains disabled with an
+**In development** tooltip.
 Lighthouse is enabled when the location's controller explicitly reports its
 installed Chromium audit capability. Choose first-step audits or audits per navigation step. Every audit uses one
 additional test step, per repetition and URL, and publishes
@@ -523,7 +524,7 @@ central queue migration.
 ## Native observations in private Insights
 
 General → Capture adds **Native browser timings** and **Browser security checks**,
-both off by default and gated on managed options version 7. The first submits
+both off by default and gated on managed options version 8. The first submits
 `browserTimings: {}`, the second `securityChecks: true`; saved/API/CLI structured
 configuration retains independently selected passive timing options.
 
@@ -537,3 +538,13 @@ reports; unsupported schemas preserve the base report and authorized exports.
 Observed lab INP/windowed blocking are separate from field INP and Lighthouse TTI
 TBT. Generic indexed fields remain unavailable. The UI never treats missing input,
 unsupported APIs or dropped coverage as a measured zero or security success.
+
+## Scripted form journeys
+
+A version 8 location enables Scripting with synchronized guided/text editors for
+navigate/click/wait, fill/select/check and visible/exact-text assertions. Two-field
+text commands use JSON pairs, for example `fill ["#email", "%email%"]`. Older
+locations keep the tab unavailable. Secret parameters are masked in the editor
+and execution values must be supplied again for new runs; literal field values
+remain part of the saved journey. See the public scripted-journey guide for
+capture privacy, bounded failures, repeat-view replay and navigation accounting.

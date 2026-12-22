@@ -216,12 +216,13 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
       ),
     );
   }
+  if (options.parameters) safe.parameters = Object.fromEntries(Object.entries(options.parameters).filter(([, parameter]) => !parameter.secret));
   if (options.device) safe.device = options.device;
   if (options.deviceName) safe.deviceName = options.deviceName;
   if (options.scriptSteps)
     safe.scriptSteps = options.scriptSteps.map(step => {
       if (step.type !== 'navigate') return step;
-      const destination = new URL(step.url);
+      const destination = new URL(step.url, options.url);
       for (const key of [...destination.searchParams.keys()]) {
         if (/(token|secret|password|api[-_]?key)/i.test(key))
           destination.searchParams.delete(key);

@@ -45,7 +45,7 @@ remain part of the opted-in trace. When response bodies are omitted, some
 snapshot styles/images are unavailable. The raw temporary trace is deleted after
 filtering. Sources are not collected. This adds runtime/storage overhead and is
 an opt-in diagnostic artifact, restricted by hosted result access rules.
-The current managed option protocol is version 7 across the runner/controller/API/UI;
+The current managed option protocol is version 8 across the runner/controller/API/UI;
 Playwright trace support was introduced in version 5.
 
 ## Capture privacy
@@ -686,7 +686,7 @@ reproduce physical phone hardware or establish calibrated performance.
 Both options are off by default. Enable `browserTimings: {}` / CLI
 `--browserTimings '{}'` for supported passive main-document timing observations,
 and `securityChecks: true` / `--securityChecks` for passive policy/cookie/mixed-
-content/CSP review. Managed dispatch requires options version 7. The GitHub Action
+content/CSP review. Managed dispatch requires options version 8. The GitHub Action
 accepts independent `browser-timings: 'true'` and `security-checks: 'true'` inputs.
 
 Native observers span ordinary captures and journeys, retaining original document
@@ -717,3 +717,21 @@ reports and the standalone processor use the same validated definitions.
 Known malformed sidecars are rejected before import/storage; bounded unknown
 positive versions remain opaque in authorized exports with an unsupported-view
 message. These observation artifacts are excluded from public report URLs.
+
+## Declarative form journeys
+
+`scriptSteps` now accepts `fill`/`select` with a CSS `selector` and string `value`,
+`check` with `selector` and boolean `checked`, `assert-visible` with `selector`,
+and `assert-text` with `selector` and exact rendered-text `value`, alongside
+navigate/click/wait. Empty fill values clear a field. Each step uses the existing
+bounded measured runner; failure skips later steps and preserves partial reports.
+Repeat view replays all actions in the same browser context. Use replayable test
+accounts and pages. These are literal structured actions, not uploaded JavaScript.
+
+Use `%parameter%` for confidential field values and mark that typed parameter
+`secret: true`. Secret parameters are omitted from captured configuration and
+presets, filtered from known textual diagnostic/network copies, and kept only in
+transient local execution. Supply them again for a fresh run. Literal action
+values are saved; screenshots/video and page transformations require review.
+Binary response payloads are omitted when secret parameters are present.
+Hosted forms and agents negotiate contract version 8 for the new actions.

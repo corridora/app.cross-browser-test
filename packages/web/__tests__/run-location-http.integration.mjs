@@ -612,7 +612,7 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       if (url.href === 'http://127.0.0.1:4321/health') {
         const request = new Request(input, options);
         if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 7, devices: [] }));
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 8, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
@@ -1340,7 +1340,7 @@ test("managed operator location requires an administrator and follows capture pu
       const tabs = advanced.getByRole("tablist", { name: "Advanced settings", exact: true });
       const runsTab = tabs.getByRole("tab", { name: "General", exact: true });
       const throttlingTab = tabs.getByRole("tab", { name: "Throttling", exact: true });
-      const scriptingTab = tabs.getByRole("tab", { name: "Scripting (Undergoing internal testing)", exact: true });
+      const scriptingTab = tabs.getByRole("tab", { name: "Scripting", exact: true });
       assert.equal(await summary.getAttribute("aria-expanded"), "false");
       assert.equal(
         await page.getByRole("combobox", { name: "Browser", exact: true }).isVisible(),
@@ -1389,6 +1389,7 @@ test("managed operator location requires an administrator and follows capture pu
         "General",
         "Throttling",
         "Requests",
+        "Authentication",
         "Browser",
         "Scripting",
         "Bulk testing",
@@ -1397,7 +1398,6 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await throttling.isVisible(), false);
       assert.equal(await scripting.isVisible(), false);
       for (const [tab, description] of [
-        [scriptingTab, "Undergoing internal testing"],
         [tabs.getByRole("tab", { name: "Bulk testing (In development)", exact: true }), "In development"],
       ]) {
         assert.equal(await tab.isDisabled(), true);
@@ -1411,14 +1411,14 @@ test("managed operator location requires an administrator and follows capture pu
       await runsTab.focus();
       await runsTab.press("End");
       assert.equal(
-        await tabs.getByRole("tab", { name: "Browser", exact: true }).getAttribute("aria-selected"),
+        await tabs.getByRole("tab", { name: "Scripting", exact: true }).getAttribute("aria-selected"),
         "true",
       );
       await page.keyboard.press("ArrowRight");
       assert.equal(await runsTab.getAttribute("aria-selected"), "true");
       assert.equal(
         await page.getByRole("textbox", { name: "Script text", includeHidden: true }).count(),
-        0,
+        1,
       );
       assert.equal(
         await page.getByRole("textbox", { name: "Additional URLs for bulk testing", includeHidden: true }).count(),
