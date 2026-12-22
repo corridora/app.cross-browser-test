@@ -1,3 +1,4 @@
+import { readTelescopeEnrichments } from './telescope-enrichments.ts';
 import { readBrowserTimings, readBrowserSecurityAudit } from "./telescope-observations.ts";
 import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "./telescope-diagnostics.ts";
 import { readWebPageTestMetrics } from './telescope-webpagetest.ts';
@@ -172,7 +173,7 @@ export function projectTelescopeArtifacts(artifacts: ReportArtifacts, isSystemAd
 export function projectTelescopeResult(result: TelescopeResult, isSystemAdmin = false): TelescopeResult {
   const admin = isSystemAdmin === true, locationDetails = publicTelescopeLocation(result);
   const summary = readTelescopeSummary(result.summary);
-  const output: TelescopeResult = { id: result.id, name: result.name, description: result.description, url: result.url, capturedAt: result.capturedAt,
+  const output: TelescopeResult = { ...(result.enrichments ? {enrichments:readTelescopeEnrichments(result.enrichments)} : {}), id: result.id, name: result.name, description: result.description, url: result.url, capturedAt: result.capturedAt,
     ...(result.isPublic ? { isPublic: true } : {}), ...(result.visibilityRevision !== undefined ? { visibilityRevision: result.visibilityRevision } : {}),
     ...(result.customMetrics ? { customMetrics: result.customMetrics } : {}),
     browser: result.browser, browserVersion: result.browserVersion, agent: summary?.provenance === 'webpagetest' ? 'WebPageTest' : admin ? result.agent : 'Telescope', viewport: result.viewport, network: result.network, timeout: result.timeout,

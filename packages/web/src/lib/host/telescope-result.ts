@@ -1,3 +1,4 @@
+import type { TelescopeEnrichments } from './telescope-enrichments.ts';
 import type { ReportArtifacts, ReportArtifactSource } from './telescope-report.ts';
 import type { TelescopeCustomMetricValue } from './telescope-custom-metrics.ts';
 import type { TelescopeCaptureSummary } from './telescope-summary.ts';
@@ -87,6 +88,7 @@ export interface TelescopeResultStorage {
 }
 
 export interface TelescopeResult {
+  enrichments?: TelescopeEnrichments;
   isPublic?: true;
   visibilityRevision?: number;
   customMetrics?: TelescopeCustomMetricValue[];

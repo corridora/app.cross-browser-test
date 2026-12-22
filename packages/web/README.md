@@ -548,3 +548,14 @@ locations keep the tab unavailable. Secret parameters are masked in the editor
 and execution values must be supplied again for new runs; literal field values
 remain part of the saved journey. See the public scripted-journey guide for
 capture privacy, bounded failures, repeat-view replay and navigation accounting.
+
+## Field data and technology snapshots
+
+The Insights panel can display configured central CrUX, Cloudflare BEACON and
+passive technology snapshots. Dates, scope, revisions, metric counts and missing
+coverage stay separate from native lab data. The panel and validator are shared
+with Corridora. Download field and technology snapshots exports the authorized
+view, including attribution; public views exclude technology versions/evidence.
+No provider key enters this package and report opening queues no provider/browser
+work. Central server configuration and migration are required; a standalone local
+capture without those snapshots displays availability guidance.
