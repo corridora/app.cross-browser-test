@@ -131,6 +131,7 @@ class TestRunner {
   private telemetry?: BrowserTelemetryCollector;
   private browserTimings?: BrowserTimingCollector;
   private securityChecks?: BrowserSecurityCollector;
+  private observationOutcome: 'completed'|'failed'|'cancelled' = 'completed';
   private navigationMedia?: { calibration: StepMediaCalibration; offsetMs: number; startedMs: number; durationMs?: number };
   private privacyFailure?: Error;
   private browserProxy?: AgentBrowserProxy;
@@ -581,7 +582,7 @@ class TestRunner {
       try { await this.browserTimings.start(context, context.pages()[0]); } catch { this.browserTimings.result.status = 'partial'; this.browserTimings.result.dropped++; }
     }
     if (this.options.securityChecks) {
-      this.securityChecks = new BrowserSecurityCollector(this.options.sensitiveHeaders);
+      this.securityChecks = new BrowserSecurityCollector(this.options.sensitiveHeaders, this.options.securityChecks);
       try { await this.securityChecks.start(context, context.pages()[0]); } catch { this.securityChecks.result.status = 'partial'; this.securityChecks.result.dropped++; }
     }
 
@@ -716,6 +717,9 @@ class TestRunner {
   /** Drain the shared native observers at a measured step boundary without stopping the session. */
   async flushBrowserObservations(): Promise<void> { await this.browserTimings?.flush(); }
 
+  /** Record the measured journey outcome before its shared browser context closes. */
+  markBrowserObservationOutcome(outcome: 'completed'|'failed'|'cancelled'): void { this.observationOutcome = outcome; }
+
   /** Associate diagnostics with a bounded runner-owned step identifier. */
   async markTelemetryStep(kind: 'step-start' | 'step-end', step: string): Promise<void> { await this.telemetry?.boundary(kind, step); }
 
@@ -737,7 +741,7 @@ class TestRunner {
         ...(entry.scripts ? { scripts: entry.scripts.map(script => ({ ...script, origin: redactSensitiveHeaderValues(script.origin, this.options) === script.origin ? script.origin : '' })) } : {}),
       })) });
     }
-    if (this.securityChecks) this.writeJSON('security-audit.json', await this.securityChecks.stop());
+    if (this.securityChecks) this.writeJSON('security-audit.json', await this.securityChecks.stop(this.options.signal?.aborted ? 'cancelled' : this.observationOutcome));
   }
 
   /** Redact captured page identity before retaining a bounded diagnostic sidecar. */
@@ -1231,6 +1235,7 @@ class TestRunner {
 
   /** Preserves available failure diagnostics without replacing the original error. */
   async finalizeFailure(error: unknown): Promise<void> {
+    this.observationOutcome = this.options.signal?.aborted ? 'cancelled' : 'failed';
     const message = error instanceof Error ? error.message : String(error);
     if (this.page && !this.page.isClosed()) {
       try {
@@ -1270,6 +1275,7 @@ class TestRunner {
     status: RunStatus = 'passed',
     error?: string,
   ): Promise<void> {
+    this.observationOutcome = status === 'passed' ? 'completed' : status === 'cancelled' ? 'cancelled' : 'failed';
     if (status === 'passed') this.throwIfAborted();
     this.reportProgress('finalizing');
     await this.closeContext();

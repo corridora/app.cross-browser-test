@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 
 it('gates passive collectors with a strict versioned structured contract', () => {
-  expect(TELESCOPE_OPTIONS_VERSION).toBe(9);
+  expect(TELESCOPE_OPTIONS_VERSION).toBe(10);
   expect(
     parseTelescopeCaptureOptions({ browserTimings: {}, securityChecks: true }),
   ).toEqual({ browserTimings: {}, securityChecks: true });

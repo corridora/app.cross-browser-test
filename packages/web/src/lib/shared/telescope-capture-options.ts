@@ -1,3 +1,10 @@
+export interface BrowserSecurityOptions {
+  allowedThirdPartyOrigins?: string[];
+  sri?: boolean;
+  serviceWorkers?: boolean;
+  storageKeyNames?: string[];
+  suppressRules?: string[];
+}
 
 /** Native timing selections. Optional contexts and mutating/profiling modules require explicit selection. */
 export interface BrowserTimingOptions {
@@ -12,7 +19,7 @@ export interface BrowserTimingOptions {
 
 
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 9;
+export const TELESCOPE_OPTIONS_VERSION = 10;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -71,7 +78,7 @@ export interface TelescopeCaptureOptions {
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
-  securityChecks?: boolean;
+  securityChecks?: boolean | BrowserSecurityOptions;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -407,6 +414,10 @@ export function parseTelescopeCaptureOptions(
       if(timing.annotations!==undefined && (!Array.isArray(timing.annotations)||timing.annotations.length>16||!timing.annotations.every(item=>item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).every(key=>['selector','kind'].includes(key))&&typeof item.selector==='string'&&item.selector.length>0&&item.selector.length<=256&&!Array.from(item.selector as string).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)&&['element','container'].includes(item.kind)))) fail('Choose up to 16 bounded element/container annotation selectors.');
       if(timing.videoSelectors!==undefined && (!Array.isArray(timing.videoSelectors)||timing.videoSelectors.length>4||!timing.videoSelectors.every(selector=>typeof selector==='string'&&selector.length>0&&selector.length<=256&&!Array.from(selector).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)))) fail('Choose up to four bounded video selectors.');
       result.browserTimings = { ...timing } as BrowserTimingOptions;
+    } else if (key === 'securityChecks') {
+      const security = readBrowserSecurityOptions(value);
+      if (security === null) fail('Use a boolean or bounded passive security selections.');
+      if (security !== false) result.securityChecks = security;
     } else if (
       key === "debug" ||
       key === "disableJS" ||
@@ -414,7 +425,7 @@ export function parseTelescopeCaptureOptions(
       key === "captureResponseBodies" ||
       key === "includePlaywrightReport" ||
       key === "browserTelemetry" ||
-      key === "visualMetrics" || key === "securityChecks"
+      key === "visualMetrics"
     ) {
       if (typeof value !== "boolean") fail(`${key} must be true or false.`);
       if (value) result[key] = true;
@@ -593,4 +604,33 @@ export function expandTelescopeVariables(
       return String(parameters[name].value);
     return fail(`Unknown ${userAgent ? "User Agent" : "script"} variable: ${name ?? ""}.`);
   });
+}
+
+export const SECURITY_RULE_IDS: readonly string[] = ['http-navigation', 'hsts-missing', 'csp-missing', 'csp-permissive', 'framing-policy', 'nosniff-missing', 'referrer-policy', 'permissions-policy', 'cookie-secure', 'cookie-httponly', 'mixed-content', 'csp-violation', 'hsts-parse-review', 'csp-parse-review', 'permissions-policy-review', 'third-party-origin', 'sri-missing', 'sri-invalid', 'service-worker', 'storage-key'];
+/** Strict passive security selections; origins/keys are execution config, not retained evidence. */
+export function readBrowserSecurityOptions(value: unknown): boolean | BrowserSecurityOptions | null {
+  if (typeof value === 'boolean') return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  if (Object.keys(data).some(key => !['allowedThirdPartyOrigins', 'sri', 'serviceWorkers', 'storageKeyNames', 'suppressRules'].includes(key))) return null;
+  const result: BrowserSecurityOptions = {};
+  for (const key of ['sri', 'serviceWorkers'] as const) {
+    if (data[key] !== undefined) {
+      if (typeof data[key] !== 'boolean') return null;
+      result[key] = data[key];
+    }
+  }
+  for (const key of ['allowedThirdPartyOrigins', 'storageKeyNames', 'suppressRules'] as const) {
+    const values = data[key];
+    if (values === undefined) continue;
+    if (!Array.isArray(values) || values.length > 32 || !values.every(item => typeof item === 'string' && item.length > 0 && item.length <= (key === 'allowedThirdPartyOrigins' ? 256 : 80) && !Array.from(item).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127))) return null;
+    if (key === 'allowedThirdPartyOrigins') {
+      for (const item of values) {
+        try { const url = new URL(item); if (!['http:', 'https:'].includes(url.protocol) || url.origin !== item || url.username || url.password) return null; } catch { return null; }
+      }
+    }
+    if (key === 'suppressRules' && values.some(rule => !SECURITY_RULE_IDS.includes(rule))) return null;
+    result[key] = [...new Set(values)].sort();
+  }
+  return result;
 }

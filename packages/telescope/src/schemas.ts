@@ -1,3 +1,5 @@
+import { readBrowserSecurityOptions } from './captureObservations.js';
+import type { BrowserSecurityOptions } from './types.js';
 import { z } from 'zod';
 
 export const CookieSchema = z
@@ -108,3 +110,14 @@ export const BrowserTimingsSchema = z.union([
     })
     .strict(),
 ]);
+
+/** Strict optional passive modules; feature selections never enable active scanners. */
+export const BrowserSecuritySchema = z
+  .custom<boolean | BrowserSecurityOptions>(
+    value => readBrowserSecurityOptions(value) !== null,
+    'Use a boolean or bounded passive security selections.',
+  )
+  .transform(
+    value =>
+      readBrowserSecurityOptions(value) as boolean | BrowserSecurityOptions,
+  );

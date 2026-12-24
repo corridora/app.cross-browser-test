@@ -532,7 +532,7 @@ central queue migration.
 ## Native observations in private Insights
 
 General → Capture adds **Native browser timings** and **Browser security checks**,
-both off by default and gated on managed options version 9. The first submits
+both off by default and gated on managed options version 10. The first submits
 `browserTimings: {}`, the second `securityChecks: true`; saved/API/CLI structured
 configuration retains independently selected passive timing options.
 
@@ -601,3 +601,36 @@ clean install; updating the lockfile is not publication.
 from the root. Set `CBT_TIMING_REPORT_HOST=dashboard` to test the built sibling
 Corridora host with the same assertions. These fixtures use local mock sessions,
 not real results or live rollout evidence.
+
+
+### Passive security v2
+
+`securityChecks: true` / `--securityChecks` retains passive defaults, off unless
+selected. Structured options (CLI `--securityChecks '{"sri":true}'`) additionally
+select exact `allowedThirdPartyOrigins` (at most 32; an empty list allows no third
+party), `sri`, `serviceWorkers`, exact `storageKeyNames` (at most 32) and known
+`suppressRules`. No wildcard origins or arbitrary code are accepted. DOM inventory
+is post-measurement and final-document only; cookies are accepted final-URL only.
+Metadata/name counts never read storage values or retain raw policy/key/origin
+strings. Sensitive CSP/cookie headers disable corresponding derived evidence.
+
+Version 2 retains rule revision/fingerprints, module availability, redirect/failure
+coverage, bounded parse counts and overhead. V1 remains readable; known malformed
+v2 fails import, and future v3+ stays opaque/private. Protocol 10 readers must
+precede new producers. These checks add no scan/provider requests, start no workers
+and do not prove effective policy enforcement or application security.
+
+From the app.cbt root after building:
+`node packages/telescope/scripts/compareSecurityAudits.mjs BEFORE.json AFTER.json`
+compares stable rule categories only with matching definitions/options and complete
+coverage. Missing evidence is labelled unavailable; a category not observed again
+is not a proven fix. Suppressions retain raw findings and are never deleted.
+`node packages/telescope/scripts/benchmarkBrowserSecurity.mjs` runs three local
+pairs; optional `CBT_SECURITY_BENCH_OPTIONS` selects modules. Accounting and these
+local trials are not fleet overhead guarantees or a default-on decision.
+
+The explicitly illustrative security sample is
+`/preview/cbt/result?example=security&tab=insights`. After both hosts are built,
+run `node --test packages/web/__tests__/browser-security-report-http.integration.mjs`
+from app.cbt; `CBT_TIMING_REPORT_HOST=dashboard` checks the sibling Corridora host.
+These local mock sessions do not establish deployed authorization acceptance.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { illustrativeNativeTimings } from '$lib/host/telescope-native-example.ts';
+  import { illustrativeNativeTimings, illustrativeSecurityAudit } from '$lib/host/telescope-native-example.ts';
   import { goto } from '$app/navigation';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
   import StatusBadge from '@corridora/design-system/components/StatusBadge.svelte';
@@ -11,7 +11,7 @@
 
   const baseResult = seedResults()[0];
   const example = $derived(page.url.searchParams.get('example') ?? 'page');
-  const result = $derived({ ...baseResult, artifacts: example === 'missing' ? {} : {...sampleReportArtifacts(baseResult, example === 'journey'), ...(example.startsWith('native')?{nativeTimings:illustrativeNativeTimings(Date.parse(baseResult.capturedAt),example!=='native-unmapped')}:{})} });
+  const result = $derived({ ...baseResult, artifacts: example === 'missing' ? {} : {...sampleReportArtifacts(baseResult, example === 'journey'), ...(example==='security'?{securityAudit:illustrativeSecurityAudit()}:{}) , ...(example.startsWith('native')?{nativeTimings:illustrativeNativeTimings(Date.parse(baseResult.capturedAt),example!=='native-unmapped')}:{})} });
   function chooseExample(value: string) {
     const url = new URL(page.url);
     url.searchParams.set('example', value); url.searchParams.delete('step');url.searchParams.delete('mediaTime');
@@ -38,6 +38,7 @@
     <button type="button" aria-pressed={example === 'page'} onclick={() => chooseExample('page')}>Page load</button>
     <button type="button" aria-pressed={example === 'journey'} onclick={() => chooseExample('journey')}>Scripted journey</button>
     <button type="button" aria-pressed={example === 'native'} onclick={() => chooseExample('native')}>Native timings</button>
+    <button type="button" aria-pressed={example === 'security'} onclick={() => chooseExample('security')}>Security checks</button>
     <button type="button" aria-pressed={example === 'missing'} onclick={() => chooseExample('missing')}>Missing artifacts</button>
   </ButtonGroup>
   <TelescopeReport {result}/>

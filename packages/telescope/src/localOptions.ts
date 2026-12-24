@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BrowserTimingsSchema } from './schemas.js';
+import { BrowserTimingsSchema, BrowserSecuritySchema } from './schemas.js';
 
 import { normalizeCLIConfig } from './config.js';
 import { assertSensitiveAuthorizationUrl } from './capturePrivacy.js';
@@ -69,7 +69,7 @@ const localOptionsSchema = z
     browserTelemetry: z.boolean().optional(),
     visualMetrics: z.boolean().optional(),
     browserTimings: BrowserTimingsSchema.optional(),
-    securityChecks: z.boolean().optional(),
+    securityChecks: BrowserSecuritySchema.optional(),
     cookies: CookiesSchema.optional(),
     loginRequest: z.record(z.string(), z.unknown()).optional(),
     auth: z.union([AuthSchema, z.literal(false)]).optional(),

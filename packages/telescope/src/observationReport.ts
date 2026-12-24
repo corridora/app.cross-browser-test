@@ -95,8 +95,20 @@ export function renderObservationReport(directory: string): string {
         '<p>Unsupported or unavailable security schema. The original JSON is retained.</p>';
     else {
       html += `<p>${escape(data.status)}; ${data.navigations} navigation requests; ${data.requests} observed requests; ${data.cookieCount} cookies at the final URL; ${data.dropped} observations omitted.</p><ul>`;
+      if (data.ruleRevision)
+        html += `<li>Rule revision ${data.ruleRevision}; stable category fingerprints. Suppressed findings remain in this private export.</li>`;
+      if (data.modules)
+        html += `<li>Optional module availability: ${escape(JSON.stringify(data.modules))}. DOM inventory is final-document only; cookies are final-URL only.</li>`;
+      if (data.inventory)
+        html += `<li>Bounded count-only inventory: ${escape(JSON.stringify(data.inventory))}</li>`;
+      if (data.outcomes)
+        html += `<li>Coverage outcomes: ${escape(JSON.stringify(data.outcomes))}</li>`;
+      if (data.policies)
+        html += `<li>Policy parse counts: ${escape(JSON.stringify(data.policies))}</li>`;
+      if (data.overhead)
+        html += `<li>Collector accounting (not page slowdown): ${escape(JSON.stringify(data.overhead))}</li>`;
       for (const finding of data.findings)
-        html += `<li><strong>${escape(SECURITY_RULES[finding.rule].title)}</strong>: ${escape(finding.severity)}, ${escape(finding.confidence)}, navigation ${finding.navigation}, ${finding.count} observation(s). ${escape(SECURITY_RULES[finding.rule].remediation)}</li>`;
+        html += `<li>${finding.suppressed ? 'Suppressed · ' : ''}${escape(finding.fingerprint ?? '')} · <strong>${escape(SECURITY_RULES[finding.rule].title)}</strong>: ${escape(finding.severity)}, ${escape(finding.confidence)}, navigation ${finding.navigation}, ${finding.count} observation(s). ${escape(SECURITY_RULES[finding.rule].remediation)}</li>`;
       html += '</ul>';
     }
     html += '</section>';

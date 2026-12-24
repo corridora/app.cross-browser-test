@@ -196,7 +196,7 @@ export interface LaunchOptions {
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
-  securityChecks?: boolean;
+  securityChecks?: boolean | BrowserSecurityOptions;
   cookies?: Cookie | Cookie[];
   args?: string[];
   blockDomains?: string[];
@@ -240,7 +240,7 @@ export interface DefaultOptions {
   browserTelemetry: boolean;
   visualMetrics: boolean;
   browserTimings: BrowserTimingOptions | false;
-  securityChecks: boolean;
+  securityChecks: boolean | BrowserSecurityOptions;
   sensitiveHeaders: string[];
   baseline: boolean;
   browser: BrowserName;
@@ -1242,7 +1242,7 @@ export interface CLIOptions {
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
-  securityChecks?: boolean;
+  securityChecks?: boolean | BrowserSecurityOptions;
   cookies?: Cookie | Cookie[];
   flags?: string[];
   blockDomains?: string[];
@@ -1438,7 +1438,7 @@ export interface TelescopeCaptureOptions {
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
-  securityChecks?: boolean;
+  securityChecks?: boolean | BrowserSecurityOptions;
   cookies?: Record<string, unknown>[];
   flags?: string[];
   blockDomains?: string[];
@@ -1537,15 +1537,37 @@ export interface BrowserTimings {
   summaries: BrowserTimingSummary[]; dropped: number; routes?: BrowserTimingRoute[];
   overhead?: { packets: number; observerMs: number; flushMs: number; flushTimeouts: number };
 }
+/** Explicit passive security modules. No payload execution or additional network requests. */
+export interface BrowserSecurityOptions {
+  allowedThirdPartyOrigins?: string[];
+  sri?: boolean;
+  serviceWorkers?: boolean;
+  storageKeyNames?: string[];
+  suppressRules?: string[];
+}
 export interface BrowserSecurityFinding {
   rule: string; severity: 'warning' | 'info'; confidence: 'observed' | 'heuristic';
   navigation: number; count: number;
+  revision?: 2; fingerprint?: string; suppressed?: boolean;
 }
+export type BrowserSecurityModuleStatus = 'not-selected' | 'observed' | 'partial' | 'unavailable';
 export interface BrowserSecurityAudit {
-  schemaVersion: 1; analyzer: 'passive-browser-v1'; scope: 'observed-main-document';
+  schemaVersion: 1 | 2; analyzer: 'passive-browser-v1' | 'passive-browser-v2'; scope: 'observed-main-document';
   status: 'ready' | 'partial' | 'unavailable'; navigations: number; requests: number;
   cookieCount: number; dropped: number; policyViolations: number; policyEnforced: number; policyReportOnly: number;
   cookieAttributes: { secure: number; httpOnly: number; strict: number; lax: number; none: number; session: number };
   coverage: { headers: boolean; cookies: boolean; mixedContent: boolean; policyViolations: boolean };
   findings: BrowserSecurityFinding[];
+  ruleRevision?: 2;
+  configuration?: { policyFingerprint: string; thirdParty: boolean; allowedOrigins: number; sri: boolean; serviceWorkers: boolean; storageKeyCount: number; suppressedRules: string[] };
+  modules?: { thirdParty: BrowserSecurityModuleStatus; sri: BrowserSecurityModuleStatus; serviceWorkers: BrowserSecurityModuleStatus; storage: BrowserSecurityModuleStatus };
+  outcomes?: { responseHeaders: number; redirects: number; failedNavigations: number; documents: number; snapshotFailures: number; sensitivePolicyHeaders: number; capture: 'completed' | 'failed' | 'cancelled'; cookieScope: 'final-url'; inventoryScope: 'final-document' };
+  policies?: { enforced: number; reportOnly: number; malformed: number; duplicateDirectives: number };
+  inventory?: { thirdPartyRequests: number; unapprovedRequests: number; integrityElements: number; integrityMissing: number; integrityInvalid: number; serviceWorkerRegistrations: number; serviceWorkerControllers: number; storageKeys: number; matchedStorageKeys: number };
+  overhead?: { headerReads: number; headerReadMs: number; analysisMs: number; snapshotMs: number; snapshotTimeouts: number };
+}
+export interface BrowserSecurityComparison {
+  status: 'comparable' | 'unavailable';
+  reason?: 'incompatible-definition' | 'different-options' | 'incomplete-coverage';
+  added: string[]; notObserved: string[]; changed: string[]; unchanged: string[];
 }

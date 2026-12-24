@@ -6,7 +6,7 @@ import {
 
 describe('capture privacy options', () => {
   test('advertises the diagnostics contract version', () => {
-    expect(TELESCOPE_OPTIONS_VERSION).toBe(9);
+    expect(TELESCOPE_OPTIONS_VERSION).toBe(10);
   });
 
   test('requires an explicit boolean opt-in for each body direction', () => {
