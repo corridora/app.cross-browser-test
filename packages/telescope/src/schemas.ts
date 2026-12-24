@@ -45,9 +45,66 @@ export const PositiveIntSchema = z.coerce.number().int().positive();
 export const PositiveFloatSchema = z.coerce.number().positive();
 
 /** Bounded passive observer selection; native browser feature detection remains authoritative. */
-export const BrowserTimingsSchema = z.union([z.literal(false), z.object({
-  element: z.boolean().optional(), event: z.boolean().optional(), longtask: z.boolean().optional(),
-  longAnimationFrame: z.boolean().optional(), softNavigation: z.boolean().optional(), lifecycle: z.boolean().optional(),
-  navigation: z.boolean().optional(), resource: z.boolean().optional(),
-  eventDurationThreshold: z.number().int().min(16).max(104).refine(value => value % 8 === 0).optional(),
-}).strict()]);
+export const BrowserTimingsSchema = z.union([
+  z.literal(false),
+  z
+    .object({
+      element: z.boolean().optional(),
+      event: z.boolean().optional(),
+      longtask: z.boolean().optional(),
+      longAnimationFrame: z.boolean().optional(),
+      softNavigation: z.boolean().optional(),
+      lifecycle: z.boolean().optional(),
+      navigation: z.boolean().optional(),
+      resource: z.boolean().optional(),
+      detailedAttribution: z.boolean().optional(),
+      childFrames: z.boolean().optional(),
+      workers: z.boolean().optional(),
+      container: z.boolean().optional(),
+      selfProfiling: z.boolean().optional(),
+      annotations: z
+        .array(
+          z
+            .object({
+              selector: z
+                .string()
+                .min(1)
+                .max(256)
+                .refine(
+                  value =>
+                    !Array.from(value).some(
+                      char =>
+                        char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+                    ),
+                ),
+              kind: z.enum(['element', 'container']),
+            })
+            .strict(),
+        )
+        .max(16)
+        .optional(),
+      videoSelectors: z
+        .array(
+          z
+            .string()
+            .min(1)
+            .max(256)
+            .refine(
+              value =>
+                !Array.from(value).some(
+                  char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+                ),
+            ),
+        )
+        .max(4)
+        .optional(),
+      eventDurationThreshold: z
+        .number()
+        .int()
+        .min(16)
+        .max(104)
+        .refine(value => value % 8 === 0)
+        .optional(),
+    })
+    .strict(),
+]);

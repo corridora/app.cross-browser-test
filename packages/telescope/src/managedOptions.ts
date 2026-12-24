@@ -6,7 +6,7 @@ import type {
   TelescopeVariableContext,
 } from './types.js';
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 8;
+export const TELESCOPE_OPTIONS_VERSION = 9;
 export const TELESCOPE_CONNECTIONS = [
   'cable',
   'dsl',
@@ -439,12 +439,14 @@ export function parseTelescopeCaptureOptions(
       if (value !== 1) result.frameRate = value;
     } else if (key === 'browserTimings') {
       if (value === false) continue;
-      const timing = object(value, 'Browser timings', 9);
-      const keys = ['element', 'event', 'longtask', 'longAnimationFrame', 'softNavigation', 'lifecycle', 'navigation', 'resource'];
-      if (Object.keys(timing).some(name => ![...keys, 'eventDurationThreshold'].includes(name))) fail('Unknown browser timing option.');
+      const timing = object(value, 'Browser timings', 16);
+      const keys = ['element', 'event', 'longtask', 'longAnimationFrame', 'softNavigation', 'lifecycle', 'navigation', 'resource', 'detailedAttribution', 'childFrames', 'workers', 'container', 'selfProfiling'];
+      if (Object.keys(timing).some(name => ![...keys, 'eventDurationThreshold', 'annotations', 'videoSelectors'].includes(name))) fail('Unknown browser timing option.');
       for (const name of keys) if (timing[name] !== undefined && typeof timing[name] !== 'boolean') fail('Timing selections must be booleans.');
       const threshold = timing.eventDurationThreshold;
       if (threshold !== undefined && (typeof threshold !== 'number' || !Number.isInteger(threshold) || threshold < 16 || threshold > 104 || threshold % 8)) fail('Event duration threshold must be 16–104 ms in multiples of 8.');
+      if(timing.annotations!==undefined && (!Array.isArray(timing.annotations)||timing.annotations.length>16||!timing.annotations.every(item=>item&&typeof item==='object'&&!Array.isArray(item)&&Object.keys(item).every(key=>['selector','kind'].includes(key))&&typeof item.selector==='string'&&item.selector.length>0&&item.selector.length<=256&&!Array.from(item.selector as string).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)&&['element','container'].includes(item.kind)))) fail('Choose up to 16 bounded element/container annotation selectors.');
+      if(timing.videoSelectors!==undefined && (!Array.isArray(timing.videoSelectors)||timing.videoSelectors.length>4||!timing.videoSelectors.every(selector=>typeof selector==='string'&&selector.length>0&&selector.length<=256&&!Array.from(selector).some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)))) fail('Choose up to four bounded video selectors.');
       result.browserTimings = { ...timing } as BrowserTimingOptions;
     } else if (
       key === 'debug' ||

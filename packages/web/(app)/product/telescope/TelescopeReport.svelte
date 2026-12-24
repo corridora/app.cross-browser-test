@@ -21,7 +21,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   import ReportBottlenecks from './report/ReportBottlenecks.svelte';
   import ReportConsole from './report/ReportConsole.svelte';
   import ReportConfiguration from './report/ReportConfiguration.svelte';
-  import { artifactUrl, captureFor, captureOriginEpoch, captureMediaMilestones, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
+  import { artifactUrl, captureFor, captureOriginEpoch, captureMediaMilestones, captureNativeEndMs, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
   import { sampleReportArtifacts } from './report/fixtures.ts';
   import type { ReportArtifacts } from './report/types.ts';
   import { bytes, dateTime, downloadFile, milliseconds, reportTabs, statusTone } from './model.ts';
@@ -55,6 +55,13 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   const rating = $derived(liveRating?.resultId === result.id ? liveRating.value
     : result.contentRating ?? (result.ratingEnabled ? 'unknown' : 'safe'));
   const requestedStep = $derived(page.url.searchParams.get('step'));
+const requestedMediaTime = $derived.by(()=>{const raw=page.url.searchParams.get('mediaTime');const ms=Number(raw);return raw!==null&&raw.trim()!==''&&Number.isFinite(ms)&&ms>=0&&ms<=3600000?ms:null;});
+function showNativeTime(epochMs:number){
+  const origin=captureOriginEpoch(capture);if(origin===null)return;
+  const ms=epochMs-origin;if(!Number.isFinite(ms)||ms<0||(capture.step?.durationMs!==undefined&&ms>capture.step.durationMs))return;
+  const url=new URL(page.url);url.searchParams.set('tab','waterfall');url.searchParams.set('mediaTime',String(ms));void goto(url.pathname+url.search,{noScroll:true,keepFocus:true});
+}
+
   const loadKey = $derived(JSON.stringify([result.id, requestedStep, isSystemAdmin, result.artifactSource]));
   const aliases: Record<string, string> = { 'all-metrics': 'metrics', 'filmstrip-video': 'filmstrip', config: 'configuration' };
   const activeTab = $derived.by(() => {
@@ -152,11 +159,13 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
 
   function selectTab(tab: string) {
     const url = new URL(page.url);
+    url.searchParams.delete('mediaTime');
     if (tab === 'summary') url.searchParams.delete('tab'); else url.searchParams.set('tab', tab);
     void goto(url.pathname + url.search, { noScroll: true, keepFocus: true });
   }
   function stepHref(id: string) {
-    const url = new URL(page.url); url.searchParams.set('step', id); return url.pathname + url.search;
+    const url = new URL(page.url);
+    url.searchParams.delete('mediaTime'); url.searchParams.set('step', id); return url.pathname + url.search;
   }
 </script>
 
@@ -252,7 +261,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
                     {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
                   </Panel>
                 </div>
-              {:else if tab.id === 'insights'}<TelescopeInsights enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
+              {:else if tab.id === 'insights'}<TelescopeInsights illustrative={capture.sample} ontimeselect={captureOriginEpoch(capture)!==null && (capture.video || capture.frames.length) && (capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation' || capture.visualProgress?.origin === 'interval') ? showNativeTime : undefined} enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
  timingHref={result.artifactSource?.files.includes("browser-timings.json") ? artifactUrl(result.artifactSource.baseUrl, "browser-timings.json") : null}
  securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
@@ -260,11 +269,11 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">
                   {#snippet actions()}<ButtonGroup label="Waterfall downloads" compact>{#if capture.downloads.har}<a href={capture.downloads.har} download="pageload.har">Download HAR</a>{:else if capture.har}<button type="button" onclick={() => downloadFile(`${result.id}.har`,JSON.stringify(capture.har,null,2))}>Download HAR</button>{/if}</ButtonGroup>{/snippet}
                   {#if activeTab === 'waterfall'}
-                    <HarMediaWaterfall milestones={captureMediaMilestones(capture)} har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
+                    <HarMediaWaterfall cursorMs={requestedMediaTime ?? undefined} expanded={requestedMediaTime !== null} milestones={captureMediaMilestones(capture)} har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
                     frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename, completeness: frame.completeness }))}
                     telemetry={capture.telemetry} originEpochMs={captureOriginEpoch(capture)}
                     mediaAligned={capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation' || capture.visualProgress?.origin === 'interval'}
-                    videoSrc={capture.video} durationMs={capture.step?.durationMs ?? 0} captureKey={`${result.id}:${capture.artifactBase}`}
+                    videoSrc={capture.video} durationMs={captureNativeEndMs(capture)} captureKey={`${result.id}:${capture.artifactBase}`}
                     mediaNote={[
                       capture.visualProgress ? `RGB difference v1 · final recorded image · ${capture.visualProgress.status}. ${capture.visualProgress.reason ?? ''}` : '',
                       capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',

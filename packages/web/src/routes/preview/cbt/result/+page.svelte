@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { illustrativeNativeTimings } from '$lib/host/telescope-native-example.ts';
   import { goto } from '$app/navigation';
   import ButtonGroup from '@corridora/design-system/components/ButtonGroup.svelte';
   import StatusBadge from '@corridora/design-system/components/StatusBadge.svelte';
@@ -10,10 +11,10 @@
 
   const baseResult = seedResults()[0];
   const example = $derived(page.url.searchParams.get('example') ?? 'page');
-  const result = $derived({ ...baseResult, artifacts: example === 'missing' ? {} : sampleReportArtifacts(baseResult, example === 'journey') });
+  const result = $derived({ ...baseResult, artifacts: example === 'missing' ? {} : {...sampleReportArtifacts(baseResult, example === 'journey'), ...(example.startsWith('native')?{nativeTimings:illustrativeNativeTimings(Date.parse(baseResult.capturedAt),example!=='native-unmapped')}:{})} });
   function chooseExample(value: string) {
     const url = new URL(page.url);
-    url.searchParams.set('example', value); url.searchParams.delete('step');
+    url.searchParams.set('example', value); url.searchParams.delete('step');url.searchParams.delete('mediaTime');
     void goto(url.pathname + url.search, {noScroll:true});
   }
 </script>
@@ -36,6 +37,7 @@
   <ButtonGroup label="Result examples" align="start" compact>
     <button type="button" aria-pressed={example === 'page'} onclick={() => chooseExample('page')}>Page load</button>
     <button type="button" aria-pressed={example === 'journey'} onclick={() => chooseExample('journey')}>Scripted journey</button>
+    <button type="button" aria-pressed={example === 'native'} onclick={() => chooseExample('native')}>Native timings</button>
     <button type="button" aria-pressed={example === 'missing'} onclick={() => chooseExample('missing')}>Missing artifacts</button>
   </ButtonGroup>
   <TelescopeReport {result}/>

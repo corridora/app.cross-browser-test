@@ -172,7 +172,7 @@ observed engine/version, requested launch settings, document segments and runner
 boundaries. Marker and sample timestamps remain distinct. Both report hosts use
 the bounded v1/v2 projection; raw runner/user-agent/platform strings are excluded.
 Firefox/WebKit expose available identity/page hints, with native counters unavailable.
-The shared viewer requires design-system `1.1.0-rc.4`; publish the reviewed candidate
+The shared viewer requires design-system `1.1.0-rc.5`; publish the reviewed candidate
 before clean registry installation. See the agent README for sources and bounds.
 
 The shared design-system controls put Lighthouse, repeat view, and public sharing
@@ -532,7 +532,7 @@ central queue migration.
 ## Native observations in private Insights
 
 General → Capture adds **Native browser timings** and **Browser security checks**,
-both off by default and gated on managed options version 8. The first submits
+both off by default and gated on managed options version 9. The first submits
 `browserTimings: {}`, the second `securityChecks: true`; saved/API/CLI structured
 configuration retains independently selected passive timing options.
 
@@ -573,7 +573,7 @@ Media follow-up adds measured navigation milestone jumps (including real zero),
 64-button bounded filmstrips with full-range keyboard/touch scrolling, explicit
 recording-ended behavior and recording replacement cleanup. Interval steps and
 unknown media origins have no navigation jumps. Both hosts consume design-system
-`1.1.0-rc.4`; publish the reviewed candidate or supply its verified tarball before
+`1.1.0-rc.5`; publish the reviewed candidate or supply its verified tarball before
 clean installation. No registry publication or deployed fleet acceptance is
 established by local builds. Representative-run statistics remain separate.
 
@@ -583,3 +583,21 @@ Chrome and FFmpeg; it serves only a disposable fixture, generates a silent test
 pattern recording, and measures native/shared drift, heap retention, 20 capture
 replacements and 2,400-frame/1,000-request interaction. Set `CBT_MEDIA_PERF_OUTPUT`
 to retain its JSON measurements outside the repository.
+
+
+## Native timing v2 navigation
+
+Private Insights supports context/type filters, 50-row pagination through the
+bounded dataset, local-clock selection, provenance details and retained opaque
+resource links. Compatible media and bracketed clocks enable a one-time seek to
+the red waterfall cursor. Unknown clocks remain local; changing tab/step clears
+the request. Design-system rc.5 supports this seed with independent local controls.
+The source candidate must be published or its reviewed tarball supplied before a
+clean install; updating the lockfile is not publication.
+
+`/preview/cbt/result?example=native&tab=insights` is explicitly illustrative;
+`example=native-unmapped` exercises unknown clocks. After building, run
+`node --test packages/web/__tests__/native-timing-report-http.integration.mjs`
+from the root. Set `CBT_TIMING_REPORT_HOST=dashboard` to test the built sibling
+Corridora host with the same assertions. These fixtures use local mock sessions,
+not real results or live rollout evidence.

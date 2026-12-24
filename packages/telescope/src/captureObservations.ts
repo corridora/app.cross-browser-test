@@ -4,6 +4,11 @@ import type {
   BrowserTimingRecord,
   BrowserTimingSummary,
   BrowserSecurityAudit,
+  BrowserTimingElement,
+  BrowserTimingRect,
+  BrowserTimingPaint,
+  BrowserTimingProfile,
+  BrowserTimingRoute,
 } from './types.js';
 
 export const TIMING_TYPES = [
@@ -20,6 +25,11 @@ export const TIMING_TYPES = [
   'resource',
   'layout-shift',
   'lifecycle',
+  'container',
+  'video-frame',
+  'profile',
+  'mark',
+  'measure',
 ] as const;
 export const TIMING_NUMBERS = [
   'processingStart',
@@ -73,6 +83,13 @@ export const TIMING_NUMBERS = [
   'sourceCount',
   'scriptCount',
   'persisted',
+  'interactionCount',
+  'annotatedCount',
+  'mediaTime',
+  'presentedFrames',
+  'expectedDisplayTime',
+  'taskCount',
+  'visible',
 ] as const;
 export const TIMING_OPTION_KEYS = [
   'element',
@@ -83,6 +100,11 @@ export const TIMING_OPTION_KEYS = [
   'lifecycle',
   'navigation',
   'resource',
+  'detailedAttribution',
+  'childFrames',
+  'workers',
+  'container',
+  'selfProfiling',
 ] as const;
 export const SECURITY_RULES: Record<
   string,
@@ -175,9 +197,12 @@ export function readBrowserTimingOptions(
     !object(value) ||
     Object.keys(value).some(
       key =>
-        ![...TIMING_OPTION_KEYS, 'eventDurationThreshold'].includes(
-          key as (typeof TIMING_OPTION_KEYS)[number],
-        ),
+        ![
+          ...TIMING_OPTION_KEYS,
+          'eventDurationThreshold',
+          'annotations',
+          'videoSelectors',
+        ].includes(key as (typeof TIMING_OPTION_KEYS)[number]),
     )
   )
     return null;
@@ -197,13 +222,47 @@ export function readBrowserTimingOptions(
       return null;
     result.eventDurationThreshold = value.eventDurationThreshold;
   }
+  if (value.annotations !== undefined) {
+    if (!Array.isArray(value.annotations) || value.annotations.length > 16)
+      return null;
+    result.annotations = [];
+    for (const item of value.annotations) {
+      if (
+        !object(item) ||
+        Object.keys(item).some(key => !['selector', 'kind'].includes(key)) ||
+        !text(item.selector, 256) ||
+        !item.selector.length ||
+        !['element', 'container'].includes(String(item.kind))
+      )
+        return null;
+      result.annotations.push({
+        selector: item.selector,
+        kind: item.kind as 'element' | 'container',
+      });
+    }
+  }
+  if (value.videoSelectors !== undefined) {
+    if (
+      !Array.isArray(value.videoSelectors) ||
+      value.videoSelectors.length > 4 ||
+      !value.videoSelectors.every(
+        selector => text(selector, 256) && selector.length > 0,
+      )
+    )
+      return null;
+    result.videoSelectors = [...(value.videoSelectors as string[])];
+  }
   return result;
 }
 
 /** Derive bounded lab observations, preserving unavailable input and merging blocking overlaps. */
 export function summarizeBrowserTimings(
-  data: Pick<BrowserTimings, 'documents' | 'entries' | 'dropped' | 'options'>,
+  data: Pick<
+    BrowserTimings,
+    'documents' | 'entries' | 'dropped' | 'options'
+  > & { schemaVersion?: 1 | 2 },
 ): BrowserTimingSummary[] {
+  if (data.schemaVersion === 2) return summarizeActivations(data);
   const summaries: BrowserTimingSummary[] = [];
   for (const doc of data.documents) {
     const entries = data.entries.filter(entry => entry.documentId === doc.id);
@@ -333,14 +392,628 @@ export function summarizeBrowserTimings(
   return summaries;
 }
 
+const token = (value: unknown, prefix: string) =>
+  typeof value === 'string' && new RegExp(`^${prefix}\\d{1,7}$`).test(value);
+const origin = (value: unknown): value is string => {
+  if (!text(value, 256)) return false;
+  if (value === '') return true;
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && url.origin === value;
+  } catch {
+    return false;
+  }
+};
+function timingElement(value: unknown): BrowserTimingElement | null {
+  if (
+    !object(value) ||
+    !text(value.tag, 48) ||
+    !/^[a-z][a-z0-9-]*$/.test(value.tag) ||
+    (value.id !== undefined && !token(value.id, 'e')) ||
+    (value.identifier !== undefined && !text(value.identifier, 80)) ||
+    (value.resourceKey !== undefined && !token(value.resourceKey, 'r'))
+  )
+    return null;
+  return {
+    tag: value.tag,
+    ...(value.id !== undefined ? { id: value.id as string } : {}),
+    ...(value.identifier !== undefined
+      ? { identifier: value.identifier as string }
+      : {}),
+    ...(value.resourceKey !== undefined
+      ? { resourceKey: value.resourceKey as string }
+      : {}),
+  };
+}
+function timingRect(value: unknown): BrowserTimingRect | null {
+  if (
+    !object(value) ||
+    !['x', 'y'].every(
+      key =>
+        typeof value[key] === 'number' &&
+        Number.isFinite(value[key]) &&
+        Math.abs(value[key] as number) <= 1e7,
+    ) ||
+    !num(value.width, 1e7) ||
+    !num(value.height, 1e7)
+  )
+    return null;
+  return {
+    x: value.x as number,
+    y: value.y as number,
+    width: value.width,
+    height: value.height,
+  };
+}
+function timingPaint(value: unknown): BrowserTimingPaint | null {
+  if (
+    !object(value) ||
+    !num(value.startTime) ||
+    !num(value.duration) ||
+    (value.interactionId !== undefined && !count(value.interactionId, 1e13)) ||
+    (value.presentationTime !== undefined && !num(value.presentationTime))
+  )
+    return null;
+  const result: BrowserTimingPaint = {
+    startTime: value.startTime,
+    duration: value.duration,
+    ...(value.interactionId !== undefined
+      ? { interactionId: value.interactionId as number }
+      : {}),
+    ...(value.presentationTime !== undefined
+      ? { presentationTime: value.presentationTime as number }
+      : {}),
+  };
+  if (value.candidate !== undefined) {
+    const c = value.candidate;
+    if (
+      !object(c) ||
+      !num(c.startTime) ||
+      !num(c.size, 1e13) ||
+      ['renderTime', 'loadTime'].some(
+        key => c[key] !== undefined && !num(c[key]),
+      ) ||
+      (c.resourceKey !== undefined && !token(c.resourceKey, 'r'))
+    )
+      return null;
+    const element =
+      c.element === undefined ? undefined : timingElement(c.element);
+    if (element === null) return null;
+    result.candidate = {
+      startTime: c.startTime,
+      size: c.size,
+      ...(c.renderTime !== undefined
+        ? { renderTime: c.renderTime as number }
+        : {}),
+      ...(c.loadTime !== undefined ? { loadTime: c.loadTime as number } : {}),
+      ...(element ? { element } : {}),
+      ...(c.resourceKey !== undefined
+        ? { resourceKey: c.resourceKey as string }
+        : {}),
+    };
+  }
+  return result;
+}
+function timingProfile(value: unknown): BrowserTimingProfile | null {
+  if (
+    !object(value) ||
+    !num(value.sampleInterval, 1000) ||
+    value.sampleInterval < 10 ||
+    !count(value.dropped) ||
+    !Array.isArray(value.samples) ||
+    value.samples.length > 256 ||
+    !Array.isArray(value.stacks) ||
+    value.stacks.length > 128 ||
+    !Array.isArray(value.frames) ||
+    value.frames.length > 64 ||
+    !Array.isArray(value.resources) ||
+    value.resources.length > 32
+  )
+    return null;
+  const result: BrowserTimingProfile = {
+    sampleInterval: value.sampleInterval,
+    dropped: value.dropped,
+    samples: [],
+    stacks: [],
+    frames: [],
+    resources: [],
+  };
+  for (const resource of value.resources) {
+    if (
+      !object(resource) ||
+      !token(resource.key, 'r') ||
+      !origin(resource.origin) ||
+      result.resources.some(v => v.key === resource.key)
+    )
+      return null;
+    result.resources.push({
+      key: resource.key as string,
+      origin: resource.origin,
+    });
+  }
+  for (const frame of value.frames) {
+    if (
+      !object(frame) ||
+      (frame.resourceKey !== undefined &&
+        !result.resources.some(r => r.key === frame.resourceKey)) ||
+      ['line', 'column'].some(
+        key => frame[key] !== undefined && !count(frame[key], 1e8),
+      )
+    )
+      return null;
+    result.frames.push({
+      ...(frame.resourceKey !== undefined
+        ? { resourceKey: frame.resourceKey as string }
+        : {}),
+      ...(frame.line !== undefined ? { line: frame.line as number } : {}),
+      ...(frame.column !== undefined ? { column: frame.column as number } : {}),
+    });
+  }
+  for (const [index, stack] of value.stacks.entries()) {
+    if (
+      !object(stack) ||
+      (stack.parentId !== undefined &&
+        (!count(stack.parentId, 127) || stack.parentId >= index)) ||
+      (stack.frameId !== undefined &&
+        (!count(stack.frameId, 63) || stack.frameId >= result.frames.length))
+    )
+      return null;
+    result.stacks.push({
+      ...(stack.parentId !== undefined
+        ? { parentId: stack.parentId as number }
+        : {}),
+      ...(stack.frameId !== undefined
+        ? { frameId: stack.frameId as number }
+        : {}),
+    });
+  }
+  for (const sample of value.samples) {
+    if (
+      !object(sample) ||
+      !num(sample.ms) ||
+      (sample.stackId !== undefined &&
+        (!count(sample.stackId, 127) ||
+          sample.stackId >= result.stacks.length)) ||
+      (result.samples.length && sample.ms < result.samples.at(-1)!.ms)
+    )
+      return null;
+    result.samples.push({
+      ms: sample.ms,
+      ...(sample.stackId !== undefined
+        ? { stackId: sample.stackId as number }
+        : {}),
+    });
+  }
+  return result;
+}
+function timingDetails(
+  entry: Record<string, unknown>,
+): Partial<BrowserTimingRecord> | null {
+  const result: Partial<BrowserTimingRecord> = {};
+  if (entry.resourceKey !== undefined) {
+    if (!token(entry.resourceKey, 'r')) return null;
+    result.resourceKey = entry.resourceKey as string;
+  }
+  if (entry.origin !== undefined) {
+    if (!origin(entry.origin)) return null;
+    result.origin = entry.origin;
+  }
+  if (entry.rect !== undefined) {
+    const rect = timingRect(entry.rect);
+    if (!rect) return null;
+    result.rect = rect;
+  }
+  for (const key of ['paint', 'initialPaint'] as const)
+    if (entry[key] !== undefined) {
+      const paint = timingPaint(entry[key]);
+      if (!paint) return null;
+      result[key] = paint;
+    }
+  if (entry.sources !== undefined) {
+    if (!Array.isArray(entry.sources) || entry.sources.length > 8) return null;
+    result.sources = [];
+    for (const source of entry.sources) {
+      if (!object(source)) return null;
+      const projected: NonNullable<BrowserTimingRecord['sources']>[number] = {};
+      if (source.element !== undefined) {
+        const element = timingElement(source.element);
+        if (!element) return null;
+        projected.element = element;
+      }
+      for (const key of ['previousRect', 'currentRect'] as const)
+        if (source[key] !== undefined) {
+          const rect = timingRect(source[key]);
+          if (!rect) return null;
+          projected[key] = rect;
+        }
+      result.sources.push(projected);
+    }
+  }
+  if (entry.tasks !== undefined) {
+    if (!Array.isArray(entry.tasks) || entry.tasks.length > 8) return null;
+    result.tasks = [];
+    for (const task of entry.tasks) {
+      if (
+        !object(task) ||
+        !text(task.name) ||
+        !text(task.containerType) ||
+        (task.resourceKey !== undefined && !token(task.resourceKey, 'r'))
+      )
+        return null;
+      const container =
+        task.container === undefined
+          ? undefined
+          : timingElement(task.container);
+      if (
+        container === null ||
+        (task.containerKey !== undefined && !token(task.containerKey, 'c')) ||
+        (task.containerSource !== undefined &&
+          task.containerSource !== 'native-container-id-lookup')
+      )
+        return null;
+      result.tasks.push({
+        ...(container ? { container } : {}),
+        ...(task.containerKey !== undefined
+          ? { containerKey: task.containerKey as string }
+          : {}),
+        ...(task.containerSource !== undefined
+          ? { containerSource: 'native-container-id-lookup' as const }
+          : {}),
+        name: task.name,
+        containerType: task.containerType,
+        ...(task.resourceKey !== undefined
+          ? { resourceKey: task.resourceKey as string }
+          : {}),
+      });
+    }
+  }
+  if (entry.provenance !== undefined) {
+    if (!object(entry.provenance) || Object.keys(entry.provenance).length > 80)
+      return null;
+    result.provenance = {};
+    for (const [key, value] of Object.entries(entry.provenance)) {
+      if (
+        ![
+          ...TIMING_NUMBERS,
+          'target',
+          'rect',
+          'sources',
+          'tasks',
+          'scripts',
+          'paint',
+          'initialPaint',
+          'resourceKey',
+          'profile',
+        ].includes(key) ||
+        ![
+          'performance-entry',
+          'native-paint-snapshot',
+          'layout-shift-source',
+          'long-task-attribution',
+          'script-attribution',
+          'video-frame-callback',
+          'js-self-profiling',
+        ].includes(String(value))
+      )
+        return null;
+      result.provenance[key] = value as NonNullable<
+        BrowserTimingRecord['provenance']
+      >[string];
+    }
+  }
+  if (entry.profile !== undefined) {
+    const profile = timingProfile(entry.profile);
+    if (!profile) return null;
+    result.profile = profile;
+  }
+  return result;
+}
+
+/** Native activation boundaries; prerender retains the browser's activationStart scalar. */
+export function timingActivationBoundary(
+  entry: BrowserTimingRecord,
+): number | null {
+  if (entry.entryType !== 'lifecycle') return null;
+  if (entry.name === 'prerender-activation')
+    return entry.values.activationStart > 0
+      ? entry.values.activationStart
+      : entry.startTime;
+  return entry.name === 'pageshow' && entry.values.persisted === 1
+    ? entry.startTime
+    : null;
+}
+
+/** Per-activation native count checkpoints; no child/worker aggregate is a page score. */
+function summarizeActivations(
+  data: Pick<BrowserTimings, 'documents' | 'entries' | 'dropped' | 'options'>,
+): BrowserTimingSummary[] {
+  const result: BrowserTimingSummary[] = [];
+  for (const doc of data.documents) {
+    if (doc.context !== 'main-document') continue;
+    const all = data.entries.filter(entry => entry.documentId === doc.id);
+    for (const activation of [
+      ...new Set([0, ...all.map(entry => entry.activation)]),
+    ]) {
+      const entries = all.filter(entry => entry.activation === activation);
+      const opening = entries.find(
+        entry => timingActivationBoundary(entry) !== null,
+      );
+      const begin =
+        activation === 0
+          ? 0
+          : opening
+            ? (timingActivationBoundary(opening) ?? undefined)
+            : undefined;
+      if (begin === undefined) continue;
+      const hidden = entries
+        .filter(
+          entry =>
+            entry.entryType === 'lifecycle' &&
+            ['hidden', 'pagehide'].includes(entry.name),
+        )
+        .sort((a, b) => a.startTime - b.startTime)[0];
+      const next = all
+        .filter(
+          entry =>
+            entry.activation > activation &&
+            timingActivationBoundary(entry) !== null,
+        )
+        .sort(
+          (a, b) => timingActivationBoundary(a)! - timingActivationBoundary(b)!,
+        )[0];
+      const end = Math.min(
+        doc.endTime,
+        hidden?.startTime ?? doc.endTime,
+        next ? timingActivationBoundary(next)! : doc.endTime,
+      );
+      const selected = entries.filter(
+        entry => entry.startTime >= begin && entry.startTime <= end,
+      );
+      const baseline = activation === 0 ? 0 : opening?.values.interactionCount;
+      const terminal =
+        hidden?.values.interactionCount ??
+        next?.values.interactionCount ??
+        (activation === Math.max(...all.map(entry => entry.activation), 0)
+          ? doc.interactionCount
+          : null);
+      const measuredCount =
+        typeof baseline === 'number' &&
+        typeof terminal === 'number' &&
+        terminal >= baseline
+          ? terminal - baseline
+          : null;
+      const groups = new Map<number, { duration: number; ids: number[] }>();
+      for (const entry of selected)
+        if (
+          ['event', 'first-input'].includes(entry.entryType) &&
+          entry.values.interactionId > 0
+        ) {
+          const previous = groups.get(entry.values.interactionId);
+          groups.set(entry.values.interactionId, {
+            duration: Math.max(previous?.duration ?? 0, entry.duration),
+            ids: [...(previous?.ids ?? []), entry.id],
+          });
+        }
+      const interactions = [...groups.values()].sort(
+        (a, b) => b.duration - a.duration,
+      );
+      const coverage =
+        data.dropped > 0 ||
+        doc.late ||
+        doc.dropped > 0 ||
+        doc.browserDropped > 0 ||
+        doc.failed.length > 0 ||
+        !!doc.terminal ||
+        !doc.enabled.includes('lifecycle') ||
+        (activation === 0
+          ? doc.initialVisibility === 'hidden' ||
+            doc.initialPrerendering === true
+          : opening?.values.visible !== 1) ||
+        entries.some(
+          entry =>
+            entry.entryType === 'lifecycle' &&
+            ((entry.name === 'visible' &&
+              entry.startTime > (hidden?.startTime ?? Infinity)) ||
+              /^(?:setup|custom-metric)-(?:start|end)$/.test(entry.name)),
+        );
+      const countValid =
+        measuredCount === null || measuredCount >= interactions.length;
+      const candidate =
+        interactions[Math.floor((measuredCount ?? interactions.length) / 50)];
+      const inp =
+        !coverage && countValid && doc.enabled.includes('event') && candidate
+          ? candidate.duration
+          : null;
+      const fcp =
+        activation === 0
+          ? (selected.find(
+              entry =>
+                entry.entryType === 'paint' &&
+                entry.name === 'first-contentful-paint',
+            )?.startTime ?? null)
+          : null;
+      const segments = selected
+        .filter(entry => entry.entryType === 'longtask')
+        .map(entry => [
+          Math.max(fcp ?? 0, entry.startTime + 50),
+          Math.min(end, entry.startTime + entry.duration),
+        ])
+        .filter(([a, b]) => b > a)
+        .sort((a, b) => a[0] - b[0]);
+      let blocking = 0,
+        last = -1;
+      for (const [a, b] of segments) {
+        blocking += Math.max(0, b - Math.max(a, last));
+        last = Math.max(last, b);
+      }
+      const canBlock =
+        !coverage &&
+        fcp !== null &&
+        end >= fcp &&
+        doc.enabled.includes('longtask');
+      result.push({
+        documentId: doc.id,
+        activation,
+        activationStart: begin,
+        status:
+          coverage || !countValid || (inp !== null && measuredCount === null)
+            ? 'partial'
+            : inp === null && !canBlock
+              ? 'unavailable'
+              : 'observed',
+        observedInpMs: inp,
+        observedInteractions: interactions.length,
+        interactionCount: measuredCount,
+        blockingMs: canBlock ? blocking : null,
+        windowStart: fcp,
+        windowEnd: end,
+        sourceIds: [
+          ...new Set([
+            ...interactions.flatMap(v => v.ids),
+            ...selected
+              .filter(entry =>
+                ['paint', 'longtask', 'lifecycle'].includes(entry.entryType),
+              )
+              .map(entry => entry.id),
+          ]),
+        ],
+        algorithm: 'activation-observed-inp-p98-and-fcp-window-v2',
+        countSource:
+          measuredCount !== null
+            ? 'native-window'
+            : interactions.length
+              ? 'retained-only'
+              : 'unavailable',
+      });
+    }
+  }
+  return result;
+}
+
+/** Paint-before-URL is linked by native interaction ID, never by a guessed URL/navigation bucket. */
+export function summarizeTimingRoutes(
+  data: Pick<BrowserTimings, 'documents' | 'entries' | 'dropped'>,
+): BrowserTimingRoute[] {
+  const result: BrowserTimingRoute[] = [];
+  for (const doc of data.documents) {
+    const entries = data.entries.filter(entry => entry.documentId === doc.id);
+    const routes = entries
+      .filter(
+        entry =>
+          entry.entryType === 'soft-navigation' &&
+          entry.values.interactionId > 0,
+      )
+      .sort((a, b) => a.startTime - b.startTime);
+    for (const [index, route] of routes.entries()) {
+      if (
+        routes.filter(
+          other =>
+            other.activation === route.activation &&
+            other.values.interactionId === route.values.interactionId,
+        ).length !== 1
+      )
+        continue;
+      const next = routes
+        .slice(index + 1)
+        .find(other => other.activation === route.activation);
+      const hidden = entries
+        .filter(
+          entry =>
+            entry.activation === route.activation &&
+            entry.entryType === 'lifecycle' &&
+            ['hidden', 'pagehide'].includes(entry.name) &&
+            entry.startTime >= route.startTime,
+        )
+        .sort((a, b) => a.startTime - b.startTime)[0];
+      const end = Math.min(
+        doc.endTime,
+        next?.startTime ?? doc.endTime,
+        hidden?.startTime ?? doc.endTime,
+      );
+      const boundary =
+        hidden && hidden.startTime <= end
+          ? 'hidden'
+          : next && next.startTime <= end
+            ? 'next-route'
+            : 'capture-end';
+      const matches = entries.filter(
+        entry =>
+          entry.activation === route.activation &&
+          entry.entryType === 'interaction-contentful-paint' &&
+          entry.values.interactionId === route.values.interactionId &&
+          entry.startTime <= end,
+      );
+      const paints = [
+        ...(route.initialPaint
+          ? [{ paint: route.initialPaint, id: route.id }]
+          : []),
+        ...matches
+          .filter(entry => entry.paint)
+          .map(entry => ({ paint: entry.paint!, id: entry.id })),
+      ].filter(
+        value =>
+          value.paint.interactionId === route.values.interactionId &&
+          value.paint.candidate &&
+          value.paint.startTime <= end,
+      );
+      paints.sort(
+        (a, b) =>
+          b.paint.candidate!.size - a.paint.candidate!.size ||
+          b.paint.candidate!.startTime - a.paint.candidate!.startTime,
+      );
+      const candidate = paints[0]?.paint.candidate;
+      const time = candidate
+        ? candidate.renderTime || candidate.startTime
+        : null;
+      const partial =
+        data.dropped > 0 ||
+        doc.dropped > 0 ||
+        doc.browserDropped > 0 ||
+        doc.failed.length > 0 ||
+        doc.late ||
+        !!doc.terminal ||
+        boundary === 'capture-end';
+      result.push({
+        documentId: doc.id,
+        activation: route.activation,
+        interactionId: route.values.interactionId,
+        ...(route.navigationId ? { navigationId: route.navigationId } : {}),
+        startTime: route.startTime,
+        endTime: end,
+        boundary,
+        status: !candidate ? 'unavailable' : partial ? 'partial' : 'observed',
+        candidateCount: new Set(
+          paints.map(
+            value =>
+              `${value.paint.startTime}:${value.paint.candidate!.startTime}:${value.paint.candidate!.size}`,
+          ),
+        ).size,
+        largestPaintTime: time,
+        latencyMs:
+          time !== null && time >= route.startTime
+            ? time - route.startTime
+            : null,
+        sourceIds: [...new Set([route.id, ...paints.map(value => value.id)])],
+        algorithm: 'matching-interaction-paint-v1',
+      });
+    }
+  }
+  return result;
+}
+
 /** Validate known schemas and reconstruct explicit fields only, never arbitrary uploaded objects. */
 export function readBrowserTimings(value: unknown): BrowserTimings | null {
   if (
     !object(value) ||
     !budget(value, 1024 * 1024) ||
-    value.schemaVersion !== 1 ||
-    value.collector !== 'performance-observer-v1' ||
-    value.scope !== 'main-document' ||
+    !(
+      (value.schemaVersion === 1 &&
+        value.collector === 'performance-observer-v1' &&
+        value.scope === 'main-document') ||
+      (value.schemaVersion === 2 &&
+        value.collector === 'performance-observer-v2' &&
+        value.scope === 'selected-contexts')
+    ) ||
     !['ready', 'partial', 'unavailable'].includes(String(value.status)) ||
     !num(value.startedAtEpochMs, 1e13) ||
     !count(value.dropped) ||
@@ -352,6 +1025,7 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
     return null;
   const options = readBrowserTimingOptions(value.options);
   if (options === null || options === false) return null;
+  const v2 = value.schemaVersion === 2;
   const documents: BrowserTimings['documents'] = [];
   for (const doc of value.documents) {
     if (
@@ -385,7 +1059,63 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
       )
     )
       return null;
+    if (
+      v2 &&
+      (!['main-document', 'child-frame', 'worker'].includes(
+        String(doc.context),
+      ) ||
+        !text(doc.contextId, 16) ||
+        !/^[fw]\d+$/.test(doc.contextId) ||
+        typeof doc.initialPrerendering !== 'boolean' ||
+        !num(doc.observerMs) ||
+        !count(doc.callbacks) ||
+        (doc.terminal !== undefined &&
+          !['closed', 'crashed'].includes(String(doc.terminal))) ||
+        (doc.modules !== undefined &&
+          (!Array.isArray(doc.modules) || doc.modules.length > 4)))
+    )
+      return null;
+    const modules: NonNullable<BrowserTimings['documents'][number]['modules']> =
+      [];
+    if (v2 && Array.isArray(doc.modules))
+      for (const module of doc.modules) {
+        if (
+          !object(module) ||
+          !['annotations', 'container', 'self-profiling', 'video'].includes(
+            String(module.name),
+          ) ||
+          ![
+            'enabled',
+            'unsupported',
+            'blocked',
+            'unavailable',
+            'partial',
+          ].includes(String(module.status)) ||
+          !count(module.count) ||
+          !count(module.dropped)
+        )
+          return null;
+        modules.push({
+          name: module.name as (typeof modules)[number]['name'],
+          status: module.status as (typeof modules)[number]['status'],
+          count: module.count,
+          dropped: module.dropped,
+        });
+      }
     documents.push({
+      ...(v2
+        ? {
+            context: doc.context as 'main-document' | 'child-frame' | 'worker',
+            contextId: doc.contextId as string,
+            initialPrerendering: doc.initialPrerendering as boolean,
+            observerMs: doc.observerMs as number,
+            callbacks: doc.callbacks as number,
+            modules,
+            ...(doc.terminal
+              ? { terminal: doc.terminal as 'closed' | 'crashed' }
+              : {}),
+          }
+        : {}),
       id: doc.id,
       timeOrigin: doc.timeOrigin,
       initialVisibility: doc.initialVisibility as 'visible' | 'hidden',
@@ -442,9 +1172,11 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
         (target.identifier !== undefined && !text(target.identifier, 80)))
     )
       return null;
+    const details = v2 ? timingDetails(entry) : {};
+    if (details === null) return null;
     const scripts: NonNullable<BrowserTimingRecord['scripts']> = [];
     if (entry.scripts !== undefined) {
-      if (!Array.isArray(entry.scripts) || entry.scripts.length > 4)
+      if (!Array.isArray(entry.scripts) || entry.scripts.length > (v2 ? 8 : 4))
         return null;
       for (const script of entry.scripts) {
         if (
@@ -467,7 +1199,36 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
             return null;
           }
         }
+        if (
+          v2 &&
+          ((script.resourceKey !== undefined &&
+            !token(script.resourceKey, 'r')) ||
+            ['startTime', 'executionStart', 'sourceCharPosition'].some(
+              key => script[key] !== undefined && !num(script[key], 1e13),
+            ) ||
+            (script.invokerType !== undefined && !text(script.invokerType, 80)))
+        )
+          return null;
         scripts.push({
+          ...(v2
+            ? {
+                ...(script.resourceKey !== undefined
+                  ? { resourceKey: script.resourceKey as string }
+                  : {}),
+                ...(script.startTime !== undefined
+                  ? { startTime: script.startTime as number }
+                  : {}),
+                ...(script.executionStart !== undefined
+                  ? { executionStart: script.executionStart as number }
+                  : {}),
+                ...(script.sourceCharPosition !== undefined
+                  ? { sourceCharPosition: script.sourceCharPosition as number }
+                  : {}),
+                ...(script.invokerType !== undefined
+                  ? { invokerType: script.invokerType as string }
+                  : {}),
+              }
+            : {}),
           origin: script.origin,
           duration: script.duration,
           ...(script.forcedStyleAndLayoutDuration !== undefined
@@ -481,6 +1242,7 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
     }
     ids.add(entry.id);
     entries.push({
+      ...details,
       id: entry.id,
       documentId: entry.documentId,
       activation: entry.activation,
@@ -497,6 +1259,9 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
             target: {
               ...(target.id !== undefined ? { id: target.id as string } : {}),
               tag: target.tag as string,
+              ...(v2 && token(target.resourceKey, 'r')
+                ? { resourceKey: target.resourceKey as string }
+                : {}),
               ...(target.identifier !== undefined
                 ? { identifier: target.identifier as string }
                 : {}),
@@ -507,9 +1272,9 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
     });
   }
   const result: BrowserTimings = {
-    schemaVersion: 1,
-    collector: 'performance-observer-v1',
-    scope: 'main-document',
+    schemaVersion: v2 ? 2 : 1,
+    collector: v2 ? 'performance-observer-v2' : 'performance-observer-v1',
+    scope: v2 ? 'selected-contexts' : 'main-document',
     status: value.status as BrowserTimings['status'],
     startedAtEpochMs: value.startedAtEpochMs,
     options,
@@ -519,6 +1284,26 @@ export function readBrowserTimings(value: unknown): BrowserTimings | null {
     dropped: value.dropped,
   };
   result.summaries = summarizeBrowserTimings(result);
+  if (v2) {
+    result.routes = summarizeTimingRoutes(result);
+    const overhead = value.overhead;
+    if (overhead !== undefined) {
+      if (
+        !object(overhead) ||
+        !count(overhead.packets) ||
+        !num(overhead.observerMs) ||
+        !num(overhead.flushMs) ||
+        !count(overhead.flushTimeouts)
+      )
+        return null;
+      result.overhead = {
+        packets: overhead.packets,
+        observerMs: overhead.observerMs,
+        flushMs: overhead.flushMs,
+        flushTimeouts: overhead.flushTimeouts,
+      };
+    }
+  }
   return result;
 }
 
@@ -621,7 +1406,8 @@ export function validObservationArtifact(
   )
     return false;
   return (
-    value.schemaVersion !== 1 ||
+    (value.schemaVersion !== 1 &&
+      !(filename === 'browser-timings.json' && value.schemaVersion === 2)) ||
     (filename === 'browser-timings.json'
       ? readBrowserTimings(value) !== null
       : readBrowserSecurityAudit(value) !== null)

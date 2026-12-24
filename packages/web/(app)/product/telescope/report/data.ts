@@ -239,3 +239,11 @@ export function captureMediaMilestones(capture: ReportCapture) {
   const offset = documentOrigin - mediaOrigin;
   return milestones.map(value => ({ ...value, ms: value.ms + offset }));
 }
+
+
+/** Extend the media range only with recorded, bracketed context endpoints; never with a requested cursor. */
+export function captureNativeEndMs(capture:ReportCapture):number {
+  if(capture.step)return capture.step.durationMs??0;
+  const origin=captureOriginEpoch(capture);if(origin===null)return 0;
+  return Math.max(0,...(capture.nativeTimings?.documents??[]).filter(doc=>doc.clockMapping==='bracketed').map(doc=>doc.timeOrigin+(doc.clockOffsetMs??0)+doc.endTime-origin));
+}
