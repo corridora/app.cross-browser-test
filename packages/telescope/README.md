@@ -607,7 +607,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 7`, the installed package
+Managed controller health exposes `optionsVersion: 8`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -626,7 +626,25 @@ browser function body that returns a value; typed inputs are available as
 20 definitions, 8 KiB UTF-8 source, 16 KiB output and two seconds per definition.
 Private `custom-metrics.json` artifacts include value/status, definition hash and
 run/view/step provenance. Undefined, null, errors and deadlines remain explicit.
-WPT request/body/accessibility/cookie/DNS objects are not supplied.
+WPT request/body/accessibility/cookie/DNS objects are not supplied. The private
+artifact declares `page-context-v1` capability status/source/reason for each;
+unsupported objects are never replaced with empty or inferred data. Bare WPT
+object identifiers cannot fall back to similarly named page globals.
+
+Collector `browser-custom-metrics-v2` keeps artifact version 1 and adds parent
+monotonic duration/cleanup/restoration evidence. Cancellation interrupts active
+work; deadlines stop subsequent definitions and close the tested page to prevent
+late callbacks. Main-frame document changes, page closure and crashes retain
+explicit failures. The parent revalidates returned JSON and its redacted size/type;
+secret numeric/boolean scalar outputs become unavailable when masking would alter
+the declared type. Timeout cleanup has its own bounded grace period beyond the
+two-second definition deadline. Custom code remains active work, never passive
+native timing or a subtracted overhead estimate.
+
+After building, run `node scripts/benchmarkCustomMetrics.mjs` from this package for
+three local alternating off/on pairs. This fixture records collection wall time,
+including user code and isolation restoration; it does not establish fleet
+perturbation or calibrated mobile performance.
 
 Managed Chromium connection profiles use per-target browser emulation without
 changing host interfaces. Native CLI `--connectionType` retains its existing

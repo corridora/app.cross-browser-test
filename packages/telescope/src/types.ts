@@ -1374,6 +1374,44 @@ export interface TelescopeCustomMetric {
   source: string;
   scope: 'view' | 'step';
 }
+
+export type CustomMetricStatus =
+  | 'success'
+  | 'null'
+  | 'unavailable'
+  | 'error'
+  | 'timeout'
+  | 'cancelled'
+  | 'running';
+
+export interface CustomMetricResult {
+  id: string;
+  name: string;
+  revision: number;
+  type: TelescopeCustomMetric['type'];
+  unit?: string;
+  scope: TelescopeCustomMetric['scope'];
+  step?: string;
+  kind: TelescopeCustomMetric['kind'];
+  sourceHash: string;
+  status: CustomMetricStatus;
+  value?: unknown;
+  reason?: string;
+  durationMs?: number;
+}
+
+/** Unsupported data is never replaced with empty arrays, page globals or inferred records. */
+export interface CustomMetricCapabilities {
+  profile: 'page-context-v1';
+  dataObjects: Record<
+    'requests' | 'bodies' | 'accessibility' | 'cookies' | 'dns',
+    {
+      status: 'unsupported';
+      source: null;
+      reason: 'not-collected';
+    }
+  >;
+}
 export interface TelescopeLoginRequest {
   usernameField: string;
   username: string;
