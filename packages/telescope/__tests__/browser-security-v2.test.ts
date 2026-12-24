@@ -296,9 +296,17 @@ for (const browserName of selected)
       expect(audit.policies!.reportOnly).toBeGreaterThanOrEqual(1);
       expect(audit.policyEnforced).toBeGreaterThan(0);
       expect(audit.policyReportOnly).toBeGreaterThan(0);
+      // Engines may retry a script; count observed requests rather than HTML tags.
+      const crossOriginRequests = before.filter(
+        url => new URL(url).origin === thirdParty,
+      );
+      expect(
+        new Set(crossOriginRequests.map(url => new URL(url).pathname)),
+      ).toEqual(new Set(['/valid.js', '/missing.js', '/invalid.js']));
+      expect(crossOriginRequests.length).toBeGreaterThanOrEqual(3);
       expect(audit.inventory).toMatchObject({
-        thirdPartyRequests: 3,
-        unapprovedRequests: 3,
+        thirdPartyRequests: crossOriginRequests.length,
+        unapprovedRequests: crossOriginRequests.length,
         integrityElements: 3,
         integrityMissing: 1,
         integrityInvalid: 1,
