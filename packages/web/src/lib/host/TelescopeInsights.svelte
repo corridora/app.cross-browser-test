@@ -8,7 +8,7 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
   import MetricCardGroup from '@corridora/design-system/components/MetricCardGroup.svelte';
   import type { Metric } from '@corridora/design-system/types.ts';
   import type { TelescopeInsights } from './telescope-insights.ts';
-  let { enrichments, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, active = true }: { enrichments?: TelescopeEnrichments; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; playwrightTrace?: string | null; active?: boolean } = $props();
+  let { enrichments, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, ontimeselect, illustrative=false, active = true }: { enrichments?: TelescopeEnrichments; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; ontimeselect?: (epochMs:number)=>void; illustrative?:boolean; playwrightTrace?: string | null; active?: boolean } = $props();
   const lighthouse = $derived(insights?.lighthouse);
   const carbon = $derived(insights?.carbon);
   const labels: Record<string, string> = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
@@ -35,5 +35,5 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
 </Panel>
 
 <FieldTechnologyInsights {enrichments}/>
-<BrowserObservationPanels {nativeTimings} {securityAudit} {originEpochMs} {durationMs} {timingHref} {securityHref}/>
+<BrowserObservationPanels {nativeTimings} {securityAudit} {originEpochMs} {durationMs} {timingHref} {securityHref} {ontimeselect} {illustrative}/>
 <PlaywrightTraceReport traceUrl={playwrightTrace} {active}/>

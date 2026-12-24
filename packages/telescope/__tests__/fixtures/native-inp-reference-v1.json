@@ -1,0 +1,15 @@
+{
+  "definition": "observed-inp-p98-native-count-and-retained-fallback-v1",
+  "reference": "https://web.dev/articles/inp",
+  "countReference": "https://developer.mozilla.org/en-US/docs/Web/API/Performance/interactionCount",
+  "policy": "One high outlier per 50 native interactions. Event durations retain browser rounding. Fast events below 16ms may be absent; a first-input duration is still observed. Unknown browser counts are explicitly provisional.",
+  "cases": [
+    {"count":1,"expectedNative":8,"expectedRetained":8},
+    {"count":49,"expectedNative":392,"expectedRetained":392},
+    {"count":50,"expectedNative":392,"expectedRetained":400},
+    {"count":99,"expectedNative":784,"expectedRetained":784},
+    {"count":100,"expectedNative":784,"expectedRetained":792},
+    {"count":200,"expectedNative":1568,"expectedRetained":1576},
+    {"count":1000,"expectedNative":7840,"expectedRetained":7848}
+  ]
+}

@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 
 it('gates passive collectors with a strict versioned structured contract', () => {
-  expect(TELESCOPE_OPTIONS_VERSION).toBe(8);
+  expect(TELESCOPE_OPTIONS_VERSION).toBe(9);
   expect(
     parseTelescopeCaptureOptions({ browserTimings: {}, securityChecks: true }),
   ).toEqual({ browserTimings: {}, securityChecks: true });
@@ -84,7 +84,7 @@ it('uses actual browser input, streams native timing evidence and emits value-fr
     securityChecks: true,
     html: true,
     sensitiveHeaders: ['x-fixture-secret'],
-    headers: { 'x-fixture-secret': 'heading' },
+    headers: { 'x-fixture-secret': 'HEADER_VALUE_MUST_NOT_APPEAR' },
     timeout: 10000,
     script: {
       steps: [
@@ -126,7 +126,7 @@ it('uses actual browser input, streams native timing evidence and emits value-fr
     ),
   );
   expect(timings).not.toBeNull();
-  expect(JSON.stringify(timings)).not.toContain('heading');
+  expect(JSON.stringify(timings)).not.toContain('HEADER_VALUE_MUST_NOT_APPEAR');
   if (!timings) return;
   expect(timings.documents.length).toBe(2);
   expect(timings.documents.every(doc => doc.clockMapping === 'bracketed')).toBe(

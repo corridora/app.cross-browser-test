@@ -45,7 +45,7 @@ remain part of the opted-in trace. When response bodies are omitted, some
 snapshot styles/images are unavailable. The raw temporary trace is deleted after
 filtering. Sources are not collected. This adds runtime/storage overhead and is
 an opt-in diagnostic artifact, restricted by hosted result access rules.
-The current managed option protocol is version 8 across the runner/controller/API/UI;
+The current managed option protocol is version 9 across the runner/controller/API/UI;
 Playwright trace support was introduced in version 5.
 
 ## Capture privacy
@@ -607,7 +607,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 8`, the installed package
+Managed controller health exposes `optionsVersion: 9`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -734,15 +734,33 @@ reproduce physical phone hardware or establish calibrated performance.
 Both options are off by default. Enable `browserTimings: {}` / CLI
 `--browserTimings '{}'` for supported passive main-document timing observations,
 and `securityChecks: true` / `--securityChecks` for passive policy/cookie/mixed-
-content/CSP review. Managed dispatch requires options version 8. The GitHub Action
+content/CSP review. Managed dispatch now requires options version 9. The GitHub Action
 accepts independent `browser-timings: 'true'` and `security-checks: 'true'` inputs.
 
 Native observers span ordinary captures and journeys, retaining original document
 clocks, activation/navigation/element identities, support/drop outcomes and bounded
 attribution. `browser-timings.json` is capped at 2,000 entries, 64 documents and
 1 MiB. Individual passive feature switches and a 16–104 ms Event Timing threshold
-(in multiples of 8) are available in the structured option. No experimental flag,
-page annotation, subframe/worker instrumentation or profiler is implied.
+(in multiples of 8) are available in the structured option. The default remains main-document/passive. Version 2 adds explicit opt-ins:
+`detailedAttribution`, `childFrames`, `workers`, `container`, `selfProfiling`,
+`annotations: [{selector: '.hero', kind: 'element'}]` (also `container`), and
+`videoSelectors: ['video.preview']`. No browser flag or response-policy rewrite
+is performed. Existing annotations are preserved and owned additions removed.
+Selected workers install late and retain independent clocks without page scores.
+Profiles are limited to the first three seconds and sanitized bounded samples;
+video callbacks observe existing playback without starting it.
+
+V2 readers retain v1 compatibility and recompute summaries from validated evidence.
+Native SPA histories match interaction IDs, including initial paint-before-URL
+snapshots. Per-activation count/visibility checkpoints qualify restored input;
+old FCP/blocking is never carried into a BFCache/prerender activation. Native binding
+replies abandoned during freezing do not stall a restored collector. Detailed
+sources/task containers/rectangles and origin-only script/resource links retain
+opaque IDs and field provenance, without source code or raw container identities.
+
+After building, run `node packages/telescope/scripts/benchmarkBrowserTimings.mjs`
+from the root for the local three-pair off/on qualification. These trials and
+observer/flush accounting do not establish fleet overhead or justify default-on.
 
 Observed lab INP groups native interaction IDs and selects the descending rank
 `floor(interactionCount / 50)`; unknown count makes the retained-interaction result
@@ -782,4 +800,4 @@ presets, filtered from known textual diagnostic/network copies, and kept only in
 transient local execution. Supply them again for a fresh run. Literal action
 values are saved; screenshots/video and page transformations require review.
 Binary response payloads are omitted when secret parameters are present.
-Hosted forms and agents negotiate contract version 8 for the new actions.
+Hosted forms and agents negotiate current contract version 9 (form actions were introduced in version 8).
