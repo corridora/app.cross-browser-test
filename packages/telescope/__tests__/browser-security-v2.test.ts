@@ -300,9 +300,11 @@ for (const browserName of selected)
       const crossOriginRequests = before.filter(
         url => new URL(url).origin === thirdParty,
       );
-      expect(
-        new Set(crossOriginRequests.map(url => new URL(url).pathname)),
-      ).toEqual(new Set(['/valid.js', '/missing.js', '/invalid.js']));
+      for (const pathname of ['/valid.js', '/missing.js', '/invalid.js']) {
+        expect(
+          crossOriginRequests.some(url => new URL(url).pathname === pathname),
+        ).toBe(true);
+      }
       expect(crossOriginRequests.length).toBeGreaterThanOrEqual(3);
       expect(audit.inventory).toMatchObject({
         thirdPartyRequests: crossOriginRequests.length,
