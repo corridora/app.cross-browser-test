@@ -5,7 +5,7 @@ import { readWebPageTestMetrics, readWebPageTestMedia, readWebPageTestTrace } fr
 import { readTelescopeCustomMetrics } from './telescope-custom-metrics.ts';
 import type { ConfigJson, ReportArtifacts, ScenarioManifest } from './telescope-report.ts';
 import type { TelescopeLocationSnapshot, TelescopeResult, TelescopeRuntimeSnapshot, TelescopeThrottleSnapshot } from './telescope-result.ts';
-import { readTelescopeSummary } from './telescope-summary.ts';
+import { readTelescopeStepSummaries, readTelescopeSummary } from './telescope-summary.ts';
 
 const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 4096 && !/[\u0000-\u001f\u007f]/.test(value);
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -181,6 +181,7 @@ export function projectTelescopeResult(result: TelescopeResult, isSystemAdmin = 
     screenshot: artifactReference(result.screenshot, admin, 'image') ?? null, hasVideo: result.hasVideo, ownerUserId: result.ownerUserId, traceId: result.traceId,
     location: locationDetails.name, locationDetails: admin ? { ...locationDetails, ...strings(result.locationDetails, ['id', 'host']) } : locationDetails,
     sample: result.sample, contentRating: result.contentRating, ratingEnabled: result.ratingEnabled, ...(summary ? { summary } : {}),
+    ...(result.stepSummaries ? {stepSummaries:readTelescopeStepSummaries(result.stepSummaries)} : {}),
     ...(result.artifacts ? { artifacts: projectTelescopeArtifacts(result.artifacts, admin) } : {}),
     ...(result.artifactSource ? { artifactSource: { baseUrl: result.artifactSource.baseUrl, files: result.artifactSource.files.filter(file => admin || !isRestrictedTelescopeArtifact(file)),
       ...(admin && result.artifactSource.zipUrl ? { zipUrl: result.artifactSource.zipUrl } : {}), ...(result.artifactSource.ratingUrl ? { ratingUrl: result.artifactSource.ratingUrl } : {}),

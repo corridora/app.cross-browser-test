@@ -1,6 +1,6 @@
 const ID = '[A-Za-z0-9][A-Za-z0-9_-]{0,159}';
 const artifactRoute = new RegExp(`^tests/${ID}/artifacts/(?:[A-Za-z0-9_@.-]+/)*[A-Za-z0-9_@.-]+$`);
-const resultRoute = new RegExp(`^tests/${ID}(?:/download)?$`);
+const resultRoute = new RegExp(`^tests/${ID}(?:/(?:download|lighthouse))?$`);
 const privateHeaders = { 'cache-control': 'private, no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff' };
 const failure = (status: number, message: string) => new Response(JSON.stringify({ message }), {
   status, headers: { ...privateHeaders, 'content-type': 'application/json' },
@@ -15,7 +15,7 @@ export async function proxyHistory(request: Request, path: string, base: string,
   if (/[\\%\u0000-\u0020\u007f]/.test(path) || path.split('/').some(part => part.startsWith('.'))
     || (path !== 'tests' && !resultRoute.test(path) && !artifactRoute.test(path))) return failure(404, 'Telescope resource not found.');
   const source = new URL(request.url);
-  const keys = path === 'tests' ? ['limit', 'offset'] : [];
+  const keys = path === 'tests' ? ['limit', 'offset'] : path.endsWith('/lighthouse') ? ['step'] : [];
   if ([...source.searchParams.keys()].some(key => !keys.includes(key) || source.searchParams.getAll(key).length !== 1)) return failure(400, 'Unsupported library query.');
   const cookie = request.headers.get('cookie')?.split(';').map(value => value.trim()).find(value => value.startsWith('corridora_session='));
   if (!cookie) return failure(401, 'Sign in to access your account test history.');

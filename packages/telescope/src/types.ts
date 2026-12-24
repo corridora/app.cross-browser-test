@@ -420,6 +420,7 @@ export type DeclarativeScriptStep =
 
 /** One measured action, with explicit browser readiness defined by its callback. */
 export interface ScriptStep {
+  cache?: "cold" | "warm";
   name: string;
   kind: ScriptStepKind;
   timeout?: number;
@@ -452,6 +453,7 @@ export interface ScenarioStepMedia {
 
 /** Serializable outcome for an individual measured interval. */
 export interface ScenarioStepResult {
+  cache?: "cold" | "warm";
   id: string;
   order: number;
   name: string;

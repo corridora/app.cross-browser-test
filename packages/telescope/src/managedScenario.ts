@@ -219,6 +219,7 @@ export function managedScenario(options: LaunchOptions): TestScript {
         ? ['First view', 'Repeat view'].flatMap(view =>
             steps.map((step, index) => ({
               ...step,
+              cache: view === "Repeat view" ? "warm" as const : "cold" as const,
               name: `${view} · ${step.name}`,
               run: async (input: Parameters<ScriptStep['run']>[0]) => {
                 if (index === 0 && options.agentExtra) {
@@ -267,7 +268,7 @@ export function managedScenario(options: LaunchOptions): TestScript {
               },
             })),
           )
-        : steps),
+        : steps.map(step=>({...step,cache:"cold" as const}))),
     ],
   };
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+import TelescopeAuditEvidence from "./TelescopeAuditEvidence.svelte";
 import FieldTechnologyInsights from "./FieldTechnologyInsights.svelte";
 import type { TelescopeEnrichments } from "./telescope-enrichments.ts";
 import BrowserObservationPanels from "./BrowserObservationPanels.svelte";
@@ -8,7 +9,7 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
   import MetricCardGroup from '@corridora/design-system/components/MetricCardGroup.svelte';
   import type { Metric } from '@corridora/design-system/types.ts';
   import type { TelescopeInsights } from './telescope-insights.ts';
-  let { enrichments, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, ontimeselect, illustrative=false, active = true }: { enrichments?: TelescopeEnrichments; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; ontimeselect?: (epochMs:number)=>void; illustrative?:boolean; playwrightTrace?: string | null; active?: boolean } = $props();
+  let { pageLabel="Audited page", auditHref=null, enrichments, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, ontimeselect, illustrative=false, active = true }: { pageLabel?:string; auditHref?:string|null; enrichments?: TelescopeEnrichments; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; ontimeselect?: (epochMs:number)=>void; illustrative?:boolean; playwrightTrace?: string | null; active?: boolean } = $props();
   const lighthouse = $derived(insights?.lighthouse);
   const carbon = $derived(insights?.carbon);
   const labels: Record<string, string> = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
@@ -21,10 +22,11 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
 <Panel title="Lighthouse audit">
   {#if lighthouse?.status === 'completed'}
     <MetricCardGroup metrics={scores} label="Lighthouse scores" showChart={false}/>
-    <p>Audited page · Chromium · Desktop · Simulated throttling · Lighthouse {lighthouse.version ?? 'version unavailable'}</p>
+    <p>{pageLabel} · Chromium · Desktop · Simulated throttling · Lighthouse {lighthouse.version ?? 'version unavailable'}</p>
     <p>{lighthouse.failedAuditCount ?? 'Unknown number of'} audits need review. Accessibility results are automated checks; manual evaluation is still required.</p>
     {#if lighthouse.findings?.length}<ul>{#each lighthouse.findings as finding}<li>{finding.title}</li>{/each}</ul>{/if}
   {:else}<p>{lighthouse ? `Audit ${lighthouse.status}. The browser capture remains available.` : 'Lighthouse was not requested or no audit evidence is available.'}</p>{/if}
+  <TelescopeAuditEvidence href={auditHref} {active}/>
 </Panel>
 <Panel title="Carbon estimate">
   {#if carbon?.status === 'ready'}

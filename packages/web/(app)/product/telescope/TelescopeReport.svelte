@@ -1,4 +1,5 @@
 <script lang="ts">
+import {telescopeInsightSelection} from "../../../src/lib/host/telescope-summary.ts";
 import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics.ts";
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -55,6 +56,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   const rating = $derived(liveRating?.resultId === result.id ? liveRating.value
     : result.contentRating ?? (result.ratingEnabled ? 'unknown' : 'safe'));
   const requestedStep = $derived(page.url.searchParams.get('step'));
+  const insightSelection=$derived(telescopeInsightSelection(result.summary,result.stepSummaries,requestedStep));
 const requestedMediaTime = $derived.by(()=>{const raw=page.url.searchParams.get('mediaTime');const ms=Number(raw);return raw!==null&&raw.trim()!==''&&Number.isFinite(ms)&&ms>=0&&ms<=3600000?ms:null;});
 function showNativeTime(epochMs:number){
   const origin=captureOriginEpoch(capture);if(origin===null)return;
@@ -263,7 +265,7 @@ function showNativeTime(epochMs:number){
                 </div>
               {:else if tab.id === 'insights'}<TelescopeInsights illustrative={capture.sample} ontimeselect={captureOriginEpoch(capture)!==null && (capture.video || capture.frames.length) && (captureHasAlignedMedia(capture)) ? showNativeTime : undefined} enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
  timingHref={result.artifactSource?.files.includes("browser-timings.json") ? artifactUrl(result.artifactSource.baseUrl, "browser-timings.json") : null}
- securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
+ securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} auditHref={result.artifactSource?.baseUrl.startsWith('/cbt/library-api/') && insightSelection.insights?.lighthouse?.status==='completed' ? result.artifactSource.baseUrl.replace(/artifacts\/$/,'lighthouse')+(insightSelection.auditStep?`?step=${insightSelection.auditStep}`:'') : null} pageLabel={requestedStep?`Step ${requestedStep}`:'Starting page'} insights={insightSelection.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
               {:else if tab.id === 'waterfall'}
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">

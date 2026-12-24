@@ -1363,7 +1363,7 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await extras.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).isDisabled(), false);
       const helpText = [
         ["Run Lighthouse audit", "Run a separate desktop Chromium audit on the first step or every step. Each audit deducts one additional test step. Requires a page without authentication or request modifications."],
-        ["Repeat view", "Run again with a warm browser cache. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."],
+        ["Repeat view", "Run a second view in the same browser session. Cache reuse depends on the location request-routing policy. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."],
         ["Make test public", "Anyone with the link can view the report’s metrics and captured visuals."],
       ];
       for (const [label, description] of helpText) {

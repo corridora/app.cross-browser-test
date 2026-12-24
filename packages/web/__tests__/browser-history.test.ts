@@ -1,3 +1,5 @@
+import {telescopeInsightSelection} from '../src/lib/host/telescope-summary.ts';
+import {projectTelescopeResult} from '../src/lib/host/telescope-result-access.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { browserHistoryImport, libraryResult, persistSignupConsent, retainedBrowserHistory, restoreBrowserHistory, restoreSignupConsent, signupHistoryCanSync, SIGNUP_HISTORY_KEY } from '../(app)/telescope/browser-history.ts';
 import { proxyHistory } from '../src/lib/server/history.ts';
@@ -130,4 +132,19 @@ describe('authenticated browser history proxy', () => {
     perform.mockResolvedValue(new Response(null, { status: 302, headers: { location: 'https://external.invalid/' } }));
     expect((await proxyHistory(request(), 'tests/import', api, id, false, perform)).status).toBe(502);
   });
+});
+
+it('retains only indexed step Insights through private library projection and binds the selected audit',()=>{
+ const summary={version:1,provenance:'native',scope:'navigation',availability:'partial',metrics:{...result.metrics},definitions:{cls:'session-window',ttfb:'navigation-to-response-start',load:'navigation-to-load-end',transferBytes:'har-observed-transfer'},insights:{lighthouse:{status:'completed',version:'13.6.0'}}};
+ const baseUrl=`/web/api/v1/cbt/tests/${id}/artifacts/`;
+ const mapped=projectTelescopeResult(libraryResult({...result,summary,stepSummaries:{'0001':summary,'0002':{...summary,insights:undefined},'../private':summary},artifactSource:{baseUrl,files:[]}}));
+ expect(Object.keys(mapped.stepSummaries!)).toEqual(['0001','0002']);
+ expect(telescopeInsightSelection(mapped.summary,mapped.stepSummaries).auditStep).toBe('0001');
+ expect(telescopeInsightSelection(mapped.summary,mapped.stepSummaries,'0002').insights).toBeUndefined();
+ expect(telescopeInsightSelection(mapped.summary,mapped.stepSummaries,'0003').insights).toBeUndefined();
+});
+it('relays a private audit projection with only its explicitly selected step',async()=>{
+ const path=`tests/${id}/lighthouse`;const response=await proxyHistory(request(path+'?step=0002','GET'),path,api,id,false,async(url,init)=>{
+  expect(String(url)).toBe(api+`/web/api/v1/cbt/${path}?step=0002`);expect(new Headers(init?.headers).get('cookie')).toBe('corridora_session=fixture');return json({schemaVersion:1});
+ });expect(response.status).toBe(200);
 });

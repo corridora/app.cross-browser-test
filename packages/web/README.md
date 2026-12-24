@@ -657,3 +657,17 @@ These projections and imported media stay outside public artifact links.
 `node --test __tests__/wpt-media-browser.integration.mjs` exercises the actual
 report components in Chrome with owned synthetic, silent MP4 media (requires
 local ffmpeg). The regular suite tests source-clock/percentage projections.
+
+## Detailed audit and page Insights
+
+The report retains validated indexed per-step summaries through account-library
+and privacy projection. Insights selects only the requested step; it does not
+substitute a different page when that step has no evidence. An authorized account
+library report can explicitly load the API's bounded Lighthouse rule/node projection.
+The shared evidence viewer renders captured strings as text and separates automated,
+manual, unavailable and truncated outcomes. Raw audit files remain restricted.
+
+This report uses design-system **1.1.0-rc.6**, pinned to the reviewed local archive's
+exact registry URL/integrity. Publish those bytes before a clean registry install.
+The central results UI provides metadata-only saved-cohort statistics and freshly
+reauthorized exports; this package's results links continue routing to that host.

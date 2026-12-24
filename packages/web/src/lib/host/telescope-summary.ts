@@ -15,6 +15,7 @@ export type TelescopeSummaryProvenance = 'native' | 'browser-import' | 'illustra
 export type TelescopeMetricUnit = 'ms' | 'bytes' | 'score' | 'count';
 
 export interface TelescopeCaptureSummary {
+  conditions?: {cache?: "cold"|"warm";shaping?:string;browserVersion?:string;engine?:"chromium"|"firefox"|"webkit";viewportWidth?:number;viewportHeight?:number;cpuSlowdown?:number;navigationTarget?:string};
   insights?: TelescopeInsights;
   version: 1;
   provenance: TelescopeSummaryProvenance;
@@ -44,7 +45,20 @@ export function readTelescopeSummary(value: unknown): TelescopeCaptureSummary | 
       ttfb !== 'navigation-to-response-start' && ttfb !== 'imported-unspecified' ||
       load !== 'navigation-to-load-end' && load !== 'imported-unspecified' || transferBytes !== 'har-observed-transfer' && transferBytes !== 'wpt-reported-transfer') return;
 
+    const conditions: NonNullable<TelescopeCaptureSummary['conditions']> = {};
+    if(record(value.conditions)) {
+      const c=value.conditions;
+      if(c.cache==='cold'||c.cache==='warm')conditions.cache=c.cache;
+      if(typeof c.shaping==='string'&&/^[a-zA-Z0-9][\w .:/()-]{0,127}$/.test(c.shaping))conditions.shaping=c.shaping;
+      if(typeof c.browserVersion==='string'&&/^[0-9][a-zA-Z0-9 ._-]{0,127}$/.test(c.browserVersion))conditions.browserVersion=c.browserVersion;
+      if(c.engine==='chromium'||c.engine==='firefox'||c.engine==='webkit')conditions.engine=c.engine;
+      if(typeof c.navigationTarget==='string'&&/^[a-f0-9]{64}$/.test(c.navigationTarget))conditions.navigationTarget=c.navigationTarget;
+      for(const key of ['viewportWidth','viewportHeight'] as const)if(typeof c[key]==='number'&&Number.isInteger(c[key])&&c[key]>=1&&c[key]<=8192)conditions[key]=c[key];
+      if(typeof c.cpuSlowdown==='number'&&Number.isFinite(c.cpuSlowdown)&&c.cpuSlowdown>=1&&c.cpuSlowdown<=100)conditions.cpuSlowdown=c.cpuSlowdown;
+    }
+
   return { version: 1, scope, provenance, availability,
+    ...(Object.keys(conditions).length ? {conditions} : {}),
     ...(value.insights ? { insights: readTelescopeInsights(value.insights) } : {}),
     metrics: Object.fromEntries(metricKeys.map(key => [key, measurement(metrics[key])])) as TelescopeSummaryMetrics,
     definitions: { cls, ttfb, load, transferBytes },
@@ -70,4 +84,17 @@ export function telescopeSummaryProvenanceLabel(provenance: TelescopeSummaryProv
     case 'browser-import': return 'Browser import';
     case 'illustrative': return 'Illustrative';
   }
+}
+
+/** Read only bounded, explicitly indexed page/view summaries. */
+export function readTelescopeStepSummaries(value:unknown):Record<string,TelescopeCaptureSummary>|undefined {
+ if(!record(value))return;
+ return Object.fromEntries(Object.entries(value).slice(0,100).flatMap(([id,value])=>{const summary=/^\d{4}$/.test(id)?readTelescopeSummary(value):undefined;return summary?[[id,summary]]:[];}));
+}
+
+/** Select only this page's indexed Insights; never substitute a different requested step. */
+export function telescopeInsightSelection(summary?:TelescopeCaptureSummary,steps?:Record<string,TelescopeCaptureSummary>,stepId?:string|null){
+ if(stepId)return {insights:steps?.[stepId]?.insights,auditStep:stepId};
+ const first=steps?.['0001']?.scope==='navigation'?steps['0001']:undefined;
+ return {insights:first?{...first.insights,...(!first.insights?.lighthouse&&summary?.insights?.lighthouse?{lighthouse:summary.insights.lighthouse}:{})}:summary?.insights,auditStep:first?.insights?.lighthouse?'0001':undefined};
 }

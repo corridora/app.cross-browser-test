@@ -250,6 +250,7 @@ describe.each(browsers)('Managed browser measurements: %s', browser => {
       'scenario.json',
     ) as unknown as ScenarioManifest;
     expect(scenario.steps).toHaveLength(6);
+    expect(scenario.steps.map(step=>step.cache)).toEqual(["cold","cold","cold","warm","warm","warm"]);
     if (BrowserConfig.browserConfigs[browser].engine === 'chromium')
       for (const index of [0, 3]) {
         const metric = read(
