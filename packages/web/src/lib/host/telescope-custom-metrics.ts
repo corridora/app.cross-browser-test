@@ -28,7 +28,9 @@ export function readTelescopeCustomMetrics(value: unknown): TelescopeCustomMetri
     return null;
   const result: TelescopeCustomMetricValue[] = [];
   const text = (item: unknown, max: number): item is string =>
-    typeof item === "string" && item.length <= max && [...item].every(character => character >= ' ' && character !== '\x7f');
+    typeof item === "string" &&
+    item.length <= max &&
+    [...item].every((character) => character >= " " && character !== "\x7f");
   for (const raw of document.results) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const metric = raw as Record<string, unknown>;
@@ -50,6 +52,23 @@ export function readTelescopeCustomMetrics(value: unknown): TelescopeCustomMetri
         (typeof metric.sourceHash !== "string" || !/^[a-f0-9]{64}$/.test(metric.sourceHash))) ||
       (metric.step !== undefined &&
         (!text(metric.step, 64) || !/^[A-Za-z0-9_-]+$/.test(metric.step)))
+    )
+      return null;
+    // Artifact and index claims must agree with their status and declared scalar type.
+    // Successful JSON index rows can omit their private object value; they are not scalar measurements.
+    if (metric.status === "success") {
+      if (
+        ["number", "boolean", "string"].includes(String(metric.type)) &&
+        typeof metric.value !== metric.type
+      )
+        return null;
+      if (metric.value === undefined && metric.type !== "json") return null;
+    } else if (metric.status === "null") {
+      if (metric.value !== null) return null;
+    } else if (metric.value !== undefined && metric.value !== null) return null;
+    if (
+      document.source === "cbt" &&
+      !["number", "boolean", "string", "json"].includes(String(metric.type))
     )
       return null;
     if (metric.value !== undefined) {
