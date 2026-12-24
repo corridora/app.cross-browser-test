@@ -81,6 +81,10 @@ it('records a real native prerender activation without a DevTools session or syn
     executable,
     [
       '--headless=new',
+      // This trusted loopback fixture also runs in the root-only CI container.
+      ...(process.env.CI === 'true' && process.getuid?.() === 0
+        ? ['--no-sandbox']
+        : []),
       '--no-first-run',
       '--no-default-browser-check',
       '--disable-background-networking',
