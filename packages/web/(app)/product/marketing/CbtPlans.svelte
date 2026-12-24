@@ -61,6 +61,6 @@
     'Anonymous Free tests count toward daily and monthly allowances for both this browser and its network, across all locations.',
     'Registered and paid runs count toward the allowance for the Personal or organization workspace you choose.',
     'A first view and a repeat view each count as a test step. Every scripted navigation counts, including soft and hard navigations caused by clicks. Clicks and waits without a navigation add no steps. Each Lighthouse audit adds one step; choose the first step or every step, per repetition and URL.',
-    'Bulk testing uses the configured step count multiplied by the number of URLs. The form shows the configured total before you submit; additional navigations caused by scripted interactions are deducted when the capture is verified. Corridora reserves the full amount when it accepts the request, including for runs that fail, are cancelled, or skip steps. Repeating a saved test reserves units for the new request.',
+    'Bulk testing estimates the configured steps multiplied by the number of URLs. The estimate must stay below each finite remaining balance. Intake reserves no units; each URL reserves its normal charge when admitted from the lower-priority backlog. Waiting cancellation is free; admitted failures and cancellations still count. Explicit individual retries create a new private test and charge. Atomic API batches reserve the full amount together.',
   ]}
 />

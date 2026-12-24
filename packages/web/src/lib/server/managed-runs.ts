@@ -1,3 +1,4 @@
+import {readBulkList,readBulkProgress,readBulkAllowanceDetails,CBT_BULK_ALLOWANCE_MESSAGE} from '../shared/telescope-bulk.ts';
 import {
   TELESCOPE_MAX_RUN_COUNT,
   TELESCOPE_MAX_SCRIPT_STEPS,
@@ -158,6 +159,11 @@ async function readBoundedJson(
 }
 
 function relayRoute(path: string, method: string) {
+  if(path==='bulk'&&method==='GET')return {submission:false,id:null,bulk:false,deferred:true,retry:false,index:true};
+  if(path==='bulk'&&method==='POST')return {submission:true,id:null,bulk:false,deferred:true,retry:false};
+  const deferred=/^bulk\/([a-f0-9-]+)(?:\/(cancel)|\/children\/([a-f0-9-]+)\/(cancel|retry))?$/.exec(path);
+  if(deferred){if(!UUID.test(deferred[1])||(deferred[3]&&!UUID.test(deferred[3]))||(deferred[2]||deferred[3]?method!=='POST':method!=='GET'))return null;return {submission:false,id:deferred[1],bulk:false,deferred:true,retry:deferred[4]==='retry'};}
+
   if (path === "quota" && method === "GET")
     return { submission: false, id: null, bulk: false, quota: true };
   if (["runs", "batches"].includes(path) && method === "POST")
@@ -353,9 +359,10 @@ export async function relayManagedRun(
   if (!managedRunLocation(environment)) return failure(404);
   const route = relayRoute(path, request.method);
   if (!route) return failure(404);
+  const deferred="deferred" in route&&route.deferred;
   if (!sessionCookie && !anonymous) return failure(401, "Sign in to run tests at this location.");
   if (sessionCookie && !SESSION_VALUE.test(sessionCookie)) return failure(401);
-  if (!sessionCookie && (runLocationAccess(environment) === "operator" || route.bulk)) return failure(403);
+  if (!sessionCookie && (runLocationAccess(environment) === "operator" || route.bulk || deferred)) return failure(403);
   const config = managedRunConfiguration(environment);
   if (!config) return failure(503);
   const source = new URL(request.url);
@@ -388,6 +395,7 @@ export async function relayManagedRun(
     headers.set("origin", source.origin);
     headers.set("content-type", "application/json");
     body = "{}";
+    if(deferred&&'retry' in route&&route.retry){const input=await readBoundedJson(request,1024).catch(()=>null);if(!input||Object.keys(input).length!==1||typeof input.requestId!=='string'||!UUID.test(input.requestId))return failure(400);body=JSON.stringify({requestId:input.requestId});}
   }
   if (route.submission) {
     if (
@@ -396,9 +404,14 @@ export async function relayManagedRun(
     )
       return failure(415);
     try {
-      const input = await readBoundedJson(request, route.bulk ? 256 * 1024 : MAX_REQUEST_JSON);
+      const input = await readBoundedJson(request, route.bulk || deferred ? 256 * 1024 : MAX_REQUEST_JSON);
       let data: JsonRecord | null;
-      if (route.bulk) {
+      if(deferred){
+        if(!input||Object.keys(input).some(key=>!['urls','configuration','requestId'].includes(key))||!Array.isArray(input.urls)||input.urls.length<1||input.urls.length>100||input.urls.some(url=>typeof url!=='string'||url.length>2048)||!jsonObject(input.configuration)||'url' in input.configuration||'requestId' in input.configuration||typeof input.requestId!=='string'||!UUID.test(input.requestId))return failure(400);
+        if(jsonObject(input.configuration.auth)&&!('origin' in input.configuration.auth)&&new Set(input.urls.map(url=>new URL(String(url)).origin)).size>1)return failure(400,'Set an explicit HTTP authentication origin for a mixed-origin URL list.');
+        const parsed=submissionData({...input.configuration,url:input.urls[0],requestId:input.requestId});if(!parsed)return failure(400);
+        const {url:_url,requestId:_id,...configuration}=parsed;data={urls:input.urls,configuration,requestId:input.requestId};
+      } else if (route.bulk) {
         if (
           !input ||
           Object.keys(input).some((key) => key !== "tests" && key !== "requestId") ||
@@ -423,7 +436,7 @@ export async function relayManagedRun(
       const { browsers } = localBrowserInventory(environment);
       if (!browsers.length)
         return failure(503, "The browser inventory is unavailable at this location.");
-      const tests = route.bulk ? (data.tests as JsonRecord[]) : [data];
+      const tests = deferred ? [data.configuration as JsonRecord] : route.bulk ? (data.tests as JsonRecord[]) : [data];
       if (
         tests.some(
           (test) =>
@@ -449,6 +462,7 @@ export async function relayManagedRun(
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
     });
     if (!response.ok && response.status !== 429) {
+      if(deferred){const failureBody=await readBoundedJson(response,8192).catch(()=>null);if(failureBody?.error==='telescope_private_settings_required')return failure(400,'Private settings have expired. Enter them again in a new individual test.');if(response.status===410)return failure(410,'Bulk details have expired. Use a new explicit submission.');}
       void response.body?.cancel().catch(() => {});
       const status = Object.hasOwn(ERROR_MESSAGES, response.status) ? response.status : 503;
       return json(status, { error: ERROR_MESSAGES[status] }, retryHeaders(response));
@@ -459,13 +473,17 @@ export async function relayManagedRun(
       if (!sessionCookie && cookie && /^cbt_anonymous=[A-Za-z0-9_.-]{1,256}; Path=\/; Max-Age=31536000; HttpOnly; SameSite=Lax(?:; Secure)?$/.test(cookie)) output.headers.set("set-cookie", cookie);
       return output;
     };
-    const value = await readBoundedJson(response, MAX_RESPONSE_JSON);
+    const value = await readBoundedJson(response, deferred ? 1024*1024 : MAX_RESPONSE_JSON);
     const quota = quotaData(value?.quota);
     if (response.status === 429) {
+      const details=deferred&&value?.error==='bulk_run_allowance_exceeded'?readBulkAllowanceDetails(value.details):null;
+      if(details)return respond(429,{error:CBT_BULK_ALLOWANCE_MESSAGE,code:'bulk_run_allowance_exceeded',message:CBT_BULK_ALLOWANCE_MESSAGE,details},retryHeaders(response));
       return respond(429, { error: ERROR_MESSAGES[429], quota }, retryHeaders(response));
     }
     if ("quota" in route) return quota ? respond(200, { quota }) : failure(503);
-    const run = runData(value?.run, route.id);
+    if(deferred&&'index' in route){const list=readBulkList(value);return list?respond(200,list):failure(503);}
+    if(deferred&&!('retry' in route&&route.retry)){const progress=readBulkProgress(value);return progress?respond(response.status,progress):failure(503);}
+    const run = runData(value?.run, deferred ? null : route.id);
     if (!run) return failure(503);
     const runs = groupedRunData(value?.runs, run.id, route.bulk);
     if (runs === null) return failure(503);

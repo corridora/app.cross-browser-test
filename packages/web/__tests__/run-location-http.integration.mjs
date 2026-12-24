@@ -612,7 +612,7 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
       if (url.href === 'http://127.0.0.1:4321/health') {
         const request = new Request(input, options);
         if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 8, devices: [] }));
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 10, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
@@ -1259,6 +1259,7 @@ test("managed operator location requires an administrator and follows capture pu
       const context = await browser.newContext();
       await context.addCookies([{ name: "corridora_session", value: "admin", url: origin }]);
       const page = await context.newPage();
+      page.setDefaultTimeout(8000);
       const siblingId = "8e017a09-8da4-40ae-8442-65299d0b8431";
       const resultId = (id) => `2026_11_30_01_02_03_${id}`;
       const run = {
@@ -1397,33 +1398,20 @@ test("managed operator location requires an administrator and follows capture pu
       assert.equal(await runsTab.getAttribute("aria-selected"), "true");
       assert.equal(await throttling.isVisible(), false);
       assert.equal(await scripting.isVisible(), false);
-      for (const [tab, description] of [
-        [tabs.getByRole("tab", { name: "Bulk testing (In development)", exact: true }), "In development"],
-      ]) {
-        assert.equal(await tab.isDisabled(), true);
-        await tab.hover();
-        const tooltip = page.getByRole("tooltip");
-        await tooltip.waitFor({ state: "visible" });
-        assert.equal((await tooltip.textContent()).trim(), description);
-        await tab.click({ force: true });
-        assert.equal(await runsTab.getAttribute("aria-selected"), "true");
-      }
+      const bulkTab=tabs.getByRole("tab",{name:"Bulk testing",exact:true});
+      assert.equal(await bulkTab.isEnabled(),true);await bulkTab.click();assert.equal(await bulkTab.getAttribute("aria-selected"),"true");await runsTab.click();
       await runsTab.focus();
       await runsTab.press("End");
       assert.equal(
-        await tabs.getByRole("tab", { name: "Scripting", exact: true }).getAttribute("aria-selected"),
+        await tabs.getByRole("tab", { name: "Bulk testing", exact: true }).getAttribute("aria-selected"),
         "true",
       );
       await page.keyboard.press("ArrowRight");
       assert.equal(await runsTab.getAttribute("aria-selected"), "true");
-      assert.equal(
-        await page.getByRole("textbox", { name: "Script text", includeHidden: true }).count(),
-        1,
-      );
-      assert.equal(
-        await page.getByRole("textbox", { name: "Additional URLs for bulk testing", includeHidden: true }).count(),
-        0,
-      );
+      await tabs.getByRole("tab",{name:"Scripting",exact:true}).click();
+      await page.getByRole("textbox",{name:"Script text"}).waitFor();
+      await bulkTab.click();await page.getByRole("textbox",{name:"Additional URLs for bulk testing",exact:true}).waitFor();
+      await runsTab.click();
       const originalViewport = page.viewportSize();
       for (const viewport of [originalViewport, { width: 390, height: 844 }]) {
         await page.setViewportSize(viewport);
@@ -1526,3 +1514,205 @@ test("managed operator location requires an administrator and follows capture pu
     },
   );
 });
+
+test(
+  'deferred bulk form blocks exhausted or unavailable allowance and retains per-URL recovery in a selected workspace',
+  { skip: !playwright, timeout: 60000 },
+  async (t) => {
+    const origin = await startManagedUI(t, '', false);
+    const browser = await playwright.chromium.launch({ channel: 'chrome', headless: true });
+    t.after(() => browser.close());
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await context.addCookies([{ name: 'corridora_session', value: 'admin', url: origin }]);
+    await context.route('**/*', (route) =>
+      new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+    );
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    let daily = 100,
+      unavailable = false,
+      submissions = [];
+    const parentId = '00000000-0000-4000-8000-000000009100',
+      retryId = '00000000-0000-4000-8000-000000009101';
+    let progress = {
+      bulkId: parentId,
+      createdAt: '2026-12-23T00:00:00Z',
+      expiresAt: '2026-12-30T00:00:00Z',
+      estimatedUnits: 100,
+      deductedUnits: 1,
+      cancelled: false,
+      complete: false,
+      children: Array.from({ length: 100 }, (_, index) => ({
+        id: `00000000-0000-4000-8000-${String(9200 + index).padStart(12, '0')}`,
+        ordinal: index + 1,
+        url: `https://example.com/${index}`,
+        bucket: Math.floor((index * 24) / 100),
+        eligibleAt: '2026-12-24T00:00:00Z',
+        state: index === 1 ? 'blocked' : 'pending',
+        ...(index === 1 ? { reason: 'quota', retryAt: '2026-12-24T00:00:00Z' } : {}),
+        deductedUnits: 0,
+      })),
+    };
+    progress.children[0] = {...progress.children[0],state:'admitted',admittedId:retryId,run:{id:retryId,status:'passed',cancelRequested:false},runs:[{id:retryId,status:'passed',cancelRequested:false},{id:'00000000-0000-4000-8000-000000009102',status:'running',cancelRequested:false}]};
+    const policy =
+      'This bulk test would exhaust your available runs or incur overages. Reduce the URL count or test settings before submitting.';
+    await page.route(`${origin}/cbt/managed-api/quota`, (route) =>
+      route.fulfill({
+        status: unavailable ? 503 : 200,
+        json: unavailable
+          ? { error: 'unavailable' }
+          : {
+              quota: {
+                maxFrameRate: 4,
+                daily: { limit: String(daily), used: 0, resetsAt: '2027-01-01T00:00:00Z' },
+                monthly: { limit: '10000', used: 0, resetsAt: '2027-01-01T00:00:00Z' },
+              },
+            },
+      }),
+    );
+    await page.route(`${origin}/cbt/managed-api/bulk`, async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { submissions: [] } });
+      assert.equal(route.request().headers()['x-corridora-tenant-id'], organizationId);
+      const input = route.request().postDataJSON();
+      submissions.push(input);
+      if (submissions.length === 1) {
+        daily = 95;
+        return route.fulfill({
+          status: 429,
+          json: { error: policy, message: policy, code: 'bulk_run_allowance_exceeded' },
+        });
+      }
+      return route.fulfill({ status: 202, json: progress });
+    });
+    await page.route(`${origin}/cbt/managed-api/bulk/${parentId}`, (route) =>
+      route.fulfill({ json: progress }),
+    );
+    await page.route(`${origin}/cbt/managed-api/bulk/${parentId}/children/*/cancel`, (route) => {
+      const child = route.request().url().split('/').at(-2);
+      progress = {
+        ...progress,
+        children: progress.children.map((row) =>
+          row.id === child ? { ...row, state: 'cancelled' } : row,
+        ),
+      };
+      return route.fulfill({ json: progress });
+    });
+    await page.route(`${origin}/cbt/managed-api/bulk/${parentId}/children/*/retry`, (route) => {
+      assert.match(route.request().postDataJSON().requestId, /^[a-f0-9-]{36}$/);
+      return route.fulfill({ status: 202, json: { run: { id: retryId } } });
+    });
+    await page.route(`${origin}/cbt/managed-api/runs/${retryId}`, (route) =>
+      route.fulfill({
+        json: {
+          run: {
+            id: retryId,
+            status: 'scheduled',
+            url: 'https://example.com/2',
+            browser: 'chromium',
+            name: 'Individual retry',
+            createdAt: '2026-12-23T00:00:00Z',
+            cancelRequested: false,
+          },
+        },
+      }),
+    );
+    await page.goto(origin + '/cbt/run');
+    await chooseEssentialOnly(page);
+    await page.getByRole('combobox', { name: 'Workspace', exact: true }).click();
+    await page.getByRole('option', { name: 'Storefront team', exact: true }).click();
+    await page.getByRole('textbox', { name: 'URL', exact: true }).fill('https://example.com/0');
+    await page.getByRole('button', { name: 'Expand Advanced settings', exact: true }).click();
+    await page.getByRole('tab',{name:'Scripting',exact:true}).click();
+    await page.getByRole('textbox',{name:'Script text'}).fill('invalid command');
+    await page.getByRole('tab', { name: 'Bulk testing', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Use bulk queue', exact: true }).check();
+    await page.getByRole('button',{name:'Clear unsupported journey settings',exact:true}).click();
+    const textarea = page.getByRole('textbox', {
+      name: 'Additional URLs for bulk testing',
+      exact: true,
+    });
+    await textarea.fill(
+      Array.from({ length: 99 }, (_, index) => `https://example.com/${index + 1}`).join('\n'),
+    );
+    const submit = page.getByRole('button', { name: 'Queue bulk URLs', exact: true });
+    await page.getByText(policy, { exact: true }).waitFor();
+    assert.equal(await submit.isDisabled(), true);
+    assert.equal(submissions.length, 0);
+    unavailable = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByRole('button', { name: 'Refresh allowance', exact: true }).waitFor();
+    assert.equal(await submit.isDisabled(), true);
+    unavailable = false;
+    daily = 101;
+    await page.getByRole('button', { name: 'Refresh allowance', exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent?.trim() ===
+        '101',
+    );
+    assert.equal(await submit.isEnabled(), true);
+    await page.getByRole('tab',{name:'General',exact:true}).click();
+    await page.getByRole('spinbutton',{name:'Number of runs',exact:true}).fill('1.5');
+    assert.equal(await submit.isDisabled(),true);
+    await page.getByRole('spinbutton',{name:'Number of runs',exact:true}).fill('1');
+    await page.getByRole('tab',{name:'Bulk testing',exact:true}).click();
+    await textarea.fill(
+      'https://EXAMPLE.com/0\n' +
+        Array.from({ length: 98 }, (_, index) => `https://example.com/${index + 1}`).join('\n'),
+    );
+    await page.getByRole('button', { name: 'Remove duplicate URLs', exact: true }).click();
+    assert.equal((await textarea.inputValue()).split('\n').length, 98);
+    await textarea.fill(
+      Array.from({ length: 99 }, (_, index) => `https://example.com/${index + 1}`).join('\n'),
+    );
+    await page
+      .getByRole('checkbox', { name: 'Use shared HTTP authentication', exact: true })
+      .check();
+    await page
+      .getByRole('textbox', { name: 'Bulk HTTP username', exact: true })
+      .fill('fixture-basic-user');
+    await page
+      .getByRole('textbox', { name: 'Bulk HTTP password', exact: true })
+      .fill('fixture-basic-password');
+    await page
+      .getByRole('textbox', { name: 'Bulk HTTP authentication origin', exact: true })
+      .fill('https://example.com');
+    await submit.click();
+    await page.getByText(policy, { exact: true }).first().waitFor();
+    assert.equal(submissions.length, 1);
+    assert.equal(await submit.isDisabled(), true);
+    daily = 200;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="Test steps remaining"] dd')?.textContent?.trim() ===
+        '200',
+    );
+    await submit.click();
+    await page.waitForURL(
+      (url) => url.pathname === `/cbt/runs/${parentId}` && url.searchParams.get('bulk') === '1',
+    );
+    assert.equal(submissions.length, 2);
+    assert.equal(submissions[0].requestId, submissions[1].requestId);
+    assert.equal(submissions[1].urls.length, 100);
+    assert.equal(submissions[1].configuration.url, undefined);
+    assert.equal(submissions[1].configuration.auth.origin, 'https://example.com');
+    assert.equal(submissions[1].configuration.auth.password, 'fixture-basic-password');
+    await page.getByRole('table', { name: 'Bulk URL outcomes', exact: true }).waitFor();
+    assert.doesNotMatch(
+      await page.locator('body').innerText(),
+      /fixture-basic-password|fixture-basic-user/,
+    );
+    assert.equal(await page.getByRole('button',{name:'Cancel URL 1',exact:true}).isEnabled(),true,'A running sibling remains cancellable after its first repetition finishes');
+    await page.getByRole('button', { name: 'Cancel URL 3', exact: true }).click();
+    await page.getByText('Cancelled before admission', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('button', { name: 'Retry URL 3 individually', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === `/cbt/runs/${retryId}`);
+    assert.equal(new URL(page.url()).searchParams.get('workspace'), organizationId);
+    assert.deepEqual(errors, []);
+  },
+);
