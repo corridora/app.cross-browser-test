@@ -83,8 +83,11 @@ jobs:
       # Install from the repo root: this is an npm workspaces monorepo with a
       # single lockfile at the root, so `npm ci` cannot run inside a package.
       - name: Install dependencies
-        # don't install the browsers since we're using the pre-built container
+        # The image provides Playwright engines; branded Chrome is installed below.
         run: npm ci --ignore-scripts --workspace packages/telescope --workspace packages/waterfall --include-workspace-root
+
+      - name: Install branded Chrome for native collector qualification
+        run: npm exec --workspace packages/telescope -- playwright install chrome
 
       - name: Check release publisher
         run: npm run test:release
