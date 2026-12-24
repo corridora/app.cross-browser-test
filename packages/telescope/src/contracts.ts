@@ -78,6 +78,7 @@ export const ScenarioManifestSchema = z
           ]),
           artifactBase: ArtifactPathSchema,
           metricScope: z.enum(['navigation', 'interval']),
+          cache: z.enum(['cold','warm']).optional(),
           startingUrl: z.string().optional(),
           endingUrl: z.string().optional(),
           startOffsetMs: z.number().nonnegative().optional(),

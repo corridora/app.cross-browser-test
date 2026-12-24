@@ -107,6 +107,7 @@ export interface TelescopeResult {
   source: 'agent' | 'upload';
   metrics: CaptureMetrics;
   summary?: TelescopeCaptureSummary;
+  stepSummaries?:Record<string,TelescopeCaptureSummary>;
   screenshot: string | null;
   hasVideo: boolean;
   ownerUserId?: string;

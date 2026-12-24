@@ -831,3 +831,12 @@ local trials are not fleet overhead guarantees or a default-on decision.
 
 The package root exports `readBrowserSecurityAudit`, `compareBrowserSecurityAudits`
 and the security option/audit/finding/comparison types for library consumers.
+
+### Observed view policy for saved statistics
+
+Managed journeys now retain optional `cache: cold|warm` on their serialized
+measured steps, indicating the first/repeat view policy. This does not assert that
+every resource request missed or hit the cache. Readers retain this additive field;
+managed options protocol remains 10. The API combines it with verified HAR browser
+identity and observed viewport/CPU/network metadata for strict saved-run cohorts.
+Old captures without that evidence remain unknown rather than being inferred.

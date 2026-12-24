@@ -384,6 +384,7 @@ export async function executeScript(
     steps: script.steps.map((step, index) => ({
       id: String(index + 1).padStart(4, '0'),
       order: index,
+      ...(step.cache ? {cache:step.cache} : {}),
       name: step.name,
       kind: step.kind,
       status: 'pending',

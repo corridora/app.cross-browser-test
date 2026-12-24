@@ -22,7 +22,7 @@
     {#if lighthouse}<SelectField label="Lighthouse steps" bind:value={lighthouseMode} {disabled}
       options={[{ value: 'first-step', label: 'First step only' }, { value: 'per-step', label: 'Every step' }]}/>{/if}
     <TelescopeRunCheck label="Repeat view" bind:checked={repeatView} {disabled}
-      hint="Run again with a warm browser cache. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."/>
+      hint="Run a second view in the same browser session. Cache reuse depends on the location request-routing policy. Each repeat view counts as a test step. Scripted navigations in the repeat view also count."/>
     <TelescopePublicResultField bind:checked={publicResult} disabled={disabled || sharingDisabled}/>
   </div>
 </fieldset>
