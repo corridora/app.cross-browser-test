@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import AdmZip from 'adm-zip';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { BrowserSecurityCollector } from '../src/browserSecurity.js';
 import { LocalStore } from '../src/localStore.js';
 import { parseLocalOptions } from '../src/localOptions.js';
 import type { ChildProcess } from 'node:child_process';
@@ -890,8 +891,18 @@ it.skipIf(process.platform === 'win32')(
 it('rejects malformed known timing sidecars and preserves bounded future schemas through local export', async () => {
   const store = openStore();
   expect(() => store.importResult(zipBytes({ ...captureFiles(), 'browser-timings.json': jsonBytes({ schemaVersion: 1 }) }))).toThrow(/observation artifact/);
-  const opaque = jsonBytes({ schemaVersion: 2, future: { observations: [1, 2] } });
+  const opaque = jsonBytes({ schemaVersion: 3, future: { observations: [1, 2] } });
   const imported = store.importResult(zipBytes({ ...captureFiles(), 'browser-timings.json': opaque }));
   const exported = new AdmZip(await exportedBytes(store, imported.testId));
   expect(exported.readFile('browser-timings.json')).toEqual(opaque);
+});
+
+
+it('validates known security-v2 imports and preserves private sidecar bytes through local export',async()=>{
+  const store=openStore();
+  expect(()=>store.importResult(zipBytes({...captureFiles(),'security-audit.json':jsonBytes({schemaVersion:2})}))).toThrow(/observation artifact/);
+  const bytes=jsonBytes(new BrowserSecurityCollector().result);
+  const imported=store.importResult(zipBytes({...captureFiles(),'security-audit.json':bytes}));
+  const exported=new AdmZip(await exportedBytes(store,imported.testId));expect(exported.readFile('security-audit.json')).toEqual(bytes);
+  const future=jsonBytes({schemaVersion:3,opaque:true});const next=store.importResult(zipBytes({...captureFiles(),'security-audit.json':future}));expect(new AdmZip(await exportedBytes(store,next.testId)).readFile('security-audit.json')).toEqual(future);
 });

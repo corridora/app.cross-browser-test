@@ -69,17 +69,39 @@ export interface BrowserTimings {
   summaries: BrowserTimingSummary[]; dropped: number; routes?: BrowserTimingRoute[];
   overhead?: { packets: number; observerMs: number; flushMs: number; flushTimeouts: number };
 }
+/** Explicit passive security modules. No payload execution or additional network requests. */
+export interface BrowserSecurityOptions {
+  allowedThirdPartyOrigins?: string[];
+  sri?: boolean;
+  serviceWorkers?: boolean;
+  storageKeyNames?: string[];
+  suppressRules?: string[];
+}
 export interface BrowserSecurityFinding {
   rule: string; severity: 'warning' | 'info'; confidence: 'observed' | 'heuristic';
   navigation: number; count: number;
+  revision?: 2; fingerprint?: string; suppressed?: boolean;
 }
+export type BrowserSecurityModuleStatus = 'not-selected' | 'observed' | 'partial' | 'unavailable';
 export interface BrowserSecurityAudit {
-  schemaVersion: 1; analyzer: 'passive-browser-v1'; scope: 'observed-main-document';
+  schemaVersion: 1 | 2; analyzer: 'passive-browser-v1' | 'passive-browser-v2'; scope: 'observed-main-document';
   status: 'ready' | 'partial' | 'unavailable'; navigations: number; requests: number;
   cookieCount: number; dropped: number; policyViolations: number; policyEnforced: number; policyReportOnly: number;
   cookieAttributes: { secure: number; httpOnly: number; strict: number; lax: number; none: number; session: number };
   coverage: { headers: boolean; cookies: boolean; mixedContent: boolean; policyViolations: boolean };
   findings: BrowserSecurityFinding[];
+  ruleRevision?: 2;
+  configuration?: { policyFingerprint: string; thirdParty: boolean; allowedOrigins: number; sri: boolean; serviceWorkers: boolean; storageKeyCount: number; suppressedRules: string[] };
+  modules?: { thirdParty: BrowserSecurityModuleStatus; sri: BrowserSecurityModuleStatus; serviceWorkers: BrowserSecurityModuleStatus; storage: BrowserSecurityModuleStatus };
+  outcomes?: { responseHeaders: number; redirects: number; failedNavigations: number; documents: number; snapshotFailures: number; sensitivePolicyHeaders: number; capture: 'completed' | 'failed' | 'cancelled'; cookieScope: 'final-url'; inventoryScope: 'final-document' };
+  policies?: { enforced: number; reportOnly: number; malformed: number; duplicateDirectives: number };
+  inventory?: { thirdPartyRequests: number; unapprovedRequests: number; integrityElements: number; integrityMissing: number; integrityInvalid: number; serviceWorkerRegistrations: number; serviceWorkerControllers: number; storageKeys: number; matchedStorageKeys: number };
+  overhead?: { headerReads: number; headerReadMs: number; analysisMs: number; snapshotMs: number; snapshotTimeouts: number };
+}
+export interface BrowserSecurityComparison {
+  status: 'comparable' | 'unavailable';
+  reason?: 'incompatible-definition' | 'different-options' | 'incomplete-coverage';
+  added: string[]; notObserved: string[]; changed: string[]; unchanged: string[];
 }
 
 
@@ -242,7 +264,143 @@ export const SECURITY_RULES: Record<
     remediation:
       'Review the application and policy together. An enforced violation can indicate that protection worked; a report-only violation did not enforce blocking.',
   },
+  'hsts-parse-review': {
+    title: 'Review HSTS syntax or repeated fields',
+    remediation:
+      'Review the first observed HSTS field, duplicate directives and syntax. This does not audit TLS or prove browser enforcement.',
+  },
+  'csp-parse-review': {
+    title: 'Review CSP syntax or duplicate directives',
+    remediation:
+      'Review bounded CSP parse coverage and first-directive behavior. Separate enforced policies intersect; report-only policies do not block.',
+  },
+  'permissions-policy-review': {
+    title: 'Review Permissions Policy syntax',
+    remediation:
+      'Review the observed feature allowlist syntax. This heuristic does not validate every feature or browser policy outcome.',
+  },
+  'third-party-origin': {
+    title: 'Request origin is outside the configured policy',
+    remediation:
+      'Review the explicit exact-origin allowlist. A third-party request is not by itself evidence of compromise.',
+  },
+  'sri-missing': {
+    title: 'Cross-origin script or stylesheet has no integrity metadata',
+    remediation:
+      'Review Subresource Integrity for eligible external script and stylesheet elements. Presence alone does not verify resource bytes or CORS.',
+  },
+  'sri-invalid': {
+    title: 'No supported integrity metadata token observed',
+    remediation:
+      'Review integrity syntax and the target resource. This checks metadata shape only; it does not verify the digest against fetched bytes.',
+  },
+  'service-worker': {
+    title: 'Service-worker registration or controller observed',
+    remediation:
+      'Review the application-specific service-worker lifetime and update policy. A registration is not itself a vulnerability.',
+  },
+  'storage-key': {
+    title: 'Explicitly selected storage key was present',
+    remediation:
+      'Review whether the selected key belongs in accessible browser storage. Values are never read and a key name does not establish its contents or sensitivity.',
+  },
 };
+export const SECURITY_RULE_IDS: readonly string[] = [
+  'http-navigation',
+  'hsts-missing',
+  'csp-missing',
+  'csp-permissive',
+  'framing-policy',
+  'nosniff-missing',
+  'referrer-policy',
+  'permissions-policy',
+  'cookie-secure',
+  'cookie-httponly',
+  'mixed-content',
+  'csp-violation',
+  'hsts-parse-review',
+  'csp-parse-review',
+  'permissions-policy-review',
+  'third-party-origin',
+  'sri-missing',
+  'sri-invalid',
+  'service-worker',
+  'storage-key',
+];
+/** Strict passive security selections; origins/keys are execution config, not retained evidence. */
+export function readBrowserSecurityOptions(
+  value: unknown,
+): boolean | BrowserSecurityOptions | null {
+  if (typeof value === 'boolean') return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+  if (
+    Object.keys(data).some(
+      key =>
+        ![
+          'allowedThirdPartyOrigins',
+          'sri',
+          'serviceWorkers',
+          'storageKeyNames',
+          'suppressRules',
+        ].includes(key),
+    )
+  )
+    return null;
+  const result: BrowserSecurityOptions = {};
+  for (const key of ['sri', 'serviceWorkers'] as const) {
+    if (data[key] !== undefined) {
+      if (typeof data[key] !== 'boolean') return null;
+      result[key] = data[key];
+    }
+  }
+  for (const key of [
+    'allowedThirdPartyOrigins',
+    'storageKeyNames',
+    'suppressRules',
+  ] as const) {
+    const values = data[key];
+    if (values === undefined) continue;
+    if (
+      !Array.isArray(values) ||
+      values.length > 32 ||
+      !values.every(
+        item =>
+          typeof item === 'string' &&
+          item.length > 0 &&
+          item.length <= (key === 'allowedThirdPartyOrigins' ? 256 : 80) &&
+          !Array.from(item).some(
+            char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+          ),
+      )
+    )
+      return null;
+    if (key === 'allowedThirdPartyOrigins') {
+      for (const item of values) {
+        try {
+          const url = new URL(item);
+          if (
+            !['http:', 'https:'].includes(url.protocol) ||
+            url.origin !== item ||
+            url.username ||
+            url.password
+          )
+            return null;
+        } catch {
+          return null;
+        }
+      }
+    }
+    if (
+      key === 'suppressRules' &&
+      values.some(rule => !SECURITY_RULE_IDS.includes(rule))
+    )
+      return null;
+    result[key] = [...new Set(values)].sort();
+  }
+  return result;
+}
+
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 const num = (v: unknown, max = 3_600_000): v is number =>
@@ -1386,8 +1544,10 @@ export function readBrowserSecurityAudit(
   if (
     !object(value) ||
     !budget(value, 128 * 1024) ||
-    value.schemaVersion !== 1 ||
-    value.analyzer !== 'passive-browser-v1' ||
+    !(
+      (value.schemaVersion === 1 && value.analyzer === 'passive-browser-v1') ||
+      (value.schemaVersion === 2 && value.analyzer === 'passive-browser-v2')
+    ) ||
     value.scope !== 'observed-main-document' ||
     !['ready', 'partial', 'unavailable'].includes(String(value.status)) ||
     !count(value.navigations, 64) ||
@@ -1411,6 +1571,184 @@ export function readBrowserSecurityAudit(
     value.findings.length > 256
   )
     return null;
+  const v2 = value.schemaVersion === 2;
+  let configuration: BrowserSecurityAudit['configuration'];
+  let modules: BrowserSecurityAudit['modules'];
+  let outcomes: BrowserSecurityAudit['outcomes'];
+  let policies: BrowserSecurityAudit['policies'];
+  let inventory: BrowserSecurityAudit['inventory'];
+  let overhead: BrowserSecurityAudit['overhead'];
+  if (v2) {
+    const config = value.configuration;
+    if (
+      value.ruleRevision !== 2 ||
+      !object(config) ||
+      typeof config.policyFingerprint !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(config.policyFingerprint) ||
+      !['thirdParty', 'sri', 'serviceWorkers'].every(
+        key => typeof config[key] === 'boolean',
+      ) ||
+      !count(config.allowedOrigins, 32) ||
+      !count(config.storageKeyCount, 32) ||
+      !Array.isArray(config.suppressedRules) ||
+      config.suppressedRules.length > 32 ||
+      !config.suppressedRules.every(
+        rule => typeof rule === 'string' && SECURITY_RULE_IDS.includes(rule),
+      ) ||
+      new Set(config.suppressedRules).size !== config.suppressedRules.length
+    )
+      return null;
+    configuration = {
+      policyFingerprint: config.policyFingerprint,
+      thirdParty: config.thirdParty as boolean,
+      sri: config.sri as boolean,
+      serviceWorkers: config.serviceWorkers as boolean,
+      allowedOrigins: config.allowedOrigins,
+      storageKeyCount: config.storageKeyCount,
+      suppressedRules: [...config.suppressedRules].sort(),
+    };
+    const selectedModules = value.modules;
+    if (
+      !object(selectedModules) ||
+      !['thirdParty', 'sri', 'serviceWorkers', 'storage'].every(key =>
+        ['not-selected', 'observed', 'partial', 'unavailable'].includes(
+          String(selectedModules[key]),
+        ),
+      )
+    )
+      return null;
+    modules = Object.fromEntries(
+      ['thirdParty', 'sri', 'serviceWorkers', 'storage'].map(key => [
+        key,
+        selectedModules[key],
+      ]),
+    ) as NonNullable<BrowserSecurityAudit['modules']>;
+    const moduleSelections = {
+      thirdParty: configuration.thirdParty,
+      sri: configuration.sri,
+      serviceWorkers: configuration.serviceWorkers,
+      storage: configuration.storageKeyCount > 0,
+    };
+    if (
+      Object.entries(moduleSelections).some(
+        ([key, selected]) =>
+          selected ===
+          (modules![key as keyof typeof moduleSelections] === 'not-selected'),
+      )
+    )
+      return null;
+    const fields = <T>(data: unknown, keys: string[], max = 1e9): T | null =>
+      !object(data) || !keys.every(key => count(data[key], max))
+        ? null
+        : (Object.fromEntries(keys.map(key => [key, data[key]])) as T);
+    const rawOutcomes = value.outcomes;
+    const counts = fields<
+      Omit<
+        NonNullable<BrowserSecurityAudit['outcomes']>,
+        'cookieScope' | 'inventoryScope' | 'capture'
+      >
+    >(rawOutcomes, [
+      'responseHeaders',
+      'redirects',
+      'failedNavigations',
+      'documents',
+      'snapshotFailures',
+      'sensitivePolicyHeaders',
+    ]);
+    if (
+      !counts ||
+      !object(rawOutcomes) ||
+      !['completed', 'failed', 'cancelled'].includes(
+        String(rawOutcomes.capture),
+      ) ||
+      rawOutcomes.cookieScope !== 'final-url' ||
+      rawOutcomes.inventoryScope !== 'final-document' ||
+      counts.responseHeaders > value.navigations ||
+      counts.redirects > value.navigations ||
+      counts.failedNavigations > value.navigations ||
+      counts.documents > 64 ||
+      counts.sensitivePolicyHeaders > 8
+    )
+      return null;
+    outcomes = {
+      ...counts,
+      capture: rawOutcomes.capture as 'completed' | 'failed' | 'cancelled',
+      cookieScope: 'final-url',
+      inventoryScope: 'final-document',
+    };
+    policies =
+      fields(value.policies, [
+        'enforced',
+        'reportOnly',
+        'malformed',
+        'duplicateDirectives',
+      ]) ?? undefined;
+    inventory =
+      fields(value.inventory, [
+        'thirdPartyRequests',
+        'unapprovedRequests',
+        'integrityElements',
+        'integrityMissing',
+        'integrityInvalid',
+        'serviceWorkerRegistrations',
+        'serviceWorkerControllers',
+        'storageKeys',
+        'matchedStorageKeys',
+      ]) ?? undefined;
+    if (
+      !policies ||
+      !inventory ||
+      inventory.unapprovedRequests > inventory.thirdPartyRequests ||
+      inventory.integrityMissing + inventory.integrityInvalid >
+        inventory.integrityElements ||
+      inventory.serviceWorkerRegistrations > 64 ||
+      inventory.serviceWorkerControllers > 1 ||
+      inventory.storageKeys > 256 ||
+      inventory.matchedStorageKeys > inventory.storageKeys
+    )
+      return null;
+    if (
+      !object(value.overhead) ||
+      !['headerReads', 'snapshotTimeouts'].every(key =>
+        count((value.overhead as Record<string, unknown>)[key]),
+      ) ||
+      !['headerReadMs', 'analysisMs', 'snapshotMs'].every(key =>
+        num((value.overhead as Record<string, unknown>)[key]),
+      )
+    )
+      return null;
+    overhead = {
+      headerReads: value.overhead.headerReads as number,
+      headerReadMs: value.overhead.headerReadMs as number,
+      analysisMs: value.overhead.analysisMs as number,
+      snapshotMs: value.overhead.snapshotMs as number,
+      snapshotTimeouts: value.overhead.snapshotTimeouts as number,
+    };
+  }
+  if (
+    v2 &&
+    Object.values(value.cookieAttributes).some(
+      attribute =>
+        typeof attribute !== 'number' || attribute > Number(value.cookieCount),
+    )
+  )
+    return null;
+  const status: BrowserSecurityAudit['status'] =
+    v2 && value.navigations === 0
+      ? 'unavailable'
+      : v2 &&
+          value.status === 'ready' &&
+          (value.dropped > 0 ||
+            outcomes!.capture !== 'completed' ||
+            outcomes!.failedNavigations > 0 ||
+            outcomes!.snapshotFailures > 0 ||
+            outcomes!.sensitivePolicyHeaders > 0 ||
+            !Object.values(value.coverage).every(Boolean) ||
+            Object.values(modules!).some(module =>
+              ['partial', 'unavailable'].includes(module),
+            ))
+        ? 'partial'
+        : (value.status as BrowserSecurityAudit['status']);
   const findings: BrowserSecurityAudit['findings'] = [];
   for (const finding of value.findings) {
     if (
@@ -1424,7 +1762,23 @@ export function readBrowserSecurityAudit(
       finding.count < 1
     )
       return null;
+    if (
+      v2 &&
+      ((finding.revision !== undefined && finding.revision !== 2) ||
+        (finding.fingerprint !== undefined &&
+          finding.fingerprint !== `security-v2:${finding.rule}`) ||
+        (finding.suppressed !== undefined &&
+          typeof finding.suppressed !== 'boolean'))
+    )
+      return null;
     findings.push({
+      ...(v2
+        ? {
+            revision: 2 as const,
+            fingerprint: `security-v2:${finding.rule}`,
+            suppressed: configuration!.suppressedRules.includes(finding.rule),
+          }
+        : {}),
       rule: finding.rule,
       severity: finding.severity as 'warning' | 'info',
       confidence: finding.confidence as 'observed' | 'heuristic',
@@ -1433,10 +1787,21 @@ export function readBrowserSecurityAudit(
     });
   }
   return {
-    schemaVersion: 1,
-    analyzer: 'passive-browser-v1',
+    schemaVersion: v2 ? 2 : 1,
+    analyzer: v2 ? 'passive-browser-v2' : 'passive-browser-v1',
+    ...(v2
+      ? {
+          ruleRevision: 2 as const,
+          configuration,
+          modules,
+          outcomes,
+          policies,
+          inventory,
+          overhead,
+        }
+      : {}),
     scope: 'observed-main-document',
-    status: value.status as BrowserSecurityAudit['status'],
+    status,
     navigations: value.navigations,
     requests: value.requests,
     cookieCount: value.cookieCount,
@@ -1478,10 +1843,69 @@ export function validObservationArtifact(
   )
     return false;
   return (
-    (value.schemaVersion !== 1 &&
-      !(filename === 'browser-timings.json' && value.schemaVersion === 2)) ||
+    (value.schemaVersion !== 1 && value.schemaVersion !== 2) ||
     (filename === 'browser-timings.json'
       ? readBrowserTimings(value) !== null
       : readBrowserSecurityAudit(value) !== null)
   );
+}
+
+/** Compare authorized snapshots offline; an absent observation is not proof that a defect was fixed. */
+export function compareBrowserSecurityAudits(
+  before: unknown,
+  after: unknown,
+): BrowserSecurityComparison {
+  const first = readBrowserSecurityAudit(before),
+    second = readBrowserSecurityAudit(after);
+  const empty = { added: [], notObserved: [], changed: [], unchanged: [] };
+  if (
+    !first ||
+    !second ||
+    first.schemaVersion !== 2 ||
+    second.schemaVersion !== 2 ||
+    first.ruleRevision !== second.ruleRevision
+  )
+    return {
+      status: 'unavailable',
+      reason: 'incompatible-definition',
+      ...empty,
+    };
+  if (
+    first.configuration!.policyFingerprint !==
+    second.configuration!.policyFingerprint
+  )
+    return { status: 'unavailable', reason: 'different-options', ...empty };
+  const complete = (audit: BrowserSecurityAudit) =>
+    audit.status === 'ready' &&
+    audit.outcomes!.capture === 'completed' &&
+    !audit.dropped &&
+    Object.values(audit.coverage).every(Boolean) &&
+    Object.values(audit.modules!).every(state =>
+      ['observed', 'not-selected'].includes(state),
+    ) &&
+    !audit.outcomes!.failedNavigations &&
+    !audit.outcomes!.snapshotFailures &&
+    !audit.outcomes!.sensitivePolicyHeaders;
+  if (!complete(first) || !complete(second))
+    return { status: 'unavailable', reason: 'incomplete-coverage', ...empty };
+  const counts = (audit: BrowserSecurityAudit) => {
+    const map = new Map<string, number>();
+    for (const finding of audit.findings)
+      if (!finding.suppressed)
+        map.set(
+          finding.fingerprint!,
+          (map.get(finding.fingerprint!) ?? 0) + finding.count,
+        );
+    return map;
+  };
+  const left = counts(first),
+    right = counts(second),
+    result: BrowserSecurityComparison = { status: 'comparable', ...empty };
+  for (const id of [...new Set([...left.keys(), ...right.keys()])].sort()) {
+    if (!left.has(id)) result.added.push(id);
+    else if (!right.has(id)) result.notObserved.push(id);
+    else if (left.get(id) !== right.get(id)) result.changed.push(id);
+    else result.unchanged.push(id);
+  }
+  return result;
 }

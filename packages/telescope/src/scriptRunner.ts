@@ -805,6 +805,7 @@ export async function executeScript(
     }
   } finally {
     active = undefined;
+    runner.markBrowserObservationOutcome(scenario.status === 'passed' ? 'completed' : scenario.status === 'cancelled' ? 'cancelled' : 'failed');
     try {
       const video = page.video();
       // A failed action can close the context after response headers arrive but

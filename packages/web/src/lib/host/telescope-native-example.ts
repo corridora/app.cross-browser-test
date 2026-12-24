@@ -1,4 +1,4 @@
-import { readBrowserTimings } from './telescope-observations.ts';
+import { readBrowserTimings, readBrowserSecurityAudit } from './telescope-observations.ts';
 
 /** Explicitly illustrative report data; never substituted into stored captures. */
 export function illustrativeNativeTimings(epoch:number,mapped=true) {
@@ -16,5 +16,14 @@ export function illustrativeNativeTimings(epoch:number,mapped=true) {
   ];
   const value=readBrowserTimings({schemaVersion:2,collector:'performance-observer-v2',scope:'selected-contexts',status:'ready',startedAtEpochMs:epoch,options:{workers:true,container:true,detailedAttribution:true},dropped:0,documents:[document,{...document,id:'d2',context:'worker',contextId:'w1',timeOrigin:epoch+100,late:true,supported:['mark'],enabled:['mark'],interactionCount:null,modules:[]}],entries,summaries:[],overhead:{packets:5,observerMs:2,flushMs:1,flushTimeouts:0}});
   if(!value)throw new Error('Invalid illustrative timing data.');
+  return value;
+}
+
+
+/** Synthetic security evidence is confined to explicitly labelled demo routes. */
+export function illustrativeSecurityAudit() {
+  const value=readBrowserSecurityAudit({schemaVersion:2,analyzer:'passive-browser-v2',scope:'observed-main-document',ruleRevision:2,status:'ready',navigations:1,requests:10,cookieCount:2,dropped:0,policyViolations:2,policyEnforced:1,policyReportOnly:1,cookieAttributes:{secure:2,httpOnly:1,strict:1,lax:1,none:0,session:2},coverage:{headers:true,cookies:true,mixedContent:true,policyViolations:true},
+    configuration:{policyFingerprint:'a'.repeat(64),thirdParty:true,allowedOrigins:0,sri:true,serviceWorkers:true,storageKeyCount:1,suppressedRules:['permissions-policy']},modules:{thirdParty:'observed',sri:'observed',serviceWorkers:'observed',storage:'observed'},outcomes:{responseHeaders:1,redirects:0,failedNavigations:0,documents:1,snapshotFailures:0,sensitivePolicyHeaders:0,capture:'completed',cookieScope:'final-url',inventoryScope:'final-document'},policies:{enforced:1,reportOnly:1,malformed:0,duplicateDirectives:0},inventory:{thirdPartyRequests:3,unapprovedRequests:1,integrityElements:2,integrityMissing:1,integrityInvalid:0,serviceWorkerRegistrations:1,serviceWorkerControllers:1,storageKeys:2,matchedStorageKeys:1},overhead:{headerReads:1,headerReadMs:2,analysisMs:1,snapshotMs:2,snapshotTimeouts:0},findings:[{rule:'sri-missing',severity:'info',confidence:'observed',navigation:1,count:1},{rule:'storage-key',severity:'info',confidence:'heuristic',navigation:1,count:1},{rule:'permissions-policy',severity:'info',confidence:'observed',navigation:1,count:1}]});
+  if(!value)throw new Error('Invalid illustrative security data.');
   return value;
 }

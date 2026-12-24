@@ -45,7 +45,7 @@ remain part of the opted-in trace. When response bodies are omitted, some
 snapshot styles/images are unavailable. The raw temporary trace is deleted after
 filtering. Sources are not collected. This adds runtime/storage overhead and is
 an opt-in diagnostic artifact, restricted by hosted result access rules.
-The current managed option protocol is version 9 across the runner/controller/API/UI;
+The current managed option protocol is version 10 across the runner/controller/API/UI;
 Playwright trace support was introduced in version 5.
 
 ## Capture privacy
@@ -607,7 +607,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 9`, the installed package
+Managed controller health exposes `optionsVersion: 10`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -734,7 +734,7 @@ reproduce physical phone hardware or establish calibrated performance.
 Both options are off by default. Enable `browserTimings: {}` / CLI
 `--browserTimings '{}'` for supported passive main-document timing observations,
 and `securityChecks: true` / `--securityChecks` for passive policy/cookie/mixed-
-content/CSP review. Managed dispatch now requires options version 9. The GitHub Action
+content/CSP review. Managed dispatch now requires options version 10. The GitHub Action
 accepts independent `browser-timings: 'true'` and `security-checks: 'true'` inputs.
 
 Native observers span ordinary captures and journeys, retaining original document
@@ -800,4 +800,34 @@ presets, filtered from known textual diagnostic/network copies, and kept only in
 transient local execution. Supply them again for a fresh run. Literal action
 values are saved; screenshots/video and page transformations require review.
 Binary response payloads are omitted when secret parameters are present.
-Hosted forms and agents negotiate current contract version 9 (form actions were introduced in version 8).
+Hosted forms and agents negotiate current contract version 10 (form actions were introduced in version 8).
+
+
+### Passive security v2
+
+`securityChecks: true` / `--securityChecks` retains passive defaults, off unless
+selected. Structured options (CLI `--securityChecks '{"sri":true}'`) additionally
+select exact `allowedThirdPartyOrigins` (at most 32; an empty list allows no third
+party), `sri`, `serviceWorkers`, exact `storageKeyNames` (at most 32) and known
+`suppressRules`. No wildcard origins or arbitrary code are accepted. DOM inventory
+is post-measurement and final-document only; cookies are accepted final-URL only.
+Metadata/name counts never read storage values or retain raw policy/key/origin
+strings. Sensitive CSP/cookie headers disable corresponding derived evidence.
+
+Version 2 retains rule revision/fingerprints, module availability, redirect/failure
+coverage, bounded parse counts and overhead. V1 remains readable; known malformed
+v2 fails import, and future v3+ stays opaque/private. Protocol 10 readers must
+precede new producers. These checks add no scan/provider requests, start no workers
+and do not prove effective policy enforcement or application security.
+
+From the app.cbt root after building:
+`node packages/telescope/scripts/compareSecurityAudits.mjs BEFORE.json AFTER.json`
+compares stable rule categories only with matching definitions/options and complete
+coverage. Missing evidence is labelled unavailable; a category not observed again
+is not a proven fix. Suppressions retain raw findings and are never deleted.
+`node packages/telescope/scripts/benchmarkBrowserSecurity.mjs` runs three local
+pairs; optional `CBT_SECURITY_BENCH_OPTIONS` selects modules. Accounting and these
+local trials are not fleet overhead guarantees or a default-on decision.
+
+The package root exports `readBrowserSecurityAudit`, `compareBrowserSecurityAudits`
+and the security option/audit/finding/comparison types for library consumers.

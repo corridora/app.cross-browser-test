@@ -1,4 +1,4 @@
-import { BrowserTimingsSchema } from './schemas.js';
+import { BrowserTimingsSchema, BrowserSecuritySchema } from './schemas.js';
 import { Command, Option, InvalidArgumentError } from 'commander';
 const program = new Command();
 import { BrowserConfig } from './browsers.js';
@@ -66,6 +66,10 @@ export type {
 
 export type {
   AgentOptions,
+  BrowserSecurityOptions,
+  BrowserSecurityAudit,
+  BrowserSecurityFinding,
+  BrowserSecurityComparison,
   TelescopeCaptureOptions,
   TelescopeCustomMetric,
   TelescopeParameter,
@@ -95,6 +99,8 @@ export type {
   ScriptStepKind,
   TestScript,
 } from './types.js';
+
+export { readBrowserSecurityAudit, compareBrowserSecurityAudits } from './captureObservations.js';
 
 /**
  * Telescope class for programmatic usage.
@@ -468,7 +474,7 @@ export default function browserAgent(): void {
       DEFAULT_OPTIONS.browserTelemetry,
     )
     .addOption(new Option('--browserTimings <json>', 'Capture passive native browser timings; use {} for supported defaults').argParser(value => parseJSON('--browserTimings', value, BrowserTimingsSchema)))
-    .option('--securityChecks', 'Capture passive browser security review findings', DEFAULT_OPTIONS.securityChecks)
+    .addOption(new Option('--securityChecks [json]', 'Capture passive browser security review; optional JSON selects bounded modules').argParser(value => parseJSON('--securityChecks', value, BrowserSecuritySchema)).default(DEFAULT_OPTIONS.securityChecks))
     .option(
       '--visualMetrics',
       'Measure visual progress from the recorded filmstrip',

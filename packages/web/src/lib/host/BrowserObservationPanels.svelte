@@ -12,6 +12,8 @@
     return start <= originEpochMs + durationMs && start + entry.duration >= originEpochMs;
   }));
   const summaries = $derived(nativeTimings?.summaries.filter(summary => durationMs === undefined || selected.some(entry => entry.documentId === summary.documentId && entry.activation === summary.activation)) ?? []);
+  let showSuppressed=$state(false);
+  $effect(()=>{void securityAudit;showSuppressed=false;});
   let contextFilter=$state('all');
   let typeFilter=$state('all');
   let page=$state(0);
@@ -97,12 +99,21 @@
 </Panel>
 <Panel title="Browser security checks">
   {#if securityAudit}
-    <p>Passive browser v1 · {securityAudit.status} · {securityAudit.navigations} observed navigation requests · {securityAudit.requests} requests · {securityAudit.coverage.cookies ? securityAudit.cookieCount : 'Unavailable'} accepted cookies at the final URL.</p>
+    {#if illustrative}<p>Illustrative security data; not a live capture.</p>{/if}
+    <p>Passive browser v{securityAudit.schemaVersion} · {securityAudit.status} · {securityAudit.navigations} observed navigation requests · {securityAudit.requests} requests · {securityAudit.coverage.cookies ? securityAudit.cookieCount : 'Unavailable'} accepted cookies at the final URL.</p>
     <p>These are review findings from this capture, not an exploit test, vulnerability scan or proof of security. Report-only CSP does not enforce blocking; cookie purpose is a heuristic. Values, policies and URLs are excluded.</p>
     {#if securityHref}<a href={securityHref} download>Download security observations</a>{/if}
     <p>CSP events: {securityAudit.policyEnforced} enforced, {securityAudit.policyReportOnly} report-only. Cookie attributes (counts only): Secure {securityAudit.cookieAttributes.secure}, HttpOnly {securityAudit.cookieAttributes.httpOnly}, SameSite Strict/Lax/None {securityAudit.cookieAttributes.strict}/{securityAudit.cookieAttributes.lax}/{securityAudit.cookieAttributes.none}, session {securityAudit.cookieAttributes.session}.</p>
     <p>Coverage: headers {securityAudit.coverage.headers ? 'observed' : 'unavailable'}, cookies {securityAudit.coverage.cookies ? 'observed' : 'unavailable'}, mixed-content requests {securityAudit.coverage.mixedContent ? 'observed' : 'unavailable'}, CSP events {securityAudit.coverage.policyViolations ? 'supported' : 'unavailable'}. Omitted observations: {securityAudit.dropped}.</p>
-    {#if securityAudit.findings.length}<ul>{#each securityAudit.findings as finding}<li><strong>{SECURITY_RULES[finding.rule].title}</strong> · {finding.severity} · {finding.confidence} · navigation {finding.navigation} · {finding.count} observation(s).<p>{SECURITY_RULES[finding.rule].remediation}</p></li>{/each}</ul>
+    {#if securityAudit.ruleRevision}<p>Rule revision {securityAudit.ruleRevision}. Stable fingerprints identify rule categories, not individual defects. Suppressions retain evidence and do not establish security.</p>{/if}
+    {#if securityAudit.modules}<dl class="summary">{#each Object.entries(securityAudit.modules) as [module,status]}<div><dt>{module}</dt><dd>{status}</dd></div>{/each}</dl>{/if}
+    {#if securityAudit.outcomes}<p>{securityAudit.outcomes.responseHeaders} header observations · {securityAudit.outcomes.redirects} redirects · {securityAudit.outcomes.failedNavigations} failed navigation attempts · {securityAudit.outcomes.documents} observed documents · {securityAudit.outcomes.snapshotFailures} incomplete inventories. Collector outcome: {securityAudit.outcomes.capture}. Cookie scope: final URL; optional DOM inventory: final document. Marked policy headers: {securityAudit.outcomes.sensitivePolicyHeaders}.</p>{/if}
+    {#if securityAudit.policies}<p>CSP policies: {securityAudit.policies.enforced} enforced / {securityAudit.policies.reportOnly} report-only · {securityAudit.policies.malformed} malformed directive observations · {securityAudit.policies.duplicateDirectives} duplicate directives. A bounded parser does not prove effective protection.</p>{/if}
+    {#if securityAudit.inventory}<p>Observed inventory: {securityAudit.inventory.thirdPartyRequests} cross-origin requests / {securityAudit.inventory.unapprovedRequests} outside the configured policy; {securityAudit.inventory.integrityElements} eligible integrity elements / {securityAudit.inventory.integrityMissing} missing / {securityAudit.inventory.integrityInvalid} unsupported metadata; {securityAudit.inventory.serviceWorkerRegistrations} service-worker registrations / {securityAudit.inventory.serviceWorkerControllers} controller; {securityAudit.inventory.storageKeys} storage keys inspected / {securityAudit.inventory.matchedStorageKeys} selected-name matches. Read counts only alongside module availability; unselected and unavailable checks are not measured zero.</p>{/if}
+    {#if securityAudit.overhead}<p>Collector accounting: {securityAudit.overhead.headerReads} header reads / {securityAudit.overhead.headerReadMs.toFixed(1)} ms wall time; {securityAudit.overhead.analysisMs.toFixed(1)} ms analysis; {securityAudit.overhead.snapshotMs.toFixed(1)} ms post-measurement inventory / {securityAudit.overhead.snapshotTimeouts} timeouts. These are not measured page slowdown.</p>{/if}
+    {#if securityAudit.findings.some(finding=>finding.suppressed)}<label><input type="checkbox" bind:checked={showSuppressed}/> Show suppressed findings ({securityAudit.findings.filter(finding=>finding.suppressed).length})</label>{/if}
+    {#if securityAudit.findings.length}<ul aria-label="Security findings">{#each securityAudit.findings.filter(finding=>showSuppressed||!finding.suppressed) as finding}<li><strong>{SECURITY_RULES[finding.rule].title}</strong> · {finding.severity} · {finding.confidence} · navigation {finding.navigation} · {finding.count} observation(s){finding.suppressed?' · Suppressed':''}.{#if finding.fingerprint}<code>{finding.fingerprint}</code>{/if}<p>{SECURITY_RULES[finding.rule].remediation}</p></li>{/each}</ul>
+      {#if !showSuppressed&&securityAudit.findings.every(finding=>finding.suppressed)}<p>All retained findings are suppressed. Enable the control above to review their evidence.</p>{/if}
     {:else}<p>No findings were produced within the observed coverage. This does not establish that the application is secure.</p>{/if}
   {:else}<p>Browser security checks were not captured, are inaccessible, or use an unsupported schema. Enable Browser security checks for a future test.</p>{/if}
 </Panel>

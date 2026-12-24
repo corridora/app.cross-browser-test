@@ -5,8 +5,8 @@ import { parseTelescopeCaptureOptions as parseShared, TELESCOPE_OPTIONS_VERSION 
 import { managedAgentMetadata } from '../src/lib/server/local-controller.ts';
 
 test('both capture contracts advertise the diagnostics contract version', () => {
-  assert.equal(hostVersion, 9);
-  assert.equal(sharedVersion, 9);
+  assert.equal(hostVersion, 10);
+  assert.equal(sharedVersion, 10);
 });
 
 test('local capability discovery accepts only the current diagnostics contract', async () => {
@@ -14,11 +14,11 @@ test('local capability discovery accepts only the current diagnostics contract',
     TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
     TELESCOPE_LOCAL_TOKEN: 'fixture-controller-token-32-chars',
   };
-  for (const optionsVersion of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, '2', undefined]) {
+  for (const optionsVersion of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '2', undefined]) {
     const metadata = await managedAgentMetadata(environment, async () =>
       Response.json({ optionsVersion, agentVersion: '1.2.2', devices: [] }),
     );
-    assert.equal(metadata.optionsVersion, optionsVersion === 9 ? 9 : 0);
+    assert.equal(metadata.optionsVersion, optionsVersion === 10 ? 10 : 0);
   }
 });
 
@@ -41,10 +41,10 @@ test('managed UI discovers public loopback capabilities without controller crede
   }, async (url, options) => {
     assert.equal(String(url), 'http://127.0.0.1:4321/health');
     assert.equal(options.headers, undefined);
-    return Response.json({ lighthouse: true, optionsVersion: 9 });
+    return Response.json({ lighthouse: true, optionsVersion: 10 });
   });
   assert.equal(metadata.lighthouse, true);
-  assert.equal(metadata.optionsVersion, 9);
+  assert.equal(metadata.optionsVersion, 10);
   for (const origin of ['https://example.com', 'http://127.0.0.1:4321/private']) {
     assert.equal((await managedAgentMetadata({ TELESCOPE_LOCAL_CONTROLLER_URL: origin }, async () => {
       assert.fail('Invalid controller origins must not be contacted');
@@ -83,5 +83,13 @@ for (const [name, parse] of [['host', parseHost], ['shared', parseShared]]) {
     assert.deepEqual(parse({browserTimings}),{browserTimings});
     assert.deepEqual(parse({browserTimings:false}),{});
     for (const browserTimings of [{workers:'true'},{flags:['--experimental']},{annotations:[{selector:'.hero',kind:'script'}]},{annotations:Array(17).fill({selector:'.hero',kind:'element'})},{videoSelectors:Array(5).fill('video')},{videoSelectors:['video\nsecret']}]) assert.throws(()=>parse({browserTimings}));
+  });
+}
+
+for (const [name,parse] of [['host',parseHost],['shared',parseShared]]) {
+  test(`${name} passive security modules remain explicit, bounded and separate from scanner execution`,()=>{
+    const securityChecks={allowedThirdPartyOrigins:['https://example.test'],sri:true,serviceWorkers:true,storageKeyNames:['token'],suppressRules:['sri-missing']};
+    assert.deepEqual(parse({securityChecks}),{securityChecks});assert.deepEqual(parse({securityChecks:true}),{securityChecks:true});assert.deepEqual(parse({securityChecks:false}),{});
+    for(const securityChecks of [{sri:'true'},{scanner:true},{allowedThirdPartyOrigins:['https://example.test/']},{allowedThirdPartyOrigins:Array(33).fill('https://example.test')},{storageKeyNames:['token\nsecret']},{suppressRules:['invented']}])assert.throws(()=>parse({securityChecks}));
   });
 }
