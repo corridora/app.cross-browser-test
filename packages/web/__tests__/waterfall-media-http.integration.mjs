@@ -37,6 +37,8 @@ test('saved report waterfall composes collapsible media for page, journey and mi
 
   await page.goto(`${origin}/preview/cbt/result?tab=waterfall`);
   await page.getByRole('button', { name: 'Expand Video and filmstrip' }).click();
+  await page.getByRole('button', { name: /^Jump to FCP at / }).click();
+  assert.notEqual(await page.getByRole('slider', { name: 'Media time' }).inputValue(), '0');
   await page.getByRole('button', { name: 'Seek to captured frame at 1.500 s' }).click();
   await page.waitForFunction(() => document.querySelector('.har-media-cursor')?.dataset.timeMs === '1500');
   await page.locator('.har-media-cursor').waitFor({ state: 'visible' });

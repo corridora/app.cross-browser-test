@@ -172,7 +172,7 @@ observed engine/version, requested launch settings, document segments and runner
 boundaries. Marker and sample timestamps remain distinct. Both report hosts use
 the bounded v1/v2 projection; raw runner/user-agent/platform strings are excluded.
 Firefox/WebKit expose available identity/page hints, with native counters unavailable.
-The shared viewer requires design-system `1.1.0-rc.3`; publish the reviewed candidate
+The shared viewer requires design-system `1.1.0-rc.4`; publish the reviewed candidate
 before clean registry installation. See the agent README for sources and bounds.
 
 The shared design-system controls put Lighthouse, repeat view, and public sharing
@@ -567,3 +567,19 @@ view, including attribution; public views exclude technology versions/evidence.
 No provider key enters this package and report opening queues no provider/browser
 work. Central server configuration and migration are required; a standalone local
 capture without those snapshots displays availability guidance.
+
+
+Media follow-up adds measured navigation milestone jumps (including real zero),
+64-button bounded filmstrips with full-range keyboard/touch scrolling, explicit
+recording-ended behavior and recording replacement cleanup. Interval steps and
+unknown media origins have no navigation jumps. Both hosts consume design-system
+`1.1.0-rc.4`; publish the reviewed candidate or supply its verified tarball before
+clean installation. No registry publication or deployed fleet acceptance is
+established by local builds. Representative-run statistics remain separate.
+
+Run `node --test __tests__/waterfall-media-http.integration.mjs` after building.
+`node --test __tests__/media-playback-browser.integration.mjs` additionally requires
+Chrome and FFmpeg; it serves only a disposable fixture, generates a silent test
+pattern recording, and measures native/shared drift, heap retention, 20 capture
+replacements and 2,400-frame/1,000-request interaction. Set `CBT_MEDIA_PERF_OUTPUT`
+to retain its JSON measurements outside the repository.

@@ -13,13 +13,19 @@ export function measureVisualProgress(frames: readonly { ms: number; rgb: Uint8A
   const base: VisualProgress = { schemaVersion: 1, method: 'rgb-difference-v1', status: 'unavailable', origin: 'recording',
     reference: 'last-recorded-frame', sampleWidth: WIDTH, sampleHeight: WIDTH, noiseThreshold: 8,
     samples: [], speedIndex: null, visuallyComplete: null, durationMs: frames.at(-1)?.ms ?? 0 };
-  if (frames.length < 3 || frames.some((frame, index) => frame.rgb.length !== PIXELS || !Number.isFinite(frame.ms)
+  if (frames.length < 3 || frames.length > MAX_FRAMES || frames.some((frame, index) => frame.rgb.length !== PIXELS || !Number.isFinite(frame.ms)
     || frame.ms < 0 || (index > 0 && frame.ms <= frames[index - 1].ms))) return { ...base, reason: 'At least three ordered, decoded frames are required.' };
   const final = frames.at(-1)!.rgb;
   const distances = frames.map(frame => frame.rgb.reduce((total, value, index) => total + Math.max(0, Math.abs(value - final[index]) - 8), 0) / PIXELS);
   const initial = distances[0];
-  if (initial < 1 && Math.max(...distances) >= 1) return { ...base, reason: 'Initial and final images match despite intervening changes; progress is ambiguous.' };
-  const stable = frames.at(-1)!.ms - frames.at(-3)!.ms >= 100 && distances.slice(-3).every(value => value < Math.max(1, initial * 0.02));
+  if (initial < 1) return { ...base, reason: 'Initial and final images are indistinguishable; visual progress cannot be established.' };
+  let nearest = initial;
+  let reversed = false;
+  for (const distance of distances) {
+    if (distance - nearest > Math.max(1, initial * 0.05)) reversed = true;
+    nearest = Math.min(nearest, distance);
+  }
+  const stable = !reversed && frames.at(-1)!.ms - frames.at(-3)!.ms >= 100 && distances.slice(-3).every(value => value < Math.max(1, initial * 0.02));
   let previous = 0;
   const samples = frames.map((frame, index) => {
     previous = Math.max(previous, initial < 1 ? 100 : Math.max(0, Math.min(100, (1 - distances[index] / initial) * 100)));
@@ -29,7 +35,7 @@ export function measureVisualProgress(frames: readonly { ms: number; rgb: Uint8A
   for (let i = 1; i < samples.length; i++) speedIndex += (samples[i].ms - samples[i - 1].ms) * (1 - samples[i - 1].percent / 100);
   return { ...base, status: stable ? 'ready' : 'partial', samples,
     ...(stable ? { speedIndex: Math.round(speedIndex), visuallyComplete: samples.find(sample => sample.percent >= 99)?.ms ?? null }
-      : { reason: 'The final image did not settle across the last three samples; completion and Speed Index are unavailable.' }),
+      : { reason: reversed ? 'Recorded visual changes reversed by more than the method tolerance; completion and Speed Index are unavailable.' : 'The final image did not settle across the last three samples; completion and Speed Index are unavailable.' }),
     cadenceMs: Math.max(...frames.slice(1).map((frame, index) => frame.ms - frames[index].ms)) };
 }
 
@@ -41,6 +47,10 @@ export async function writeVisualProgress(directory: string, frames: readonly Pi
     const first = path.basename(frames[0].filename);
     const match = /^(.*?)(\d+)(\.(?:jpg|png))$/.exec(first);
     if (!match) throw new Error('Filmstrip does not use a supported sequential image format.');
+    if (!frames.every((frame, index) => path.dirname(frame.filename) === path.dirname(frames[0].filename)
+      && path.basename(frame.filename) === `${match[1]}${String(Number(match[2]) + index).padStart(match[2].length, '0')}${match[3]}`)) {
+      throw new Error('Retained frame filenames are not a contiguous sequence.');
+    }
     const source = path.join(directory, path.dirname(frames[0].filename), `${match[1]}%0${match[2].length}d${match[3]}`);
     const rgb = await new Promise<Buffer>((resolve, reject) => execFile('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-threads', '1',
       '-start_number', String(Number(match[2])), '-i', source, '-frames:v', String(frames.length), '-vf', `scale=${WIDTH}:${WIDTH}:flags=area`,
