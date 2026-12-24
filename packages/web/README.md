@@ -42,8 +42,9 @@ for reviewing the Share confirmation. Visibility changes stay in fixture memory.
 provides first/repeat views for reviewing retained headers, cached artifacts,
 per-page Insights, journey details, and stable tab layouts. Submissions show an explicit fixture message; no browser tests
 are executed or submitted to production. WPT uploads are unavailable in this
-fixture preview. The WebPageTest runs tab is disabled with an In development
-availability hint; Import WPT results appears on Planned features for voting.
+fixture preview. The central WebPageTest runs tab exposes authenticated JSON/ZIP
+imports; the fixture API deliberately does not publish uploads. Its file picker
+retains per-capture outcomes and explicit retries in the selected organization.
 Stopping the command stops its child
 servers and removes the temporary certificate.
 
@@ -634,3 +635,19 @@ The explicitly illustrative security sample is
 run `node --test packages/web/__tests__/browser-security-report-http.integration.mjs`
 from app.cbt; `CBT_TIMING_REPORT_HOST=dashboard` checks the sibling Corridora host.
 These local mock sessions do not establish deployed authorization acceptance.
+
+
+## Imported WebPageTest media
+
+Both report hosts read strict `imported-media.json` and `imported-trace.json`
+conversion-revision-2 projections. Supplied variable frame times and WPT percentages
+are retained without assuming FPS or CBT RGB-difference equivalence. Filename-only
+clocks remain unaligned; imported rendered MP4 plays independently in Filmstrip &
+Video, never as an unknown-offset synchronized recording. A bounded private trace
+table displays recognized complete events on a recorded main-frame navigation
+clock; it does not create native performance metrics or application trace IDs.
+These projections and imported media stay outside public artifact links.
+
+`node --test __tests__/wpt-media-browser.integration.mjs` exercises the actual
+report components in Chrome with owned synthetic, silent MP4 media (requires
+local ffmpeg). The regular suite tests source-clock/percentage projections.

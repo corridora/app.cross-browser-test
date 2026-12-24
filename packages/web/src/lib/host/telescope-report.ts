@@ -1,6 +1,6 @@
 import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observations.ts";
 import type { VisualProgress, BrowserTelemetry, EmulationSnapshot } from "./telescope-diagnostics.ts";
-import type { WebPageTestMetrics } from './telescope-webpagetest.ts';
+import type { WebPageTestMetrics, WebPageTestMedia, WebPageTestTrace } from './telescope-webpagetest.ts';
 import type { TelescopeCustomMetricValue } from './telescope-custom-metrics.ts';
 import type { Har } from '@corridora/waterfall';
 
@@ -405,6 +405,8 @@ export interface ReportArtifacts {
   emulation?: EmulationSnapshot | null;
   customMetrics?: TelescopeCustomMetricValue[] | null;
   importedMetrics?: WebPageTestMetrics | null;
+  importedMedia?: WebPageTestMedia | null;
+  importedTrace?: WebPageTestTrace | null;
   metrics?: MetricsJson | null;
   har?: Har | null;
   resources?: ResourceTiming[] | null;
@@ -442,6 +444,8 @@ export interface ReportCapture {
   emulation?: EmulationSnapshot | null;
   customMetrics?: TelescopeCustomMetricValue[] | null;
   importedMetrics?: WebPageTestMetrics | null;
+  importedMedia?: WebPageTestMedia | null;
+  importedTrace?: WebPageTestTrace | null;
   metrics: MetricsJson | null;
   har: Har | null;
   rootHar: Har | null;

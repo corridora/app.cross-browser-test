@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import test from 'node:test';
+import {createServer} from 'vite';
+import {svelte} from '@sveltejs/vite-plugin-svelte';
+import {chromium} from 'playwright';
+
+test('WPT source percentages, private trace table and independent MP4 playback use the standalone report components',{timeout:60000},async t=>{
+  const directory=await mkdtemp(path.join(tmpdir(),'cbt-wpt-media-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+  const video=path.join(directory,'wpt-video.mp4');
+  await promisify(execFile)('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc=size=160x100:rate=10:duration=2','-an','-c:v','libx264','-pix_fmt','yuv420p','-threads','1','-movflags','+faststart','-y',video]);
+  const bytes=await readFile(video);
+  const plugin={name:'owned-wpt-media',configureServer(server){server.middlewares.use((req,res,next)=>{if(/^\/frame-\d+\.svg$/.test(req.url??'')){res.writeHead(200,{'content-type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="blue"/></svg>');return;}if(req.url!=='/wpt-video.mp4')return next();res.writeHead(200,{'content-type':'video/mp4','content-length':bytes.length});res.end(bytes);});}};
+  const server=await createServer({root:fileURLToPath(new URL('./fixtures/wpt-import/',import.meta.url)),configFile:false,plugins:[plugin,svelte({configFile:false})],server:{host:'127.0.0.1',port:0,fs:{allow:[fileURLToPath(new URL('../../../..',import.meta.url))]}}});await server.listen();t.after(()=>server.close());
+  const browser=await chromium.launch({channel:'chrome',headless:true});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`);await page.getByText('25.0% visual progress',{exact:true}).first().waitFor();
+  assert.match(await page.locator('body').innerText(),/source timestamps · variable sampling/);
+  assert.match(await page.getByRole('table',{name:'Imported browser trace events'}).innerText(),/layout/);
+  await page.waitForFunction(()=>document.querySelector('video')?.readyState>=2);
+  await page.getByRole('button',{name:/Inspect captured frame at 900 ms/}).click();
+  assert.ok(await page.locator('video').evaluate(video=>video.currentTime)<.05,'Frame inspection must not seek unknown-offset video');
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('video').evaluate(video=>video.play());await page.waitForFunction(()=>document.querySelector('video').currentTime>.8);
+  assert.equal(await page.getByRole('button',{name:'Play filmstrip',exact:true}).count(),1,'The synchronized waterfall uses frames only');
+  await page.locator('video').evaluate(video=>video.pause());await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
+});

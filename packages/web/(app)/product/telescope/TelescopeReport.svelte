@@ -21,7 +21,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   import ReportBottlenecks from './report/ReportBottlenecks.svelte';
   import ReportConsole from './report/ReportConsole.svelte';
   import ReportConfiguration from './report/ReportConfiguration.svelte';
-  import { artifactUrl, captureFor, captureOriginEpoch, captureMediaMilestones, captureNativeEndMs, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
+  import { artifactUrl, captureFor, captureOriginEpoch, captureHasAlignedMedia, captureMediaMilestones, captureNativeEndMs, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
   import { sampleReportArtifacts } from './report/fixtures.ts';
   import type { ReportArtifacts } from './report/types.ts';
   import { bytes, dateTime, downloadFile, milliseconds, reportTabs, statusTone } from './model.ts';
@@ -261,7 +261,7 @@ function showNativeTime(epochMs:number){
                     {:else}<p class="empty-artifact">No screenshot available for this capture.</p>{/if}
                   </Panel>
                 </div>
-              {:else if tab.id === 'insights'}<TelescopeInsights illustrative={capture.sample} ontimeselect={captureOriginEpoch(capture)!==null && (capture.video || capture.frames.length) && (capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation' || capture.visualProgress?.origin === 'interval') ? showNativeTime : undefined} enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
+              {:else if tab.id === 'insights'}<TelescopeInsights illustrative={capture.sample} ontimeselect={captureOriginEpoch(capture)!==null && (capture.video || capture.frames.length) && (captureHasAlignedMedia(capture)) ? showNativeTime : undefined} enrichments={result.enrichments} nativeTimings={capture.nativeTimings} securityAudit={capture.securityAudit} originEpochMs={captureOriginEpoch(capture)} durationMs={capture.step?.durationMs}
  timingHref={result.artifactSource?.files.includes("browser-timings.json") ? artifactUrl(result.artifactSource.baseUrl, "browser-timings.json") : null}
  securityHref={result.artifactSource?.files.includes("security-audit.json") ? artifactUrl(result.artifactSource.baseUrl, "security-audit.json") : null} insights={requestedStep ? undefined : result.summary?.insights} {playwrightTrace} active={activeTab === 'insights'}/>
               {:else if tab.id === 'metrics'}<ReportMetrics {capture} summary={indexedSummary} detailed/>
@@ -272,8 +272,8 @@ function showNativeTime(epochMs:number){
                     <HarMediaWaterfall cursorMs={requestedMediaTime ?? undefined} expanded={requestedMediaTime !== null} milestones={captureMediaMilestones(capture)} har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
                     frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename, completeness: frame.completeness }))}
                     telemetry={capture.telemetry} originEpochMs={captureOriginEpoch(capture)}
-                    mediaAligned={capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation' || capture.visualProgress?.origin === 'interval'}
-                    videoSrc={capture.video} durationMs={captureNativeEndMs(capture)} captureKey={`${result.id}:${capture.artifactBase}`}
+                    mediaAligned={captureHasAlignedMedia(capture)}
+                    videoSrc={capture.importedMedia ? null : capture.video} durationMs={captureNativeEndMs(capture)} captureKey={`${result.id}:${capture.artifactBase}`}
                     mediaNote={[
                       capture.visualProgress ? `RGB difference v1 · final recorded image · ${capture.visualProgress.status}. ${capture.visualProgress.reason ?? ''}` : '',
                       capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',

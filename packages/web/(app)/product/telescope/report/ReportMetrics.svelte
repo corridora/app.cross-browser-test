@@ -61,6 +61,18 @@
     return !!highlightedField && tick.sourceField === highlightedField;
   }
 </script>
+{#if detailed && capture.importedTrace}
+ <Panel title="Imported browser trace" subtitle="WebPageTest source evidence; native browser metrics are unavailable.">
+   <p class="scope-note">{capture.importedTrace.clock === 'recorded-navigation' ? 'Complete events relative to the recorded main-frame navigation on its renderer thread. Nested events overlap and must not be summed into CPU utilization.' : 'An unambiguous navigation clock is unavailable.'} {capture.importedTrace.dropped} recognized events omitted by timing or output limits.</p>
+   {#if capture.importedTrace.events.length}
+     <DataTable rows={capture.importedTrace.events} label="Imported browser trace events" rowKey={row => String(row.id)} showFiltering={false} expandable={false} columns={[
+       {key:'name',label:'Category'}, {key:'ms',label:'Start (ms)'}, {key:'durationMs',label:'Duration (ms)'},
+     ]}/>
+   {/if}
+   {#each capture.importedTrace.warnings as warning}<p class="scope-note">{warning}</p>{/each}
+ </Panel>
+{/if}
+
 
 {#if detailed}<TelescopeCustomMetrics values={capture.customMetrics ?? []}/>{/if}
 
