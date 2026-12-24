@@ -730,3 +730,115 @@ test("anonymous relay forwards only server-owned identity and address, a fresh c
     assert.equal(rejected.status, 403);
   }
 });
+
+test('deferred bulk relay preserves compact settings, bounded private progress and the exact allowance message', async () => {
+  const { CBT_BULK_ALLOWANCE_MESSAGE, bulkAllowance } =
+    await import('../src/lib/shared/telescope-bulk.ts');
+  const children = Array.from({ length: 100 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    ordinal: index + 1,
+    url: `https://example.test/${index}`,
+    bucket: Math.floor((index * 24) / 100),
+    eligibleAt: '2026-12-24T00:00:00Z',
+    state: 'pending',
+    deductedUnits: 0,
+  }));
+  const progress = {
+    bulkId: jobId,
+    createdAt: '2026-12-23T00:00:00Z',
+    expiresAt: '2026-12-30T00:00:00Z',
+    estimatedUnits: 100,
+    deductedUnits: 0,
+    cancelled: false,
+    complete: false,
+    children,
+  };
+  const input = {
+    urls: children.map((row) => row.url),
+    configuration: { browser: 'chromium', timeout: 30000, repeatView: false },
+    requestId: jobId,
+  };
+  const request = () =>
+    new Request(origin + '/cbt/managed-api/bulk', {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', 'x-corridora-tenant-id': siblingId },
+      body: JSON.stringify(input),
+    });
+  const accepted = await relayManagedRun(
+    request(),
+    'bulk',
+    managed,
+    signedSession,
+    async (url, options) => {
+      assert.equal(url.href, apiOrigin + '/web/api/v1/cbt/bulk');
+      assert.equal(options.headers.get('x-corridora-tenant-id'), siblingId);
+      const body = JSON.parse(options.body);
+      assert.equal(body.urls.length, 100);
+      assert.equal(body.configuration.url, undefined);
+      assert.equal(body.configuration.requestId, undefined);
+      assert.equal(body.requestId, jobId);
+      return Response.json(
+        {
+          ...progress,
+          configuration: { password: 'never expose' },
+          children: children.map((row) => ({ ...row, password: 'never expose' })),
+        },
+        { status: 202 },
+      );
+    },
+  );
+  assert.equal(accepted.status, 202);
+  assert.deepEqual(await accepted.json(), progress);
+  assert.equal(
+    (await relayManagedRun(request(), 'bulk', managed, undefined, async () => assert.fail()))
+      .status,
+    401,
+  );
+  const quota = {
+    daily: { limit: '100', used: 0, resetsAt: '2026-12-24T00:00:00Z' },
+    monthly: { limit: null, used: 0, resetsAt: '2027-01-01T00:00:00Z' },
+  };
+  const rejected = await relayManagedRun(request(), 'bulk', managed, signedSession, async () =>
+    Response.json(
+      {
+        error: 'bulk_run_allowance_exceeded',
+        message: 'untrusted replacement',
+        details: bulkAllowance(100, quota),
+      },
+      { status: 429 },
+    ),
+  );
+  const failure = await rejected.json();
+  assert.equal(rejected.status, 429);
+  assert.equal(failure.error, CBT_BULK_ALLOWANCE_MESSAGE);
+  assert.equal(failure.message, CBT_BULK_ALLOWANCE_MESSAGE);
+  assert.equal(failure.details.remainingDailyUnits, '100');
+  const bad = { ...input, urls: Array(101).fill('https://example.test/') };
+  assert.equal(
+    (
+      await relayManagedRun(
+        new Request(origin + '/cbt/managed-api/bulk', {
+          method: 'POST',
+          headers: { origin, 'content-type': 'application/json' },
+          body: JSON.stringify(bad),
+        }),
+        'bulk',
+        managed,
+        signedSession,
+        async () => assert.fail(),
+      )
+    ).status,
+    400,
+  );
+  const cancelled = await relayManagedRun(
+    new Request(`${origin}/cbt/managed-api/bulk/${jobId}/children/${children[0].id}/cancel`, {
+      method: 'POST',
+      headers: { origin },
+    }),
+    `bulk/${jobId}/children/${children[0].id}/cancel`,
+    managed,
+    signedSession,
+    async () => Response.json({ ...progress, children: [{ ...children[0], state: 'cancelled' }] }),
+  );
+  assert.equal(cancelled.status, 200);
+});

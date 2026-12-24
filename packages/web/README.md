@@ -180,8 +180,12 @@ The shared design-system controls put Lighthouse, repeat view, and public sharin
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,
 **Requests**, **Authentication**, and **Browser** tabs. **Scripting** is enabled
-on compatible v8 locations; **Bulk testing** remains disabled with an
-**In development** tooltip.
+on compatible locations for individual tests; **Bulk testing** is available to
+signed-in users and disables scripting while selected. It accepts 1–100 URLs
+with one configuration, private HTTP authentication and a strictly-below-allowance
+quote. `/cbt/managed-api/bulk` relays the compact 256 KiB request and private
+per-URL progress/cancel/retry operations. Recent lists are workspace/location
+scoped. The separate `/batches` relay retains its 20-run atomic contract.
 Lighthouse is enabled when the location's controller explicitly reports its
 installed Chromium audit capability. Choose first-step audits or audits per navigation step. Every audit uses one
 additional test step, per repetition and URL, and publishes
@@ -526,9 +530,11 @@ navigations, authentication requests, and Lighthouse audits. Lighthouse defaults
 to `first-step` per repetition and URL; `per-step` includes every navigation in
 both views. Clicks and waits add steps only when they navigate, including soft
 navigation. Additional observed navigations settle once on verified publication.
-Bulk testing multiplies the configured charge by its URL count. Deploy the
-version 5 runner, controller, API, and managed UI together after applying the
-central queue migration.
+Bulk quotes multiply the configured charge by the URL count, but reserve no
+units at intake. The API durable backlog admits/charges each URL separately in
+24 acceptance-anchored hourly buckets, below ordinary queue priority. See
+[bulk usage](../../../public-docs/docs/cbt/bulk-testing.md). Deploy the bulk SQL
+migration and API before these UI controls. Current managed protocol stays 10.
 
 ## Native observations in private Insights
 

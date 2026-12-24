@@ -1,4 +1,7 @@
 <script lang="ts">
+  import TelescopeBulkList from '../../src/lib/host/TelescopeBulkList.svelte';
+  import TelescopeBulkProgress from '../../src/lib/host/TelescopeBulkProgress.svelte';
+  import {bulkAllowance,bulkUrlLines,CBT_BULK_ALLOWANCE_MESSAGE,CBT_BULK_POLICY_MESSAGE,readBulkProgress} from '../../src/lib/shared/telescope-bulk.ts';
   import SignupSecurityCheck from './SignupSecurityCheck.svelte';
   import { goto } from '$app/navigation';
   import { base } from '$app/paths';
@@ -79,9 +82,13 @@
   let challengeVersion = $state(0);
   let target = $state('');
   let bulkText = $state('');
+  let bulkEnabled=$state(false),bulkAuthEnabled=$state(false),bulkUsername=$state(''),bulkPassword=$state(''),bulkAuthOrigin=$state('');
+  const deferredProgress=$derived(page.url.searchParams.get('bulk')==='1');
+  const bulkRows=$derived(bulkUrlLines([target,...bulkText.split(/\r\n?|\n/)].join('\n')));
+
   const bulkUrls = $derived(bulkText.split(/\r?\n/).map(url => url.trim()).filter(Boolean));
-  const bulkCount = $derived(1 + bulkUrls.length);
-  const bulkProgress = $derived(page.url.searchParams.get('batch') === '1');
+  const bulkCount = $derived(bulkEnabled ? bulkRows.length : 1);
+  const batchProgress = $derived(page.url.searchParams.get('batch') === '1');
   let publicResult = $state(false);
   let name = $state('');
   let browser = $state<string>('chrome');
@@ -96,7 +103,6 @@
   const browserAvailable = $derived(browsers.some(option => option.value === effectiveBrowser));
   let timeout = $state<number | undefined>(30);
   let runCount = $state<number | undefined>(1);
-  const bulkValid = $derived(bulkCount * (runCount ?? 1) <= 20);
   let repeatView = $state(false);
   let lighthouse = $state(false);
   let lighthouseMode = $state<"first-step" | "per-step">("first-step");
@@ -126,7 +132,12 @@
   let groupedRuns = $state<Run[]>([]);
   let error = $state('');
   let quotaLoading = $state(true);
+
   let quotaError = $state('');
+  const bulkIssue=$derived(!bulkEnabled?'':bulkRows.length<1||bulkRows.length>100?'Use 1 to 100 total URLs.':bulkRows.some(row=>row.error)?bulkRows.filter(row=>row.error).map(row=>`Row ${row.line}: ${row.error}`).join(' '):validScript===null||validScript?.length||captureDraft.authEnabled||captureDraft.parameters.length||extended.options?.customMetrics?.some(metric=>metric.kind==='javascript')?'Bulk testing does not support scripting, endpoint login, parameters or executable custom metrics.':lighthouse&&bulkAuthEnabled?'Lighthouse cannot be combined with HTTP authentication.':bulkAuthEnabled&&!bulkAuthOrigin.trim()&&new Set(bulkRows.map(row=>new URL(row.url).origin)).size>1?'Set an explicit HTTP authentication origin for a mixed-origin URL list.':'');
+  const bulkValid = $derived(!bulkEnabled || (bulkCount>=1&&bulkCount<=100&&!bulkIssue));
+  const bulkQuote=$derived(quota?bulkAllowance(charge.total*bulkCount,quota):null);
+  const bulkAllowanceError=$derived(bulkEnabled&&(quotaLoading||quotaError||!quota)?'Refresh the allowance before submitting bulk work.':bulkEnabled&&!bulkQuote?.allowed?CBT_BULK_ALLOWANCE_MESSAGE:'');
   let quotaVersion = $state(0);
   let defaultsInitialized = $state(false);
   $effect(() => {
@@ -184,7 +195,7 @@
     finally { busy = false; }
   }
 
-  async function request(path: string, init: RequestInit, scope?: string, batch = bulkProgress): Promise<RunResponse> {
+  async function request(path: string, init: RequestInit, scope?: string, batch = batchProgress): Promise<RunResponse> {
     const headers = new Headers(init.headers);
     if (scope) headers.set(TELESCOPE_TENANT_HEADER, scope);
     const response = await fetch(telescopeLocationHref(`/cbt/managed-api/${batch ? 'batches' : 'runs'}${path}`, base), {
@@ -212,6 +223,7 @@
     async function refresh() {
       if (pending) return;
       pending = true;
+      quotaLoading=true;
       window.clearTimeout(timer);
       try {
         const response = await fetch(telescopeLocationHref('/cbt/managed-api/quota', base), {
@@ -239,7 +251,7 @@
   });
 
   $effect(() => {
-    if (!id) return;
+    if (!id || deferredProgress) return;
     const version = statusVersion;
     const scope = workspace;
     const controller = new AbortController();
@@ -277,7 +289,7 @@
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const scope = workspace;
-    if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !extended.options || lighthouseError) return;
+    if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !!bulkAllowanceError || !extended.options || lighthouseError) return;
     busy = true;
     error = '';
     retryAt = undefined;
@@ -291,21 +303,26 @@
       ...viewportSettings,
       ...cpuSettings,
     };
-    const draft = JSON.stringify({ options, scope, bulkUrls });
+    const draft = JSON.stringify({ options, scope, bulkEnabled,bulkUrls,bulkAuthEnabled,bulkUsername,bulkPassword,bulkAuthOrigin });
     try {
       if (lastSubmission?.draft !== draft) lastSubmission = { draft, requestId: crypto.randomUUID() };
-      const created = await request('', {
-        method: 'POST', headers: { 'content-type': 'application/json', ...(anonymous ? { 'x-telescope-turnstile-token': challengeToken } : {}) },
-        body: JSON.stringify(bulkUrls.length ? { tests: [target.trim(), ...bulkUrls].map(url => ({ ...options, url })), requestId: lastSubmission.requestId }
-          : { ...options, requestId: lastSubmission.requestId }),
-      }, scope, bulkUrls.length > 0);
-      if (created.quota) quota = created.quota;
-      publicResult = false;
-      await goto(telescopeWorkspaceHref(telescopeLocationHref(`/cbt/runs/${encodeURIComponent(created.run.id)}${bulkUrls.length ? "?batch=1" : ""}`, base), scope));
+      if(bulkEnabled){
+        const {url:_url,...configuration}=options;
+        if(bulkAuthEnabled){Object.assign(configuration,{auth:{username:bulkUsername,password:bulkPassword,...(bulkAuthOrigin.trim()?{origin:bulkAuthOrigin.trim()}:{})}});}
+        const response=await fetch(telescopeLocationHref('/cbt/managed-api/bulk',base),{method:'POST',headers:{'content-type':'application/json',...(scope?{[TELESCOPE_TENANT_HEADER]:scope}:{})},credentials:'same-origin',body:JSON.stringify({urls:bulkRows.map(row=>row.url),configuration,requestId:lastSubmission.requestId})});
+        const value=await response.json();if(!response.ok)throw new RunRequestError(value.message??value.error??'Bulk submission unavailable.',response.status,0,value.quota);
+        const created=readBulkProgress(value);if(!created)throw new Error('Bulk receipt unavailable; retry the same submission to recover it.');
+        await goto(telescopeWorkspaceHref(telescopeLocationHref(`/cbt/runs/${encodeURIComponent(created.bulkId)}?bulk=1`,base),scope));
+      }else{
+        const created=await request('',{method:'POST',headers:{'content-type':'application/json',...(anonymous?{'x-telescope-turnstile-token':challengeToken}:{})},body:JSON.stringify({...options,requestId:lastSubmission.requestId})},scope,false);
+        if(created.quota)quota=created.quota;publicResult=false;
+        await goto(telescopeWorkspaceHref(telescopeLocationHref(`/cbt/runs/${encodeURIComponent(created.run.id)}`,base),scope));
+      }
     } catch (failure) {
       error = failure instanceof Error ? failure.message : 'Could not schedule the test.';
       if (failure instanceof RunRequestError) {
         if (failure.quota) quota = failure.quota;
+        if(bulkEnabled&&failure.status===429)quotaVersion++;
         if (failure.retryAfter) retryAt = new Date(Date.now() + failure.retryAfter * 1000);
       }
     } finally {
@@ -373,15 +390,15 @@
         {/if}
         <div class="run-submit-action">
           <ButtonGroup label="Test run" align="start">
-            <button type="submit" disabled={busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !extended.options || !!lighthouseError}
-              data-tone="primary">{busy ? 'Scheduling…' : 'Run test'}</button>
+            <button type="submit" disabled={busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !!captureSettingsError || !bulkValid || !!bulkAllowanceError || !extended.options || !!lighthouseError}
+              data-tone="primary">{busy ? 'Scheduling…' : bulkEnabled ? 'Queue bulk URLs' : 'Run test'}</button>
           </ButtonGroup>
         </div>
-        <TelescopeAdvancedSettings scriptingAvailable={(agent.optionsVersion ?? 0) >= 8}>
+        <TelescopeAdvancedSettings bulkAvailable={!anonymous} scriptingUnavailableHint={bulkEnabled ? "Unavailable in bulk testing" : "Requires a version 8 location"} scriptingAvailable={!bulkEnabled && (agent.optionsVersion ?? 0) >= 8}>
           {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
-          {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy}/>{/snippet}
+          {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy||bulkEnabled}/>{/snippet}
           {#snippet requests()}<TelescopeCaptureControls section="requests" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet browser()}<TelescopeCaptureControls section="browser" bind:draft={captureDraft} disabled={busy}/>{/snippet}
           {#snippet scripting()}
@@ -390,17 +407,20 @@
               parseSteps={parseTelescopeScriptSteps} parseText={parseTelescopeScriptText} formatText={formatTelescopeScriptText}/>
             <TelescopeCaptureControls section="scripting" bind:draft={captureDraft} disabled={busy}/>
           {/snippet}
-          {#snippet bulk()}<TelescopeBulkOptions bind:value={bulkText} disabled={busy}/>{/snippet}
+          {#snippet bulk()}<TelescopeBulkOptions bind:value={bulkText} bind:enabled={bulkEnabled} bind:authEnabled={bulkAuthEnabled} bind:username={bulkUsername} bind:password={bulkPassword} bind:authOrigin={bulkAuthOrigin} primaryUrl={target} disabled={busy}/>{/snippet}
         </TelescopeAdvancedSettings>
         {#if captureSettingsError}<p class="charge-note" role="status">{captureSettingsError}</p>{/if}
         {#if extended.error}<AuthFeedback message={extended.error} tone="error"/>{/if}
-        <TelescopeRunCharge {charge} count={bulkCount} {workspaceName}
-          error={!bulkValid ? 'Use up to 20 total runs across all URLs and repetitions.'
+        {#if bulkEnabled}<p>{CBT_BULK_POLICY_MESSAGE}</p>{#if validScript===null||validScript?.length||captureDraft.authEnabled||captureDraft.parameters.length||extended.options?.customMetrics?.some(metric=>metric.kind==='javascript')}<ButtonGroup label="Unsupported bulk settings" align="start"><button type="button" onclick={()=>{validScript=[];captureDraft.authEnabled=false;captureDraft.parameters=[];captureDraft.customMetrics=captureDraft.customMetrics.filter(metric=>metric.kind!=='javascript');}}>Clear unsupported journey settings</button></ButtonGroup>{/if}<p>{bulkCount} URLs · {charge.total} estimated steps per URL · {charge.total*bulkCount} estimated total. Units are deducted only as individual URLs enter the execution queue.</p>{#if bulkRows.some(row=>row.duplicate)}<p>Duplicate URLs are retained as separately charged tests. Use Remove duplicate URLs to remove them.</p>{/if}{#if bulkIssue||bulkAllowanceError}<p role="alert">{bulkIssue||bulkAllowanceError}</p>{/if}{:else}<TelescopeRunCharge {charge} count={bulkCount} {workspaceName}
+          error={!bulkValid ? bulkIssue
             : !validCount ? `Enter a number of runs from 1 to ${TELESCOPE_MAX_RUN_COUNT} to see the charge.`
-            : !validScript ? 'Correct the scripted steps to see the step deduction.' : ''}/>
+            : !validScript ? 'Correct the scripted steps to see the step deduction.' : ''}/>{/if}
       </div>
     </Panel>
   </form>
+  {#if !anonymous}<TelescopeBulkList {workspace} {base}/>{/if}
+{:else if deferredProgress}
+  <TelescopeBulkProgress {id} {workspace} {base} {resultsHref}/>
 {:else}
   {@const savedHref = run && !groupedRuns.length ? savedResultHref(run) : undefined}
   <Panel title={run?.name || 'Test progress'}>
