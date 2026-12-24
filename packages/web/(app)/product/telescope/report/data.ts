@@ -1,3 +1,4 @@
+import { navigationMediaMilestones } from '@corridora/design-system/har-media';
 import { readBrowserTimings, readBrowserSecurityAudit } from "../../../../src/lib/host/telescope-observations.ts";
 import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "../../../../src/lib/host/telescope-diagnostics.ts";
 import { readWebPageTestMetrics, type WebPageTestMetrics } from '../../../../src/lib/host/telescope-webpagetest.ts';
@@ -224,4 +225,17 @@ export function captureOriginEpoch(capture: ReportCapture): number | null {
   const page = capture.har?.log.pages?.find(page => page.id === first?.pageref) ?? capture.har?.log.pages?.[0];
   const epoch = Date.parse(page?.startedDateTime ?? '');
   return Number.isFinite(epoch) ? epoch : null;
+}
+
+/** Jump only to measured entries on this selected navigation's known media clock. */
+export function captureMediaMilestones(capture: ReportCapture) {
+  const aligned = capture.sample || !!capture.step?.media?.alignment || capture.visualProgress?.origin === 'navigation';
+  const milestones = navigationMediaMilestones(capture.metrics, aligned, capture.step?.kind === 'interaction' ? 'interval' : 'navigation');
+  if (!capture.step || capture.sample) return milestones;
+  const mediaOrigin = captureOriginEpoch(capture);
+  const documentOrigin = capture.step.documentTimeOrigin;
+  if (mediaOrigin === null || typeof documentOrigin !== 'number' || !Number.isFinite(documentOrigin) || documentOrigin < mediaOrigin) return [];
+  // Step clips begin before goto; document-relative entries must be mapped onto that clip.
+  const offset = documentOrigin - mediaOrigin;
+  return milestones.map(value => ({ ...value, ms: value.ms + offset }));
 }

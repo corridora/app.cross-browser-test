@@ -678,10 +678,19 @@ Visual processing requires FFmpeg and at least three retained frames. Method
 `rgb-difference-v1` compares 32 × 32 RGB samples with the final recorded image,
 ignores channel differences up to 8, retains greatest observed progress and
 integrates the remaining fraction using preceding samples over actual intervals.
-Only a final three-sample image stable across at least 100 ms permits observed
+Indistinguishable start/end images cannot establish progress. A significant
+reverse change (over 5% of initial image distance, with the noise floor retained)
+withholds completion even if the last frames settle. Only a final three-sample
+image stable across at least 100 ms permits observed
 99% completion and RGB Speed Index. This definition differs from WPT/Lighthouse
 and must retain its own label. Ambiguous or unsettled images remain unavailable
 or partial; processing never manufactures frames or measurement resolution.
+The decoder requires the retained filenames to be a contiguous sequence and
+rejects missing/reordered frames instead of attaching different images to their
+timestamps. Temporal gaps keep their actual timestamps and maximum cadence.
+This 32 × 32 viewport-relative method cannot see motion between samples, changes
+outside the captured crop, or future changes after recording ends; matching
+viewports/crops and explicit sampling uncertainty are required when comparing.
 
 Runtime collection uses 250 ms Chromium CDP task counters and encoded received
 HTTP-data events, plus supported main-document long-task observations installed

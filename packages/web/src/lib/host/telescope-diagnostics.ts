@@ -116,7 +116,7 @@ export function readVisualProgress(value: unknown): VisualProgress | null {
     reference: 'last-recorded-frame', sampleWidth: 32, sampleHeight: 32, noiseThreshold: 8, samples, durationMs: value.durationMs,
     ...(number(value.cadenceMs) ? { cadenceMs: value.cadenceMs } : {}), speedIndex: value.speedIndex as number | null,
     visuallyComplete: value.visuallyComplete as number | null,
-    ...(value.status !== 'ready' ? { reason: value.status === 'partial' ? 'The recorded final image did not settle; completion metrics are unavailable.' : 'Visual progress is unavailable for this capture.' } : {}) };
+    ...(value.status !== 'ready' ? { reason: value.status === 'partial' ? 'Recorded images did not establish stable visual completion; completion metrics are unavailable.' : 'Visual progress is unavailable for this capture.' } : {}) };
 }
 
 /** Enforce bounded known versions and discard private host/page identity and arbitrary keys. */
