@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 2,
+  "collector": "browser-runtime-v2",
+  "startedAtEpochMs": 1000,
+  "durationMs": 1000,
+  "intervalMs": 250,
+  "scope": "page-main-thread",
+  "status": "ready",
+  "cpuStatus": "ready",
+  "mainThreadStatus": "ready",
+  "bandwidthStatus": "ready",
+  "longTasksStatus": "ready",
+  "counterStatus": "ready",
+  "clockUncertaintyMs": 2,
+  "dropped": 0,
+  "samples": [
+    {
+      "ms": 250,
+      "durationMs": 250,
+      "cpuPercent": 0,
+      "mainThreadMs": 0,
+      "receivedBytes": 0,
+      "segment": 1,
+      "gap": null,
+      "scriptMs": 0,
+      "layoutMs": 0,
+      "styleMs": 0,
+      "heapUsedBytes": 2000000,
+      "heapTotalBytes": 4000000,
+      "documents": 2,
+      "nodes": 100,
+      "listeners": 3,
+      "queryDurationMs": 2
+    },
+    {
+      "ms": 500,
+      "durationMs": 250,
+      "cpuPercent": null,
+      "mainThreadMs": null,
+      "receivedBytes": null,
+      "segment": 2,
+      "gap": "navigation",
+      "scriptMs": null,
+      "layoutMs": null,
+      "styleMs": null,
+      "heapUsedBytes": 2000000,
+      "heapTotalBytes": 4000000,
+      "documents": 2,
+      "nodes": 100,
+      "listeners": 3,
+      "queryDurationMs": 2
+    }
+  ],
+  "longTasks": [
+    {
+      "ms": 300,
+      "durationMs": 80,
+      "segment": 1
+    }
+  ],
+  "segments": [
+    {
+      "id": 1,
+      "document": 1,
+      "startMs": 0,
+      "endMs": 400,
+      "reason": "initial",
+      "documentTimeOriginEpochMs": 1000,
+      "clockOffsetMs": 0,
+      "clockUncertaintyMs": 2
+    },
+    {
+      "id": 2,
+      "document": 2,
+      "startMs": 400,
+      "endMs": 1000,
+      "reason": "navigation",
+      "documentTimeOriginEpochMs": 1400,
+      "clockOffsetMs": 0,
+      "clockUncertaintyMs": 2
+    }
+  ],
+  "boundaries": [
+    {
+      "ms": 100,
+      "kind": "step-start",
+      "step": "0001",
+      "segment": 1,
+      "sample": 0
+    }
+  ],
+  "overhead": {
+    "source": "runner-monotonic-wall-clock",
+    "queries": 3,
+    "queryTotalMs": 6,
+    "queryMaxMs": 2,
+    "missedTicks": 0,
+    "queryFailures": 0,
+    "popupCount": 0,
+    "perturbation": "not-subtracted"
+  },
+  "provenance": {
+    "requestedBrowser": "chrome",
+    "engine": "chromium",
+    "channel": "chrome",
+    "browserVersion": "145.0.0.0",
+    "agentVersion": "1.3.0",
+    "playwrightVersion": "1.61.1",
+    "identitySource": "playwright-browser",
+    "userAgentSource": "explicit",
+    "headless": true,
+    "viewport": {
+      "width": 900,
+      "height": 700
+    },
+    "deviceScaleFactor": 1,
+    "isMobile": false,
+    "hasTouch": false,
+    "javaScriptEnabled": true,
+    "requestedCpuSlowdown": 1,
+    "requestedConnection": null,
+    "counterSource": "cdp-performance-and-memory",
+    "counterScope": "page-target",
+    "pageSource": "page-reported",
+    "subframes": "not-separated",
+    "workers": "not-collected",
+    "popups": "not-collected",
+    "host": {
+      "platform": "private-host.invalid",
+      "architecture": "private-arch",
+      "nodeVersion": "private-node"
+    },
+    "page": {
+      "userAgent": "private-UA https://secret.invalid",
+      "platform": "private-platform",
+      "hardwareConcurrency": 8,
+      "deviceMemoryGiB": 4
+    }
+  }
+}

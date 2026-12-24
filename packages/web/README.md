@@ -167,6 +167,14 @@ HTTP data, and counter/long-task support is browser-dependent. Unknown alignment
 and missing/reset samples are explicit. Generic indexed Speed Index remains null
 rather than mixing this RGB method with WPT/Lighthouse definitions.
 
+Runtime collector `browser-runtime-v2` adds Chromium heap/DOM/rendering series,
+observed engine/version, requested launch settings, document segments and runner
+boundaries. Marker and sample timestamps remain distinct. Both report hosts use
+the bounded v1/v2 projection; raw runner/user-agent/platform strings are excluded.
+Firefox/WebKit expose available identity/page hints, with native counters unavailable.
+The shared viewer requires design-system `1.1.0-rc.3`; publish the reviewed candidate
+before clean registry installation. See the agent README for sources and bounds.
+
 The shared design-system controls put Lighthouse, repeat view, and public sharing
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,

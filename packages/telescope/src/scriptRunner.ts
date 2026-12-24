@@ -618,6 +618,7 @@ export async function executeScript(
         );
       }
       const result = scenario.steps[index];
+      await runner.markTelemetryStep('step-start', result.id);
       const before = await snapshot(page);
       knownDocuments.add(before.timeOrigin);
       addResources(before.timeOrigin, before.resources);
@@ -759,6 +760,7 @@ export async function executeScript(
           );
         }
         await runner.flushBrowserObservations();
+        await runner.markTelemetryStep('step-end', result.id);
         active = undefined;
         persist();
         if (
