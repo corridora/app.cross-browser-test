@@ -58,7 +58,7 @@
   function selectFrame(index: number, seek = true): void {
     selectedIndex = Math.max(0, Math.min(index, frames.length - 1));
     const frame = frames[selectedIndex];
-    if (seek && frame && video && !videoError && video.readyState > 0) {
+    if (!capture.importedMedia && seek && frame && video && !videoError && video.readyState > 0) {
       video.currentTime = Math.min(frame.ms / 1000, Number.isFinite(video.duration) ? video.duration : frame.ms / 1000);
     }
   }
@@ -81,7 +81,7 @@
   }
 
   function syncFrame(): void {
-    if (!video || !frames.length) return;
+    if (capture.importedMedia || !video || !frames.length) return;
     const time = video.currentTime * 1000;
     let nearest = 0;
     for (let index = 1; index < frames.length; index++) {
@@ -118,16 +118,17 @@
 
 
 <div class="media-flow">
+ {#if capture.importedMedia}<p class="media-note">Imported WebPageTest media · {capture.importedMedia.alignment === 'wpt-reported-step' ? 'WPT-reported step timestamps; percentages use the WPT source definition.' : 'Frame-local timestamps; alignment to request timing is unavailable.'} Rendered video plays independently because its recording offset is unverified.</p>{/if}
   {#if capture.sample}<p class="media-note">These are illustrative sample media artifacts, not a recording of a live browser run.</p>{/if}
   {#if unavailableReason}<p class="media-note" role="status">{unavailableReason}</p>{/if}
   {#if alignment}
     <p class="media-note">Frame times are relative to this step. Alignment uncertainty: ±{Math.ceil(alignment.uncertaintyMs)} ms.</p>
   {/if}
 
-  <Panel title="Filmstrip Timeline" subtitle={scoped ? 'Captured frames use step-relative timestamps.' : 'Captured frames are shown relative to navigation start. FCP, LCP, and layout shifts are highlighted where available.'}>
+  <Panel title="Filmstrip Timeline" subtitle={capture.importedMedia ? 'Supplied frames retain their recorded source timestamps.' : scoped ? 'Captured frames use step-relative timestamps.' : 'Captured frames are shown relative to navigation start. FCP, LCP, and layout shifts are highlighted where available.'}>
     {#if frames.length}
       <div class="filmstrip-summary">
-        <p>{frames.length} {frames.length === 1 ? 'frame' : 'frames'} · {frameRate} frames/s</p>
+        <p>{frames.length} {frames.length === 1 ? 'frame' : 'frames'} · {capture.importedMedia ? 'source timestamps · variable sampling' : `${frameRate} frames/s`}</p>
         {#if !scoped}<div class="frame-legend"><StatusBadge label="FCP" tone="warning" dot={false}/><StatusBadge label="LCP" tone="info" dot={false}/><StatusBadge label="Layout shift" tone="critical" dot={false}/></div>{/if}
       </div>
       <div class="filmstrip-scroll" role="region" aria-label="Captured filmstrip frames" tabindex="0">

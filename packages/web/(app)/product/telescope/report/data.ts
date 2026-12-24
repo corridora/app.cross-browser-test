@@ -1,7 +1,7 @@
 import { navigationMediaMilestones } from '@corridora/design-system/har-media';
 import { readBrowserTimings, readBrowserSecurityAudit } from "../../../../src/lib/host/telescope-observations.ts";
 import { readVisualProgress, readBrowserTelemetry, readEmulationSnapshot } from "../../../../src/lib/host/telescope-diagnostics.ts";
-import { readWebPageTestMetrics, type WebPageTestMetrics } from '../../../../src/lib/host/telescope-webpagetest.ts';
+import { readWebPageTestMetrics, readWebPageTestMedia, readWebPageTestTrace, type WebPageTestMetrics } from '../../../../src/lib/host/telescope-webpagetest.ts';
 import { readTelescopeCustomMetrics } from '../../../../src/lib/host/telescope-custom-metrics.ts';
 import type { Har } from '@corridora/waterfall';
 import type { TelescopeResult } from '../model.ts';
@@ -95,6 +95,8 @@ export function captureFor(result: TelescopeResult, artifacts: ReportArtifacts, 
   const percentages = new Map(progress?.samples.map(sample => [sample.ms, sample.percent]) ?? []);
   return { nativeTimings: blocked ? null : readBrowserTimings(artifacts.nativeTimings), securityAudit: blocked ? null : readBrowserSecurityAudit(artifacts.securityAudit), visualProgress: blocked ? null : progress, telemetry: blocked ? null : readBrowserTelemetry(artifacts.telemetry), emulation: readEmulationSnapshot(artifacts.emulation),
     customMetrics: blocked ? null : capture.customMetrics ?? null,
+    importedMedia: blocked ? null : readWebPageTestMedia(capture.importedMedia),
+    importedTrace: blocked ? null : readWebPageTestTrace(capture.importedTrace),
     importedMetrics: blocked ? null : capture.importedMetrics ?? null,
     metrics: blocked ? null : capture.metrics ?? null,
     har: blocked ? null : capture.har ?? null,
@@ -105,7 +107,7 @@ export function captureFor(result: TelescopeResult, artifacts: ReportArtifacts, 
     screenshot: blocked ? null : screenshot,
     frames: blocked || !mediaAvailable ? [] : (capture.frames ?? []).flatMap(frame => {
       const src = safeArtifactUrl(frame.src ?? frame.filename);
-      return src && Number.isFinite(frame.ms) && frame.ms >= 0 ? [{ ...frame, src, completeness: percentages.get(frame.ms) }] : [];
+      return src && Number.isFinite(frame.ms) && frame.ms >= 0 ? [{ ...frame, src, completeness: percentages.get(frame.ms) ?? frame.completeness }] : [];
     }).sort((a, b) => a.ms - b.ms),
     video: blocked || !mediaAvailable ? null : safeArtifactUrl(capture.video),
     videoMime: capture.videoMime ?? 'video/webm',
@@ -158,7 +160,7 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   const step = selectedScenarioStep(scenario, requestedStep);
   const prefix = step ? `${step.artifactBase}/` : '';
   const isHar = (value: unknown) => record(value) && record(value.log) && Array.isArray(value.log.entries);
-  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom, visualRaw, telemetryRaw, emulationRaw, nativeRaw, securityRaw] = await Promise.all([
+  const [metrics, har, resources, consoleMessages, rootHar, importedMetrics, custom, visualRaw, telemetryRaw, emulationRaw, nativeRaw, securityRaw, mediaRaw, traceRaw] = await Promise.all([
     read<MetricsJson>(`${prefix}metrics.json`, record),
     read<Har>(`${prefix}pageload.har`, isHar),
     read<ResourceTiming[]>(`${prefix}resources.json`, value => Array.isArray(value) && value.every(item => record(item) && typeof item.name === 'string' && typeof item.startTime === 'number' && typeof item.duration === 'number')),
@@ -171,6 +173,8 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
     read<unknown>('emulation.json', value => readEmulationSnapshot(value) !== null),
     read<unknown>("browser-timings.json", record),
     read<unknown>("security-audit.json", record),
+    read<unknown>("imported-media.json", value => !!readWebPageTestMedia(value)),
+    read<unknown>("imported-trace.json", value => !!readWebPageTestTrace(value)),
   ]);
   if (nativeRaw && !readBrowserTimings(nativeRaw)) warnings.push('Native timing schema is unavailable or unsupported. Original evidence remains in authorized exports.');
   if (securityRaw && !readBrowserSecurityAudit(securityRaw)) warnings.push('Browser security schema is unavailable or unsupported. Original evidence remains in authorized exports.');
@@ -178,9 +182,11 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   const validFrameRate = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
   const frameRate = validFrameRate(source.mediaFrameRate) ? source.mediaFrameRate
     : isSystemAdmin && validFrameRate(config?.options.frameRate) ? config.options.frameRate : null;
+  const importedMedia=readWebPageTestMedia(mediaRaw);
+  if(importedMedia)warnings.push(...importedMedia.warnings);
   const rootFrames = [...files].filter(name => /^filmstrip\/[^/]+\.(?:jpg|png)$/i.test(name));
-  if (!step && rootFrames.length && frameRate === null) warnings.push('Filmstrip timing is unavailable: the capture does not provide an explicit media frame rate. Untimed frames are not placed on a fabricated timeline.');
-  const frames: FilmstripFrame[] = step
+  if (!step && !importedMedia && rootFrames.length && frameRate === null) warnings.push('Filmstrip timing is unavailable: the capture does not provide an explicit media frame rate. Untimed frames are not placed on a fabricated timeline.');
+  const frames: FilmstripFrame[] = !step && importedMedia ? importedMedia.frames.flatMap((frame,index)=>{const src=urlFor(frame.path);return src?[{filename:frame.path,src,ms:frame.ms,num:index+1,completeness:frame.percent}]:[];}) : step
     ? (step.media?.status === 'available' ? step.media.frames ?? [] : []).flatMap((frame, index) => {
       const src = frame.path.startsWith(`${prefix}filmstrip/`) ? urlFor(frame.path) : null;
       return src ? [{ filename: frame.path, src, ms: frame.ms, num: index + 1 }] : [];
@@ -191,15 +197,16 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
       const ms = Math.floor((num - 1) * 1000 / frameRate);
       return Number.isFinite(num) && num >= 1 && Number.isFinite(ms) && ms >= 0 && src ? [{ filename, src, num, ms }] : [];
     });
-  if (!step && frameRate !== null && frames.length < rootFrames.length) warnings.push('Some filmstrip frames have no usable captured frame index and could not be placed on the timeline.');
-  const videoPath = step ? step.media?.status === 'available' && step.media.videoPath?.startsWith(prefix) ? step.media.videoPath : null
+  if (!step && !importedMedia && frameRate !== null && frames.length < rootFrames.length) warnings.push('Some filmstrip frames have no usable captured frame index and could not be placed on the timeline.');
+  const videoPath = !step && importedMedia ? importedMedia.video?.path ?? null : step ? step.media?.status === 'available' && step.media.videoPath?.startsWith(prefix) ? step.media.videoPath : null
     : files.has('video.webm') ? 'video.webm' : [...files].find(name => !name.includes('/') && name.endsWith('.webm')) ?? null;
   const selected: ReportArtifacts = {
     nativeTimings: readBrowserTimings(nativeRaw), securityAudit: readBrowserSecurityAudit(securityRaw),
     visualProgress: readVisualProgress(visualRaw), telemetry: readBrowserTelemetry(telemetryRaw), emulation: readEmulationSnapshot(emulationRaw),
-    importedMetrics, customMetrics: readTelescopeCustomMetrics(custom), metrics, har, resources, console: consoleMessages,
+    importedMetrics, importedMedia, importedTrace: readWebPageTestTrace(traceRaw), customMetrics: readTelescopeCustomMetrics(custom), metrics, har, resources, console: consoleMessages,
     screenshot: urlFor(`${prefix}screenshot.png`) ?? urlFor(`${prefix}screenshot.jpg`) ?? urlFor(`${prefix}screenshot.jpeg`), frames,
     video: videoPath ? urlFor(videoPath) : null,
+    videoMime: importedMedia?.video?.mime ?? "video/webm",
     downloads: { har: urlFor(`${prefix}pageload.har`) },
   };
   const root: ReportArtifacts = {
@@ -246,4 +253,10 @@ export function captureNativeEndMs(capture:ReportCapture):number {
   if(capture.step)return capture.step.durationMs??0;
   const origin=captureOriginEpoch(capture);if(origin===null)return 0;
   return Math.max(0,...(capture.nativeTimings?.documents??[]).filter(doc=>doc.clockMapping==='bracketed').map(doc=>doc.timeOrigin+(doc.clockOffsetMs??0)+doc.endTime-origin));
+}
+
+/** Imported frame clocks require explicit WPT step timing; recordings have no verified offset. */
+export function captureHasAlignedMedia(capture:ReportCapture):boolean {
+  return capture.importedMedia ? capture.importedMedia.alignment==='wpt-reported-step'
+    : capture.sample||!!capture.step?.media?.alignment||capture.visualProgress?.origin==='navigation'||capture.visualProgress?.origin==='interval';
 }
