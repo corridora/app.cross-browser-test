@@ -587,7 +587,7 @@ class TestRunner {
 
     if (this.options.browserTelemetry) {
       this.telemetry = new BrowserTelemetryCollector();
-      try { await this.telemetry.start(context, context.pages()[0]); }
+      try { await this.telemetry.start(context, context.pages()[0], this.options, this.browserConfig); }
       catch { this.telemetry.result.status = 'partial'; this.telemetry.result.reason = 'Diagnostic initialization failed; native capture remains available.'; }
     }
     if (this.options.includePlaywrightReport) {
@@ -700,7 +700,7 @@ class TestRunner {
     if (!this.isScripted) {
       if (this.navigationMedia) this.navigationMedia.durationMs = performance.now() - this.navigationMedia.startedMs;
       await this.finalizeBrowserObservations();
-      if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
+      await this.finalizeBrowserTelemetry();
     }
     if (!this.isScripted && this.options.customMetrics?.length) {
       await this.writeArtifacts();
@@ -716,8 +716,14 @@ class TestRunner {
   /** Drain the shared native observers at a measured step boundary without stopping the session. */
   async flushBrowserObservations(): Promise<void> { await this.browserTimings?.flush(); }
 
+  /** Associate diagnostics with a bounded runner-owned step identifier. */
+  async markTelemetryStep(kind: 'step-start' | 'step-end', step: string): Promise<void> { await this.telemetry?.boundary(kind, step); }
+
   /** Annotate unmeasured work rather than silently incorporating it in a document score. */
-  async markBrowserObservationBoundary(name: 'setup-start' | 'setup-end' | 'custom-metric-start' | 'custom-metric-end'): Promise<void> { await this.browserTimings?.flush(false, name); }
+  async markBrowserObservationBoundary(name: 'setup-start' | 'setup-end' | 'custom-metric-start' | 'custom-metric-end'): Promise<void> {
+    await this.browserTimings?.flush(false, name);
+    await this.telemetry?.boundary(name);
+  }
 
   /** Freeze optional diagnostics before custom metric code and browser shutdown. */
   async finalizeBrowserObservations(): Promise<void> {
@@ -734,6 +740,17 @@ class TestRunner {
     if (this.securityChecks) this.writeJSON('security-audit.json', await this.securityChecks.stop());
   }
 
+  /** Redact captured page identity before retaining a bounded diagnostic sidecar. */
+  private async finalizeBrowserTelemetry(): Promise<void> {
+    if (!this.telemetry) return;
+    const value = await this.telemetry.stop();
+    if (value.provenance?.page) {
+      value.provenance.page.userAgent = redactSensitiveHeaderValues(value.provenance.page.userAgent, this.options);
+      value.provenance.page.platform = redactSensitiveHeaderValues(value.provenance.page.platform, this.options);
+    }
+    this.writeJSON('browser-telemetry.json', value);
+  }
+
   /** Flushes HAR/video once; callers may safely await this more than once. */
   async closeContext(): Promise<void> {
     if (this.closeContextPromise) return this.closeContextPromise;
@@ -742,7 +759,7 @@ class TestRunner {
     this.closeContextPromise = (async () => {
       try {
         await this.finalizeBrowserObservations();
-        if (this.telemetry) this.writeJSON('browser-telemetry.json', await this.telemetry.stop());
+        await this.finalizeBrowserTelemetry();
         if (this.tracingStarted) {
           this.tracingStarted = false;
           const temporary = path.join(

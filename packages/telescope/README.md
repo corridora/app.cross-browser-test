@@ -673,6 +673,27 @@ counters remain unsupported. Samples include clock uncertainty, null/reset gaps
 and bounded omitted counts; no page source, task names or request metadata are
 needed in these diagnostic artifacts. Collection is optional and adds overhead.
 
+Collector `browser-runtime-v2` adds browser/agent/Playwright provenance independent
+of the page user agent, launch settings, page-reported hardware hints, Chromium
+heap/DOM/listener gauges and script/layout/style counter deltas. Document and
+counter-reset segments, setup/step/custom-metric markers and sample-query batch
+overhead remain explicit. Raw user-agent/platform and runner OS/architecture/Node
+identity are private evidence; safe report projections omit them. Container and
+physical resource equivalence are not inferred. Static private exports render a
+bounded table. Firefox/WebKit native counters remain unsupported.
+
+V2 sidecars are capped at 1 MiB, 2,048 samples, 4,096 long tasks, 64 segments and
+256 boundaries. Failed queries, missed ticks, record truncation and unknown
+document clocks produce gaps/partial coverage. Gauges are snapshots; timing
+categories may overlap. Query wall time is not subtracted or described as measured
+page perturbation. Readers preserve v1 captures; deploy compatible readers before
+new producers. The existing boolean opt-in and managed option protocol stay unchanged.
+
+After building, run the local three-pair qualification fixture with
+`node packages/telescope/scripts/benchmarkBrowserTelemetry.mjs` from the repository
+root. It compares a fixed local page with collection off/on and prints all trial
+timings, versions and query overhead. It is not a production performance guarantee.
+
 Managed device catalogs additionally expose four frozen `CBT ... v1` software
 layouts. Emulated captures retain a safe `emulation.json` condition snapshot.
 Android 6×/2× slowdown choices are uncalibrated and host-relative. iPhone choices

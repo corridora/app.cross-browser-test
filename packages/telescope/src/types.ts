@@ -821,8 +821,8 @@ export interface VisualProgress {
 
 /** Bounded, URL-free target diagnostics; clocks are mapped rather than assumed identical. */
 export interface BrowserTelemetry {
-  schemaVersion: 1;
-  collector: 'cdp-performance-v1';
+  schemaVersion: 1 | 2;
+  collector: 'cdp-performance-v1' | 'browser-runtime-v2';
   startedAtEpochMs: number;
   durationMs: number;
   intervalMs: number;
@@ -834,9 +834,59 @@ export interface BrowserTelemetry {
   longTasksStatus: 'ready' | 'unsupported';
   clockUncertaintyMs: number;
   dropped: number;
-  samples: { ms: number; durationMs: number; cpuPercent: number | null; mainThreadMs: number | null; receivedBytes: number | null }[];
-  longTasks: { ms: number; durationMs: number }[];
+  samples: BrowserTelemetrySample[];
+  longTasks: { ms: number; durationMs: number; segment?: number | null }[];
+  provenance?: BrowserTelemetryProvenance;
+  segments?: BrowserTelemetrySegment[];
+  boundaries?: BrowserTelemetryBoundary[];
+  overhead?: BrowserTelemetryOverhead;
+  counterStatus?: 'ready' | 'partial' | 'unsupported';
   reason?: string;
+}
+
+/** Scalars come from the named CDP source; gauges must never be differenced as counters. */
+export interface BrowserTelemetrySample {
+  ms: number; durationMs: number; cpuPercent: number | null; mainThreadMs: number | null; receivedBytes: number | null;
+  segment?: number | null;
+  gap?: 'navigation' | 'counter-reset' | 'query-failed' | 'clock-uncertain' | null;
+  scriptMs?: number | null; layoutMs?: number | null; styleMs?: number | null;
+  heapUsedBytes?: number | null; heapTotalBytes?: number | null;
+  documents?: number | null; nodes?: number | null; listeners?: number | null;
+  queryDurationMs?: number;
+}
+
+/** Execution identity is independent of an overridden, page-reported user agent. */
+export interface BrowserTelemetryProvenance {
+  requestedBrowser: string; engine: 'chromium' | 'firefox' | 'webkit' | 'unknown'; channel: string;
+  browserVersion: string | null; agentVersion: string; playwrightVersion: string;
+  identitySource: 'playwright-browser' | 'runner-config';
+  userAgentSource: 'explicit' | 'append' | 'device' | 'browser-default';
+  headless: boolean; viewport: { width: number; height: number }; deviceScaleFactor: number;
+  isMobile: boolean; hasTouch: boolean; javaScriptEnabled: boolean;
+  requestedCpuSlowdown: number; requestedConnection: string | null;
+  counterSource: 'cdp-performance-and-memory' | 'unsupported';
+  counterScope: 'page-target'; pageSource: 'page-reported';
+  subframes: 'not-separated'; workers: 'not-collected'; popups: 'not-collected';
+  pageReported?: { hardwareConcurrency: number | null; deviceMemoryGiB: number | null };
+  /** Private raw evidence; public projections omit runner and raw page identity strings. */
+  host?: { source: 'runner-process'; platform: string; architecture: string; nodeVersion: string; container: 'unknown' };
+  page?: { userAgent: string; platform: string; hardwareConcurrency: number | null; deviceMemoryGiB: number | null };
+}
+
+/** A segment ends before continuity becomes uncertain; it is not a process identity. */
+export interface BrowserTelemetrySegment {
+  id: number; document: number | null; startMs: number; endMs: number | null;
+  reason: 'initial' | 'navigation' | 'counter-reset';
+  documentTimeOriginEpochMs: number | null; clockOffsetMs: number | null; clockUncertaintyMs: number | null;
+}
+export interface BrowserTelemetryBoundary {
+  ms: number; kind: 'setup-start' | 'setup-end' | 'step-start' | 'step-end' | 'custom-metric-start' | 'custom-metric-end' | 'capture-end';
+  step?: string; segment: number | null; sample: number | null;
+}
+export interface BrowserTelemetryOverhead {
+  source: 'runner-monotonic-wall-clock'; queries: number; queryTotalMs: number; queryMaxMs: number;
+  missedTicks: number; queryFailures: number; popupCount: number;
+  perturbation: 'not-subtracted';
 }
 
 /**

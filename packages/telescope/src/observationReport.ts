@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { readBrowserTelemetry } from './runtimeTelemetryProjection.js';
 import {
   readBrowserTimings,
   readBrowserSecurityAudit,
@@ -26,6 +27,22 @@ export function renderObservationReport(directory: string): string {
     }
   };
   let html = '';
+  if (existsSync(path.join(directory, 'browser-telemetry.json'))) {
+    const data = readBrowserTelemetry(load('browser-telemetry.json', 1024 * 1024));
+    html += '<section class="panel"><h2>Browser runtime diagnostics</h2><p>Page-target counters and supported main-document observations. These are not whole-browser/device utilization. Heap and DOM values are gauges; script/layout/style durations may overlap. Missing values and document/reset gaps are unavailable.</p><a href="browser-telemetry.json">Private runtime JSON</a>';
+    if (!data) html += '<p>Unsupported or unavailable runtime schema. Original JSON is retained.</p>';
+    else {
+      html += `<p>${escape(data.collector)}; ${escape(data.status)}; ${data.samples.length} samples; ${data.dropped} omitted; clock uncertainty ±${data.clockUncertaintyMs.toFixed(1)} ms.</p>`;
+      if (data.provenance) html += `<p>${escape(data.provenance.engine)} / ${escape(data.provenance.channel)} / ${escape(data.provenance.browserVersion ?? 'Unknown version')}; Playwright ${escape(data.provenance.playwrightVersion)}; agent ${escape(data.provenance.agentVersion)}. User agent source: ${escape(data.provenance.userAgentSource)}.</p>`;
+      if (data.overhead) html += `<p>${data.overhead.queries} collector queries; ${data.overhead.queryTotalMs.toFixed(1)} ms query wall time; ${data.overhead.missedTicks} missed ticks; ${data.overhead.queryFailures} failed queries. Instrumentation time is not subtracted from measurements.</p>`;
+      const scalar = (value: number | null | undefined) => value == null ? 'Unavailable' : value.toFixed(2);
+      html += '<details><summary>Runtime samples</summary><div style="overflow:auto;max-height:24rem"><table><thead><tr><th>Time (ms)</th><th>Segment / gap</th><th>CPU %</th><th>Task ms</th><th>Encoded bytes</th><th>Heap MiB</th><th>Nodes</th><th>Listeners</th><th>Script / layout / style ms</th></tr></thead><tbody>';
+      for (const sample of data.samples.slice(0, 200)) html += `<tr><td>${sample.ms.toFixed(1)}</td><td>${sample.segment ?? 'Unknown'} / ${escape(sample.gap ?? 'none')}</td><td>${scalar(sample.cpuPercent)}</td><td>${scalar(sample.mainThreadMs)}</td><td>${scalar(sample.receivedBytes)}</td><td>${scalar(sample.heapUsedBytes == null ? null : sample.heapUsedBytes / 1024 ** 2)}</td><td>${scalar(sample.nodes)}</td><td>${scalar(sample.listeners)}</td><td>${scalar(sample.scriptMs)} / ${scalar(sample.layoutMs)} / ${scalar(sample.styleMs)}</td></tr>`;
+      html += '</tbody></table></div><p>First 200 samples shown. Private JSON retains the bounded dataset.</p></details>';
+      if (data.boundaries?.length) html += `<p>Runner boundaries: ${data.boundaries.map(boundary => `${escape(boundary.kind)}${boundary.step ? ` ${escape(boundary.step)}` : ''} at ${boundary.ms.toFixed(1)} ms`).join('; ')}.</p>`;
+    }
+    html += '</section>';
+  }
   if (existsSync(path.join(directory, 'browser-timings.json'))) {
     const data = readBrowserTimings(load('browser-timings.json', 1024 * 1024));
     html +=
