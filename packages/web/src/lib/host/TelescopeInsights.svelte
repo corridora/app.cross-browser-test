@@ -1,7 +1,5 @@
 <script lang="ts">
 import TelescopeAuditEvidence from "./TelescopeAuditEvidence.svelte";
-import FieldTechnologyInsights from "./FieldTechnologyInsights.svelte";
-import type { TelescopeEnrichments } from "./telescope-enrichments.ts";
 import BrowserObservationPanels from "./BrowserObservationPanels.svelte";
 import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observations.ts";
   import PlaywrightTraceReport from './PlaywrightTraceReport.svelte';
@@ -9,7 +7,7 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
   import MetricCardGroup from '@corridora/design-system/components/MetricCardGroup.svelte';
   import type { Metric } from '@corridora/design-system/types.ts';
   import type { TelescopeInsights } from './telescope-insights.ts';
-  let { pageLabel="Audited page", auditHref=null, enrichments, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, ontimeselect, illustrative=false, active = true }: { pageLabel?:string; auditHref?:string|null; enrichments?: TelescopeEnrichments; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; ontimeselect?: (epochMs:number)=>void; illustrative?:boolean; playwrightTrace?: string | null; active?: boolean } = $props();
+  let { pageLabel="Audited page", auditHref=null, insights, playwrightTrace, nativeTimings, securityAudit, originEpochMs, durationMs, timingHref, securityHref, ontimeselect, illustrative=false, active = true }: { pageLabel?:string; auditHref?:string|null; insights?: TelescopeInsights; nativeTimings?: BrowserTimings | null; securityAudit?: BrowserSecurityAudit | null; originEpochMs?: number | null; durationMs?: number; timingHref?: string | null; securityHref?: string | null; ontimeselect?: (epochMs:number)=>void; illustrative?:boolean; playwrightTrace?: string | null; active?: boolean } = $props();
   const lighthouse = $derived(insights?.lighthouse);
   const carbon = $derived(insights?.carbon);
   const labels: Record<string, string> = { performance: 'Performance', accessibility: 'Accessibility', 'best-practices': 'Best practices', seo: 'SEO' };
@@ -36,6 +34,5 @@ import type { BrowserTimings, BrowserSecurityAudit } from "./telescope-observati
   {#if carbon}<p>Model SWD v4 · CO₂.js 0.19.0 · Global average electricity · Green hosting unverified. This models the captured transfers, including their observed cache behavior. It does not measure the test runner's electricity usage. <a href="https://github.com/thegreenwebfoundation/co2.js">CO₂.js by the Green Web Foundation</a>.</p>{/if}
 </Panel>
 
-<FieldTechnologyInsights {enrichments}/>
 <BrowserObservationPanels {nativeTimings} {securityAudit} {originEpochMs} {durationMs} {timingHref} {securityHref} {ontimeselect} {illustrative}/>
 <PlaywrightTraceReport traceUrl={playwrightTrace} {active}/>
