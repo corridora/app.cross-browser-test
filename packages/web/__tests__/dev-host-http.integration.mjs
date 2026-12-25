@@ -483,7 +483,7 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.waitForURL(url => !url.searchParams.has('offset'));
   assert.equal(await grid.locator(':scope > li').count(), 25);
   const resultTabs = page.getByRole('tablist', { name: 'Test results', exact: true });
-  assert.equal(await resultTabs.getByRole('tab', { name: 'WebPageTest runs (In development)', exact: true }).isDisabled(), true);
+  assert.equal(await resultTabs.getByRole('tab', { name: 'WebPageTest runs', exact: true }).isDisabled(), false);
   await resultTabs.getByRole('tab', { name: 'Pending (31)', exact: true }).click();
   await page.waitForURL(url => url.searchParams.get('tab') === 'pending');
   const pending = page.getByRole('tabpanel', { name: 'Pending (31)', exact: true });
@@ -616,17 +616,26 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   assert.equal(await cards.nth(0).locator('.step-url').textContent(), 'https://example.test/first');
   assert.equal(await cards.nth(1).locator('.step-url').textContent(), 'https://example.test/repeat');
   const reportTabs = page.getByRole('tablist', { name: 'Performance report', exact: true });
-  const initialTabs = await reportTabs.boundingBox();
+  const documentTop = async () => (await reportTabs.boundingBox()).y + await page.evaluate(() => scrollY);
+  const initialTabsTop = await documentTop();
   const tabContent = page.locator('.report-tab-content');
-  const initialHeight = (await tabContent.boundingBox()).height;
+  async function assertReportPageFlow(name) {
+    const content = await tabContent.boundingBox();
+    const footer = await page.getByRole('contentinfo').boundingBox();
+    assert.ok(footer.y >= content.y + content.height - 1, `The footer must follow ${name} content.`);
+    assert.equal(await tabContent.evaluate(node => node.scrollHeight <= node.clientHeight + 1), true, `${name} must not scroll inside the tab body.`);
+    return content.height;
+  }
+  const heights = [await assertReportPageFlow('Summary')];
   const baselineRequests = artifactRequests.length;
   for (const name of ['Insights', 'All Metrics', 'Waterfall', 'Summary']) {
     await reportTabs.getByRole('tab', { name, exact: true }).click();
     await page.waitForLoadState('networkidle');
-    assert.equal((await reportTabs.boundingBox()).y, initialTabs.y, `The selector must stay above ${name}.`);
-    assert.equal((await tabContent.boundingBox()).height, initialHeight, `${name} must keep the shared content height.`);
+    assert.equal(await documentTop(), initialTabsTop, `The selector must stay above ${name}.`);
+    heights.push(await assertReportPageFlow(name));
     await journey.getByRole('heading', { name: 'First and repeat views', exact: true }).waitFor();
   }
+  assert.ok(Math.max(...heights) > Math.min(...heights) + 1, 'Report content must determine the tab height.');
   assert.equal(artifactRequests.length, baselineRequests, 'Changing tabs must reuse saved artifacts.');
   await reportTabs.getByRole('tab', { name: 'Insights', exact: true }).click();
   await page.getByText('111 observed bytes · 1/1 requests with transfer sizes.', { exact: true }).waitFor();
@@ -638,8 +647,8 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await page.waitForURL(url => url.searchParams.get('step') === '0002');
   await page.locator('.navigation-progress .progress-track').waitFor();
   await journey.getByRole('heading', { name: 'First and repeat views', exact: true }).waitFor();
-  assert.equal((await reportTabs.boundingBox()).y, initialTabs.y);
-  assert.equal((await tabContent.boundingBox()).height, initialHeight);
+  assert.equal(await documentTop(), initialTabsTop);
+  await assertReportPageFlow('Insights while changing views');
   assert.equal(await page.getByRole('heading', { name: /Loading.*artifacts/i }).count(), 0);
   releaseRepeat();
   await page.getByText('222 observed bytes · 1/1 requests with transfer sizes.', { exact: true }).waitFor();
@@ -653,11 +662,12 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'report-journey-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  const mobileTabs = await reportTabs.boundingBox();
+  const mobileTabsTop = await documentTop();
   for (const name of ['Summary', 'Insights']) {
     await reportTabs.getByRole('tab', { name, exact: true }).click();
     await page.waitForLoadState('networkidle');
-    assert.equal((await reportTabs.boundingBox()).y, mobileTabs.y);
+    assert.equal(await documentTop(), mobileTabsTop);
+    await assertReportPageFlow(`${name} on mobile`);
   }
   if (process.env.CBT_DEV_SCREENSHOT_DIR)
     await page.screenshot({ path: join(process.env.CBT_DEV_SCREENSHOT_DIR, 'report-journey-mobile.png'), fullPage: true });
