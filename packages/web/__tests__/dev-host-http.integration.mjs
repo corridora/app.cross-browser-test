@@ -550,23 +550,9 @@ test('npm dev serves production CBT pages and the editable managed run form', { 
   await nativePanel.getByText('120.0 ms', { exact: true }).first().waitFor();
   assert.match(await nativePanel.innerText(), /Input: 10.0 ms.*Processing: 70.0 ms.*Presentation: 40.0 ms/s);
   await page.getByRole('region', { name: 'Browser security checks', exact: true }).getByText('No nosniff response policy observed', { exact: true }).waitFor();
-  const cruxPanel = page.getByRole('region',{name:'CrUX field data',exact:true});
-  await cruxPanel.getByText('1,800 ms',{exact:true}).waitFor();
-  assert.match(await cruxPanel.innerText(),/2026-11-10.*2026-12-07/);
-  const beaconPanel = page.getByRole('region',{name:'Cloudflare BEACON benchmarks',exact:true});
-  await beaconPanel.getByText('2,200 ms',{exact:true}).waitFor();
-  await beaconPanel.getByRole('combobox',{name:'Benchmark cohort',exact:true}).fill('WebKit');
-  await page.getByRole('option',{name:'Worldwide · Mobile devices · WebKit engines',exact:true}).click();
-  assert.match(await beaconPanel.innerText(),/sparse/);
-  assert.equal(await beaconPanel.getByText('Unavailable',{exact:true}).count(),6);
-  await page.getByRole('region',{name:'Detected technologies',exact:true}).getByRole('cell',{name:/^WordPress/}).waitFor();
-  const downloadPromise=page.waitForEvent('download');
-  await page.getByRole('button',{name:'Download field and technology snapshots',exact:true}).click();
-  const downloaded=await downloadPromise;
-  assert.equal(downloaded.suggestedFilename(),'cbt-field-technology-insights.json');
-  const snapshotJSON=JSON.parse(await readFile(await downloaded.path(),'utf8'));
-  assert.equal(snapshotJSON.technologies.technologies[0].version,'6.9');
-  assert.match(snapshotJSON.beacon.attribution.license,/CC BY-SA/);
+  for (const name of ['CrUX field data', 'Cloudflare BEACON benchmarks', 'Detected technologies'])
+    assert.equal(await page.getByRole('region', { name, exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Download field and technology snapshots', exact: true }).count(), 0);
 
   await page.getByRole('tab', { name: 'Summary', exact: true }).click();
   const navigation = page.getByRole('group', { name: 'Result navigation', exact: true });
