@@ -17,7 +17,8 @@
     workspace,
     base = '',
     resultsHref,
-  }: { id: string; workspace?: string; base?: string; resultsHref: string } = $props();
+    retryAvailable = false,
+  }: { id: string; workspace?: string; base?: string; resultsHref: string; retryAvailable?: boolean } = $props();
   let progress = $state<BulkProgress | null>(null),
     error = $state(''),
     busy = $state(false),
@@ -188,7 +189,7 @@
  <ButtonGroup label={`URL ${row.ordinal} actions`} align="start" compact>
  {#if row.admittedId&&row.run}<a href={runHref(row.admittedId)}>Individual progress and reports</a>{/if}
  {#if row.state==='pending'||row.state==='blocked'||childActive(row)}<button type="button" disabled={busy} onclick={()=>void action(`/children/${row.id}/cancel`)}>Cancel URL {row.ordinal}</button>
- {:else}<button type="button" disabled={busy} onclick={()=>void action(`/children/${row.id}/retry`,row,true)}>Retry URL {row.ordinal} individually</button>{/if}
+ {:else if retryAvailable}<button type="button" disabled={busy} onclick={()=>void action(`/children/${row.id}/retry`,row,true)}>Retry URL {row.ordinal} individually</button>{/if}
  </ButtonGroup>
 {/snippet}
 <style>p{color:var(--muted);line-height:var(--line-height-lead);}p[role=alert]{color:var(--critical-ink,var(--ink));}.url{overflow-wrap:anywhere;}time{font-size:var(--font-size-ui);}</style>

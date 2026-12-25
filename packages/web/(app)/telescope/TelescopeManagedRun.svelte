@@ -78,6 +78,7 @@
 
   let { id = '' }: { id?: string } = $props();
   const anonymous = $derived(!page.data.session);
+  const systemAdmin = $derived(page.data.session?.user.is_system_admin === true && !page.data.session?.demo_mode);
   let challengeToken = $state('');
   let challengeVersion = $state(0);
   let target = $state('');
@@ -288,6 +289,10 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
+    if (!systemAdmin && (bulkEnabled || validScript?.length || extended.options?.customMetrics?.some(metric => metric.kind === 'javascript'))) {
+      error = 'Scripting and bulk testing require a system administrator account.';
+      return;
+    }
     const scope = workspace;
     if (busy || (anonymous && !challengeToken) || !browserAvailable || !validCount || !validScript || !viewportSettings || !cpuSettings || !bulkValid || !!bulkAllowanceError || !extended.options || lighthouseError) return;
     busy = true;
@@ -394,7 +399,7 @@
               data-tone="primary">{busy ? 'Scheduling…' : bulkEnabled ? 'Queue bulk URLs' : 'Run test'}</button>
           </ButtonGroup>
         </div>
-        <TelescopeAdvancedSettings bulkAvailable={!anonymous} scriptingUnavailableHint={bulkEnabled ? "Unavailable in bulk testing" : "Requires a version 8 location"} scriptingAvailable={!bulkEnabled && (agent.optionsVersion ?? 0) >= 8}>
+        <TelescopeAdvancedSettings bulkAvailable={systemAdmin} bulkUnavailableHint="Requires a system administrator account" scriptingUnavailableHint={!systemAdmin ? "Requires a system administrator account" : bulkEnabled ? "Unavailable in bulk testing" : "Requires a version 8 location"} scriptingAvailable={systemAdmin && !bulkEnabled && (agent.optionsVersion ?? 0) >= 8}>
           {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
@@ -420,7 +425,7 @@
   </form>
   {#if !anonymous}<TelescopeBulkList {workspace} {base}/>{/if}
 {:else if deferredProgress}
-  <TelescopeBulkProgress {id} {workspace} {base} {resultsHref}/>
+  <TelescopeBulkProgress {id} {workspace} {base} {resultsHref} retryAvailable={systemAdmin}/>
 {:else}
   {@const savedHref = run && !groupedRuns.length ? savedResultHref(run) : undefined}
   <Panel title={run?.name || 'Test progress'}>

@@ -180,8 +180,11 @@ The shared design-system controls put Lighthouse, repeat view, and public sharin
 in an **Extra** fieldset below the URL, with their descriptions available through
 question-mark tooltips. Setup notes use Tooltips beside their field, fieldset, or panel labels; validation errors and live status remain visible. Advanced settings offer **General**, **Throttling**,
 **Requests**, **Authentication**, and **Browser** tabs. **Scripting** is enabled
-on compatible locations for individual tests; **Bulk testing** is available to
-signed-in users and disables scripting while selected. It accepts 1–100 URLs
+on compatible locations for system administrators; **Bulk testing** is available
+only to system administrators and disables scripting while selected. Both tabs
+show an administrator-required hint for other users. The central API enforces
+the same restriction, including saved-script retries, executable JavaScript metrics,
+bulk retries and scheduled execution. It accepts 1–100 URLs
 with one configuration, private HTTP authentication and a strictly-below-allowance
 quote. `/cbt/managed-api/bulk` relays the compact 256 KiB request and private
 per-URL progress/cancel/retry operations. Recent lists are workspace/location

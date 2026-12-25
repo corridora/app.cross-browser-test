@@ -1080,6 +1080,29 @@ test("mounted run location gates pages and assets and uses central sign-in and s
   );
 });
 
+test("only system administrators can use scripting and bulk testing controls", {
+  timeout: 40000,
+  skip: !playwright && "Install Playwright to run browser integration.",
+}, async (t) => {
+  const origin = await startManagedUI(t, "fixture-site-key");
+  const browser = await playwright.chromium.launch({ channel: "chrome" });
+  t.after(() => browser.close());
+  for (const identity of [null, "member", "admin"]) {
+    const context = await browser.newContext();
+    if (identity) await context.addCookies([{ name: "corridora_session", value: identity, url: origin }]);
+    const page = await context.newPage();
+    await page.goto(origin + "/cbt/run");
+    await page.getByRole("button", { name: "Expand Advanced settings", exact: true }).click();
+    const admin = identity === "admin";
+    for (const label of ["Scripting", "Bulk testing"]) {
+      const tab = page.getByRole("tab", { name: admin ? label : `${label} (Requires a system administrator account)`, exact: true });
+      assert.equal(await tab.isDisabled(), !admin);
+    }
+    assert.equal(await page.getByRole("tab", { name: "General", exact: true }).isDisabled(), false);
+    await context.close();
+  }
+});
+
 test("a signed-in retry keeps the same request ID and links to the saved result", {
   timeout: 40_000,
   skip: !playwright && "Install Playwright to run browser integration.",
