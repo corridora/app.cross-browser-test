@@ -5,9 +5,10 @@
   import SubPanel from '@corridora/design-system/components/SubPanel.svelte';
   import Tooltip from '@corridora/design-system/components/Tooltip.svelte';
 
-  let { general, throttling, scripting, bulk, requests, authentication, browser, scriptingAvailable = false, bulkAvailable = false, scriptingUnavailableHint = "Requires a version 8 location" }: {
+  let { general, throttling, scripting, bulk, requests, authentication, browser, scriptingAvailable = false, bulkAvailable = false, bulkUnavailableHint = "Sign in required", scriptingUnavailableHint = "Requires a version 8 location" }: {
     scriptingAvailable?: boolean;
     bulkAvailable?: boolean;
+    bulkUnavailableHint?: string;
     scriptingUnavailableHint?: string;
     general: Snippet;
     throttling: Snippet;
@@ -26,7 +27,7 @@
     ...(authentication ? [{ id: 'authentication', label: 'Authentication', content: authentication, disabled: false }] : []),
     ...(browser ? [{ id: 'browser', label: 'Browser', content: browser, disabled: false }] : []),
     { id: 'scripting', label: 'Scripting', ariaLabel: scriptingAvailable ? 'Scripting' : `Scripting (${scriptingUnavailableHint})`, unavailableHint: scriptingUnavailableHint, content: scripting, disabled: !scriptingAvailable },
-    ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: bulkAvailable ? 'Bulk testing' : 'Bulk testing (Sign in required)', unavailableHint: 'Sign in required', content: bulk, disabled: !bulkAvailable }] : []),
+    ...(bulk ? [{ id: 'bulk', label: 'Bulk testing', ariaLabel: bulkAvailable ? 'Bulk testing' : `Bulk testing (${bulkUnavailableHint})`, unavailableHint: bulkUnavailableHint, content: bulk, disabled: !bulkAvailable }] : []),
   ]);
   let activeTab = $state('general');
   let expanded = $state(false);
