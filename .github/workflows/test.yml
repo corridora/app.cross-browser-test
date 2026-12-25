@@ -78,7 +78,7 @@ jobs:
         run: apt-get update && apt-get install -y xz-utils
 
       - name: Set up FFmpeg
-        uses: FedericoCarboni/setup-ffmpeg@v3.1
+        run: apt-get update && apt-get install -y --no-install-recommends ffmpeg
 
       # Install from the repo root: this is an npm workspaces monorepo with a
       # single lockfile at the root, so `npm ci` cannot run inside a package.
