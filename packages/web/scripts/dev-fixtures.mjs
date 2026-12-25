@@ -1,5 +1,6 @@
 import { createServer } from 'node:https';
 import { devices as installedDevices } from 'playwright';
+import { TELESCOPE_OPTIONS_VERSION } from '../src/lib/host/telescope-capture-options.ts';
 const devices = { ...installedDevices };
 for (const [name, reference, width, height] of [
   ['CBT Android lower v1', 'Galaxy S24', 360, 780], ['CBT Android flagship v1', 'Galaxy S24', 360, 780],
@@ -47,7 +48,7 @@ export function developmentApi(request, response) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (path === '/health') return json({ status: 'ready', optionsVersion: 8, lighthouse: true, devices: profiles });
+  if (path === '/health') return json({ status: 'ready', optionsVersion: TELESCOPE_OPTIONS_VERSION, lighthouse: true, devices: profiles });
   if (path === '/web/api/v1/auth/me') {
     if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`))
       return json({ error: 'Sign in to continue.' }, 401);
