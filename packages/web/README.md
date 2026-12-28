@@ -674,3 +674,12 @@ This report uses design-system **1.1.0-rc.6**, pinned to the reviewed local arch
 exact registry URL/integrity. Publish those bytes before a clean registry install.
 The central results UI provides metadata-only saved-cohort statistics and freshly
 reauthorized exports; this package's results links continue routing to that host.
+
+
+### Managed probe capabilities
+
+A managed location reads its private central relay's `/cbt/location-capabilities`
+projection for software device profiles, options version and audit readiness.
+It no longer depends on a general-purpose controller health endpoint. Standalone
+local development retains its local controller. The central database catalog owns
+location visibility and metadata; relay environment settings supply transport only.

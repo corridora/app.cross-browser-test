@@ -6,6 +6,24 @@
 import type { BrowserContext, HTTPCredentials, Page } from 'playwright';
 import type { DelayMethod } from './delay.js';
 
+/** Probe protocol 1 capture invocation. Transport and central credentials belong to the probe. */
+export interface CaptureAgentInput {
+  protocolVersion: 1;
+  workDir: string;
+  maxCaptureBytes: number;
+  handoff: { uploadUrl: string; token: string; fd: 3 };
+  run: {
+    id: string; optionsVersion: number; url: string; browser: BrowserName;
+    name?: string | null; timeout: number; runNumber?: number;
+    captureOptions?: Record<string, unknown>; scriptSteps?: DeclarativeScriptStep[];
+    repeatView?: boolean; width?: number; height?: number; cpuThrottle?: number; lighthouse?: boolean;
+  };
+}
+export interface CaptureAgentReceipt {
+  accepted: true; runId: string; captureId: string; manifestSha256: string; bytesStored: number;
+}
+export type CaptureAgentHandoff = (input: CaptureAgentInput, directory: string, captureId: string, state: 'passed' | 'failed' | 'cancelled', signal?: AbortSignal) => Promise<CaptureAgentReceipt>;
+
 // ============================================================================
 // Cookie Types
 // ============================================================================

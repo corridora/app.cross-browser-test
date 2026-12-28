@@ -20,7 +20,11 @@
         "default": "./dist/src/index.js"
       }
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./capture": {
+      "types": "./dist/src/captureAgent.d.ts",
+      "import": "./dist/src/captureAgent.js"
+    }
   },
   "files": [
     "dist",
@@ -31,10 +35,11 @@
     "NOTICE"
   ],
   "bin": {
-    "telescope": "dist/src/cli.js"
+    "telescope": "dist/src/cli.js",
+    "cbt-capture": "dist/src/captureCli.js"
   },
   "scripts": {
-    "build": "tsc && chmod +x dist/src/cli.js && cp -r src/templates dist/src/ && mkdir -p dist/processors/templates && cp -r processors/templates/* dist/processors/templates/",
+    "build": "tsc && chmod +x dist/src/cli.js dist/src/captureCli.js && cp -r src/templates dist/src/ && mkdir -p dist/processors/templates && cp -r processors/templates/* dist/processors/templates/",
     "dev": "tsc --watch",
     "start": "node dist/src/cli.js",
     "test": "npm run build && vitest run",
