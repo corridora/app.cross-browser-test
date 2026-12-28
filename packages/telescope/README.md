@@ -840,3 +840,18 @@ every resource request missed or hit the cache. Readers retain this additive fie
 managed options protocol remains 10. The API combines it with verified HAR browser
 identity and observed viewport/CPU/network metadata for strict saved-run cohorts.
 Old captures without that evidence remain unknown rather than being inferred.
+
+### Probe-owned one-shot capture
+
+`cbt-capture --probe-sdk /absolute/local/sdk.mjs` executes one capture-protocol-1
+assignment read from the installed probe SDK. The programmatic `./capture` export
+provides `captureOnce`, `captureAgentOptions` and `captureDeviceProfiles` for a
+probe bridge. It requires options contract 10 and pins headless capture output
+inside the probe workspace. It does not schedule, claim central leases, upload to
+a central service, generate/open HTML, or manage retention. The local SDK accepts
+only the probe's inherited FD3 handoff and returns a durable bound receipt.
+
+The probe owns optional audits after timed capture, orchestration, egress,
+cancellation, spool and delivery. Ordinary Telescope CLI/library use remains
+available independently. Capture protocol support is inspected at installation;
+a package version alone does not certify a qualified managed runtime.

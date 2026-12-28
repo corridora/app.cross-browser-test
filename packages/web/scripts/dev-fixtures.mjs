@@ -41,6 +41,8 @@ const observationFixtures = {
     findings:[{rule:'nosniff-missing',severity:'warning',confidence:'observed',navigation:1,count:1}] },
 };
 
+const fixtureLocation = {id:'00000000-0000-4000-8000-000000000001',slug:'local',name:'Local development',management:'user',visibility:'private',geo:null,provider:null,revision:1,enabled:true,operatorOnly:false,ready:true};
+const fixtureSchedules=[], fixtureSecrets=[], fixtureOccurrences=[];
 /** Local data for the production page components; never relays to a live service. */
 export function developmentApi(request, response) {
   const path = new URL(request.url, 'https://localhost').pathname;
@@ -48,7 +50,7 @@ export function developmentApi(request, response) {
     response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     response.end(JSON.stringify(body));
   };
-  if (path === '/health') return json({ status: 'ready', optionsVersion: TELESCOPE_OPTIONS_VERSION, lighthouse: true, devices: profiles });
+  if (path === '/health' || path === '/web/api/v1/cbt/location-capabilities') return json({ status: 'ready', optionsVersion: TELESCOPE_OPTIONS_VERSION, lighthouse: true, devices: profiles });
   if (path === '/web/api/v1/auth/me') {
     if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`))
       return json({ error: 'Sign in to continue.' }, 401);
@@ -60,7 +62,37 @@ export function developmentApi(request, response) {
     });
   }
   if (path === '/web/api/v1/cbt/locations')
-    return json({ locations: [{ slug: 'local', access: 'account', queueLength: 0 }] });
+    return json({ locations: [{ ...fixtureLocation,browsers:['Chrome','Chromium'],browserIds:['chrome','chromium'],access:'account',queueLength:0 }] });
+  if (path.startsWith('/web/api/v1/synthetic/')) {
+    if (!request.headers.cookie?.includes(`corridora_session=${DEVELOPMENT_SESSION}`)) return json({error:'unauthorized'},401);
+    if (request.headers.cookie.includes(`${DEVELOPMENT_SESSION}-demo`)) return json({error:'demo_readonly'},403);
+    const route=path.slice('/web/api/v1/synthetic/'.length), [resource,id,action]=route.split('/');
+    if(request.method==='GET') return json(resource==='locations'?{locations:[fixtureLocation]}:resource==='schedules'?{schedules:fixtureSchedules}:resource==='secrets'?{secrets:fixtureSecrets}:{occurrences:fixtureOccurrences});
+    let body='';request.on('data',chunk=>{body+=chunk;});request.on('end',()=>{
+      let input;try{input=body?JSON.parse(body):{};}catch{return json({error:'invalid_json'},400);}
+      if(resource==='schedules') {
+        if(input.options){const {browserTelemetry,...rest}=input.options;input.options={...rest,captureOptions:browserTelemetry?{browserTelemetry}:{}};}
+        if(!id){const row={...input,id:randomUUID(),version:1,enabled:true,nextDue:'2026-12-28T09:00:00.000Z'};fixtureSchedules.push(row);return json({id:row.id,version:1},201);}
+        const row=fixtureSchedules.find(item=>item.id===id);if(!row)return json({error:'not_found'},404);
+        if(action==='pause'||action==='resume')row.enabled=action==='resume';
+        else if(action==='run-now')fixtureOccurrences.unshift({id:randomUUID(),scheduleId:id,version:row.version,dueAt:'2026-12-27T12:00:00.000Z',status:'pending',reason:'fixture',runs:[]});
+        else if(request.method==='DELETE')fixtureSchedules.splice(fixtureSchedules.indexOf(row),1);
+        else Object.assign(row,input,{version:row.version+1});
+        return json({id:row.id,version:row.version});
+      }
+      if(resource==='secrets'){
+        const row=id?fixtureSecrets.find(item=>item.id===id):{id:randomUUID(),revision:0};
+        if(!row)return json({error:'not_found'},404);
+        if(!id)fixtureSecrets.push(row);
+        if(request.method==='DELETE')Object.assign(row,{revokedAt:'2026-12-27T12:00:00.000Z',revision:row.revision+1});
+        else Object.assign(row,{name:input.name,origin:input.origin,revision:row.revision+1,revokedAt:null});
+        return json({id:row.id,revision:row.revision});
+      }
+      if(resource==='locations'){Object.assign(fixtureLocation,input,{revision:fixtureLocation.revision+1});return json(fixtureLocation);}
+      if(resource==='occurrences'){const row=fixtureOccurrences.find(item=>item.id===id);if(row)row.status='cancelled';return json({id});}
+      return json({error:'not_found'},404);
+    });return;
+  }
   const featureBase = '/web/api/v1/cbt/planned-features';
   if (path === featureBase && request.method === 'GET') {
     const offset = Number(new URL(request.url, 'https://localhost').searchParams.get('offset')) || 0;

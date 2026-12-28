@@ -1,3 +1,4 @@
+import { managedRunConfiguration, managedRunLocation } from "./managed-runs.ts";
 import { fetchLocalController, type ControllerOperation } from "./telemetry.ts";
 import { localBrowserInventory, type BrowserEnvironment } from "./browser-inventory.ts";
 import {
@@ -10,6 +11,10 @@ type ControllerEnvironment = BrowserEnvironment & {
   TELESCOPE_LOCAL_TOKEN?: string;
   TELESCOPE_LOCAL_PROFILE?: string;
   TELESCOPE_LOCAL_CENTRAL_URL?: string;
+  TELESCOPE_LOCAL_MANAGED_RUNS?: string;
+  TELESCOPE_MANAGED_RELAY_TOKEN?: string;
+  CORRIDORA_API_URL?: string;
+  TELESCOPE_LOCAL_UI_BASE?: string;
 };
 
 const RESPONSE_HEADERS = {
@@ -130,9 +135,12 @@ export async function managedAgentMetadata(
 }> {
   const unavailable = { optionsVersion: 0, lighthouse: false, devices: [] };
   try {
-    if (!environment.TELESCOPE_LOCAL_CONTROLLER_URL) return unavailable;
-    const base = controllerBase(environment.TELESCOPE_LOCAL_CONTROLLER_URL);
-    const response = await perform(new URL("/health", base), {
+    const managed = managedRunLocation(environment);
+    const relay = managed ? managedRunConfiguration(environment) : null;
+    if (managed ? !relay : !environment.TELESCOPE_LOCAL_CONTROLLER_URL) return unavailable;
+    const base = relay ? new URL(relay.origin) : controllerBase(environment.TELESCOPE_LOCAL_CONTROLLER_URL!);
+    const response = await perform(new URL(relay ? '/web/api/v1/cbt/location-capabilities' : '/health', base), {
+      ...(relay ? { headers: { authorization: `Bearer ${relay.token}`, ...(environment.TELESCOPE_LOCAL_UI_BASE ? { 'x-telescope-location-base': environment.TELESCOPE_LOCAL_UI_BASE } : {}) } } : {}),
       signal: AbortSignal.timeout(2000),
       redirect: "error",
     });
