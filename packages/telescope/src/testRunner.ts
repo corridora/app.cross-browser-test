@@ -1,5 +1,6 @@
 import { renderObservationReport } from './observationReport.js';
 import { BrowserTimingCollector } from './browserTimings.js';
+import type { BrowserTrace } from './browserTrace.js';
 import { BrowserSecurityCollector } from './browserSecurity.js';
 import { BrowserTelemetryCollector } from './browserTelemetry.js';
 import { writeVisualProgress, alignNavigationRecording } from './visualMetrics.js';
@@ -140,6 +141,8 @@ class TestRunner {
     durationMs?: number;
   };
   private privacyFailure?: Error;
+  browserTrace?: BrowserTrace;
+  private recordedTraceId?: string;
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
   private releaseExecutionLease?: () => Promise<void>;
@@ -545,6 +548,12 @@ class TestRunner {
         await route.abort('blockedbyclient');
         return;
       }
+      // Reapplying CDP's headers through Playwright forwards them across
+      // redirects. Leave the per-hop overrides on the original request.
+      if (this.browserTrace && request.headers()[TELESCOPE_ID_HEADER]) {
+        await route.fallback();
+        return;
+      }
       const id = crypto.randomUUID();
       const original = await request.headersArray();
       const headers: Record<string, string> = {};
@@ -828,6 +837,7 @@ class TestRunner {
         this.options,
       );
       this.writeJSON('pageload.har', har);
+      this.recordedTraceId = this.browserTrace?.recordedId(har as HarData);
     } catch {
       this.privacyFailure = new Error(
         'Capture privacy filtering failed; no HAR was retained',
@@ -1210,6 +1220,7 @@ class TestRunner {
     const manifest: ResultManifest = {
       schemaVersion: 1,
       testId: this.TESTID,
+      ...(this.recordedTraceId ? { traceId: this.recordedTraceId } : {}),
       status,
       startedAt: this.startedAt,
       ...(status !== 'running' ? { finishedAt: new Date().toISOString() } : {}),

@@ -310,6 +310,7 @@ export interface ConfigJson {
     height?: number;
     frameRate?: number;
     disableJS?: boolean;
+    traceContext?: boolean;
     debug?: boolean;
     auth?: unknown;
     timeout?: number;

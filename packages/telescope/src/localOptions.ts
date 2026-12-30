@@ -66,6 +66,7 @@ const localOptionsSchema = z
     captureRequestBodies: z.boolean().optional(),
     captureResponseBodies: z.boolean().optional(),
     includePlaywrightReport: z.boolean().optional(),
+    traceContext: z.boolean().optional(),
     browserTelemetry: z.boolean().optional(),
     visualMetrics: z.boolean().optional(),
     browserTimings: BrowserTimingsSchema.optional(),
@@ -150,6 +151,8 @@ export function parseLocalOptions(input: unknown): LaunchOptions {
             ? 'firefox'
             : 'chrome';
   }
+  if (config.traceContext)
+    parseTelescopeCaptureOptions({ traceContext: true }, config.browser);
   if (repeatView !== undefined) config.repeatView = repeatView;
   if (scriptSteps !== undefined) config.scriptSteps = scriptSteps;
   if (managedContext) config.managedContext = managedContext;
@@ -177,6 +180,7 @@ export function reusableLocalOptions(options: LaunchOptions): LaunchOptions {
     'captureRequestBodies',
     'captureResponseBodies',
     'includePlaywrightReport',
+    'traceContext',
     'browserTelemetry',
     'visualMetrics',
     'browserTimings',

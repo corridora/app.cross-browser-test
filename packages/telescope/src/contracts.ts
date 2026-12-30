@@ -173,6 +173,7 @@ export const ScenarioManifestSchema = z
 export const ResultManifestSchema: z.ZodType<ResultManifest> = z.object({
   schemaVersion: z.literal(RESULT_FORMAT_VERSION),
   testId: TestIdSchema,
+  traceId: z.string().regex(/^(?!0{32}$)[0-9a-f]{32}$/).optional(),
   status: z.enum([
     'running',
     'passed',

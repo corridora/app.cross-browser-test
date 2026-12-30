@@ -128,7 +128,7 @@ test("all result and run APIs require a validated Corridora session", async () =
 
 test("run creation uses a fixed local endpoint and never forwards browser credentials", async () => {
   const input = {
-    options: { url: "http://127.0.0.1:8080/", browser: "chromium", timeout: 30000 },
+    options: { url: "http://127.0.0.1:8080/", browser: "chromium", timeout: 30000, traceContext: true },
     name: "Demo",
   };
   let called = false;
@@ -160,6 +160,19 @@ test("run creation uses a fixed local endpoint and never forwards browser creden
   assert.equal(response.headers.has("set-cookie"), false);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal((await response.text()).includes(token), false);
+});
+
+test("local runs reject unsupported W3C trace settings before forwarding", async () => {
+  for (const [browser, traceContext] of [["firefox", true], ["chrome", "true"]]) {
+    const response = await proxyLocalController(
+      request("jobs", "POST", { options: { url: "https://example.com/", browser, traceContext } }),
+      "jobs",
+      environment,
+      true,
+      () => assert.fail("Invalid trace setting reached the local controller"),
+    );
+    assert.equal(response.status, 400);
+  }
 });
 
 test("output paths and uploads cannot be added to local test options", async () => {

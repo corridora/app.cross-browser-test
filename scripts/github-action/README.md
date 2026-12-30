@@ -83,6 +83,13 @@ it is off by default and retains CBT's existing diagnostic access restrictions.
 Telescope's local HTML report is included. Application commands and captures
 finish before the upload step receives the ingest credential.
 
+Set `trace-context: 'true'` under `with` to send W3C `traceparent` and
+`tracestate` headers to the tested origin in Chrome, Chrome Beta, Chromium
+and Edge. Each capture gets its own trace ID so you can match the private
+CBT report to spans exported by your application. This option defaults to
+`'false'` and works independently of `include-playwright-report`. Run Firefox
+and WebKit in a separate action step with tracing disabled.
+
 Uploads use HTTPS `POST https://ingest.corridora.ai/v1/cbt/captures` with raw ZIP
 bytes and the backend ingest key. Redirects are rejected. Temporary failures
 retry the same bytes up to three times; verified retries reuse the same report.

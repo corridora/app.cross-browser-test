@@ -20,7 +20,7 @@
   import TelescopePublicResultLink from '../../src/lib/host/TelescopePublicResultLink.svelte';
   import TelescopeScriptEditor from '../../src/lib/host/TelescopeScriptEditor.svelte';
   import TelescopeWorkspaceSelect from '../../src/lib/host/TelescopeWorkspaceSelect.svelte';
-  import { TELESCOPE_OPTIONS_VERSION } from '../../src/lib/host/telescope-capture-options.ts';
+  import { supportsTelescopeTraceContext, TELESCOPE_OPTIONS_VERSION } from '../../src/lib/host/telescope-capture-options.ts';
   import TelescopeCaptureControls from '../../src/lib/host/TelescopeCaptureControls.svelte';
   import TelescopeQuickSettings from '../../src/lib/host/TelescopeQuickSettings.svelte';
   import { createTelescopeCaptureDraft, parseTelescopeCaptureDraft } from '../../src/lib/host/telescope-capture-controls.ts';
@@ -99,6 +99,8 @@
   const agent = $derived(page.data.managedAgent);
   const nativeObservationsAvailable = $derived((agent.optionsVersion ?? 0) >= TELESCOPE_OPTIONS_VERSION);
   const effectiveBrowser = $derived(browser);
+  const traceContextAvailable = $derived((agent.optionsVersion ?? 0) >= TELESCOPE_OPTIONS_VERSION && supportsTelescopeTraceContext(effectiveBrowser));
+  $effect(() => { if (!traceContextAvailable) captureDraft.traceContext = false; });
   const extended = $derived(parseTelescopeCaptureDraft(captureDraft, effectiveBrowser));
   const browsers = $derived(page.data.localBrowsers as { value: string; label: string }[]);
   const browserAvailable = $derived(browsers.some(option => option.value === effectiveBrowser));
@@ -400,7 +402,7 @@
           </ButtonGroup>
         </div>
         <TelescopeAdvancedSettings bulkAvailable={systemAdmin} bulkUnavailableHint="Requires a system administrator account" scriptingUnavailableHint={!systemAdmin ? "Requires a system administrator account" : bulkEnabled ? "Unavailable in bulk testing" : "Requires a version 8 location"} scriptingAvailable={systemAdmin && !bulkEnabled && (agent.optionsVersion ?? 0) >= 8}>
-          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} disabled={busy}/>{/snippet}
+          {#snippet general()}<TelescopeCaptureControls section="general" bind:draft={captureDraft} bind:runCount bind:timeout {frameRateMax} {nativeObservationsAvailable} {traceContextAvailable} disabled={busy}/>{/snippet}
           {#snippet throttling()}<TelescopeCaptureControls section="throttling" bind:draft={captureDraft}
             bind:width bind:height bind:cpuThrottle {cpuEmulationAvailable} devices={agent.devices} disabled={busy}/>{/snippet}
           {#snippet authentication()}<TelescopeCaptureControls section="authentication" bind:draft={captureDraft} disabled={busy||bulkEnabled}/>{/snippet}

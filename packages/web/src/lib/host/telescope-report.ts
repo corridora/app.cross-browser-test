@@ -319,6 +319,7 @@ export interface ConfigJson {
     timeout?: number;
     html?: boolean;
     includePlaywrightReport?: boolean;
+    traceContext?: boolean;
     openHtml?: boolean;
     list?: boolean;
     overrideHost?: Record<string, string>;

@@ -27,6 +27,7 @@ export function configurationRows(config: ConfigJson): Array<{ label: string; va
     { label: 'Blocked Domains', value: options.blockDomains?.length ? options.blockDomains.join(', ') : null },
     { label: 'Block Patterns', value: options.block?.length ? options.block.join(', ') : null },
     { label: 'Host Overrides', value: options.overrideHost && Object.keys(options.overrideHost).length ? Object.entries(options.overrideHost).map(([name, value]) => `${name} → ${value}`).join(', ') : null },
+    { label: 'W3C Trace Context', value: typeof options.traceContext === 'boolean' ? options.traceContext ? 'Enabled' : 'Disabled' : null },
     { label: 'Custom Headers', value: headers && Object.keys(headers).length ? `${Object.keys(headers).length} header(s)` : null },
     { label: 'Firefox Prefs', value: prefs && Object.keys(prefs).length ? `${Object.keys(prefs).length} preference(s)` : null },
     { label: 'Browser Args', value: args?.length ? `${args.length} argument(s)` : null },

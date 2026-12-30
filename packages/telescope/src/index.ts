@@ -171,11 +171,12 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     captureRequestBodies: options.captureRequestBodies,
     captureResponseBodies: options.captureResponseBodies,
     includePlaywrightReport: options.includePlaywrightReport,
+    traceContext: options.traceContext,
     browserTelemetry: options.browserTelemetry,
     visualMetrics: options.visualMetrics,
     browserTimings: options.browserTimings,
     securityChecks: options.securityChecks,
-  });
+  }, options.browser);
   assertSensitiveAuthorizationUrl({
     url: options.url,
     sensitiveHeaders: measurements.sensitiveHeaders,
@@ -203,6 +204,7 @@ async function executeTest(options: LaunchOptions): Promise<TestResult> {
     includePlaywrightReport:
       measurements.includePlaywrightReport ??
       DEFAULT_OPTIONS.includePlaywrightReport,
+    traceContext: measurements.traceContext ?? DEFAULT_OPTIONS.traceContext,
     browserTelemetry: measurements.browserTelemetry ?? DEFAULT_OPTIONS.browserTelemetry,
     visualMetrics: measurements.visualMetrics ?? DEFAULT_OPTIONS.visualMetrics,
     browserTimings: measurements.browserTimings ?? DEFAULT_OPTIONS.browserTimings,
@@ -484,6 +486,11 @@ export default function browserAgent(): void {
       '--includePlaywrightReport',
       'Capture a Playwright Trace Viewer report',
       DEFAULT_OPTIONS.includePlaywrightReport,
+    )
+    .option(
+      '--traceContext',
+      'Send W3C traceparent and tracestate to the tested origin in Chromium-based browsers',
+      DEFAULT_OPTIONS.traceContext,
     )
     .option(
       '--captureRequestBodies',

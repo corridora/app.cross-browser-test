@@ -16,7 +16,8 @@ for compatibility.
 
 When you run the agent, it will load the page in the browser you chose and apply any special parameters you have provided. By default, it will store results for the test in a `/results` directory. Each test gets its own folder with the date prefixed, followed by a unique ID.
 
-> **Note:** The CBT agent injects an `x-telescope-id` header into every outgoing request during testing. This header carries a unique ID used to correlate timing data with HAR entries. It is sent to the target server and will be visible in the saved HAR file.
+The agent uses `x-telescope-id` to match individual requests with HAR timings.
+Repeat-view tests use native browser timing instead so the HTTP cache stays warm.
 
 Inside the test folder, the following files are added:
 
@@ -27,6 +28,30 @@ Inside the test folder, the following files are added:
 - `resources.json` - The resource timing API data for the page
 - `screenshot.png` - A screenshot of the final page load
 - `/filmstrip` - A collection of screenshots during the page load that could be used for a filmstrip
+
+## W3C Trace Context
+
+Enable **W3C Trace Context** under **Advanced settings → General → Capture**,
+pass `--traceContext` to the CLI or set `traceContext: true` in the Node API.
+The GitHub Action accepts `trace-context: true`. The option is off by default.
+
+When enabled, Chromium-based browsers send [W3C Trace Context](https://www.w3.org/TR/trace-context/)
+to the tested origin (same scheme, host and port). Each test gets a fresh trace ID,
+shared across steps and repeat views. Each eligible request gets its own parent
+ID in `traceparent`, with the sampled flag set, and `tracestate: corridora=cbt`.
+The application must accept the headers and export spans to see server timings.
+
+The agent checks each redirect separately. It skips other origins, preflight
+requests, the login endpoint, requests delayed with `fulfill`, and tests that
+override the target host. Supplying either trace header disables generation for
+that context. Explicit test headers follow the usual browser-wide custom header
+rules and may reach third parties. Firefox and WebKit support explicit headers
+only because the runner cannot limit their header overrides to one redirect hop.
+
+If the generated `traceparent` survives HAR filtering, `result.json` records
+its `traceId` for private managed and CI reports. Mark `traceparent` and
+`tracestate` as sensitive to omit both headers and the trace association from
+retained results. Public reports exclude the association and request headers.
 
 ## Optional Playwright trace report
 
@@ -45,7 +70,7 @@ remain part of the opted-in trace. When response bodies are omitted, some
 snapshot styles/images are unavailable. The raw temporary trace is deleted after
 filtering. Sources are not collected. This adds runtime/storage overhead and is
 an opt-in diagnostic artifact, restricted by hosted result access rules.
-The current managed option protocol is version 10 across the runner/controller/API/UI;
+Managed options protocol 11 adds W3C Trace Context.
 Playwright trace support was introduced in version 5.
 
 ## Capture privacy
@@ -607,7 +632,7 @@ verified capture transfer sizes after publication.
 
 ### Managed CBT settings and custom measurements
 
-Managed controller health exposes `optionsVersion: 10`, the installed package
+Managed controller health exposes `optionsVersion: 11`, the installed package
 version and a public Playwright device catalog. The managed dispatcher carries
 validated settings in private JSON; credentials, parameters and custom source
 are excluded from ordinary status and debug logs. Uploads for managed CBT stay
@@ -734,7 +759,7 @@ reproduce physical phone hardware or establish calibrated performance.
 Both options are off by default. Enable `browserTimings: {}` / CLI
 `--browserTimings '{}'` for supported passive main-document timing observations,
 and `securityChecks: true` / `--securityChecks` for passive policy/cookie/mixed-
-content/CSP review. Managed dispatch now requires options version 10. The GitHub Action
+content/CSP review. Managed dispatch requires options version 11. The GitHub Action
 accepts independent `browser-timings: 'true'` and `security-checks: 'true'` inputs.
 
 Native observers span ordinary captures and journeys, retaining original document
@@ -800,7 +825,7 @@ presets, filtered from known textual diagnostic/network copies, and kept only in
 transient local execution. Supply them again for a fresh run. Literal action
 values are saved; screenshots/video and page transformations require review.
 Binary response payloads are omitted when secret parameters are present.
-Hosted forms and agents negotiate current contract version 10 (form actions were introduced in version 8).
+Hosted forms and agents negotiate contract version 11 (form actions were introduced in version 8).
 
 
 ### Passive security v2
@@ -816,7 +841,7 @@ strings. Sensitive CSP/cookie headers disable corresponding derived evidence.
 
 Version 2 retains rule revision/fingerprints, module availability, redirect/failure
 coverage, bounded parse counts and overhead. V1 remains readable; known malformed
-v2 fails import, and future v3+ stays opaque/private. Protocol 10 readers must
+v2 fails import, and future v3+ stays opaque/private. Compatible readers must
 precede new producers. These checks add no scan/provider requests, start no workers
 and do not prove effective policy enforcement or application security.
 
@@ -837,7 +862,7 @@ and the security option/audit/finding/comparison types for library consumers.
 Managed journeys now retain optional `cache: cold|warm` on their serialized
 measured steps, indicating the first/repeat view policy. This does not assert that
 every resource request missed or hit the cache. Readers retain this additive field;
-managed options protocol remains 10. The API combines it with verified HAR browser
+the current managed options protocol is 11. The API combines it with verified HAR browser
 identity and observed viewport/CPU/network metadata for strict saved-run cohorts.
 Old captures without that evidence remain unknown rather than being inferred.
 
@@ -846,7 +871,7 @@ Old captures without that evidence remain unknown rather than being inferred.
 `cbt-capture --probe-sdk /absolute/local/sdk.mjs` executes one capture-protocol-1
 assignment read from the installed probe SDK. The programmatic `./capture` export
 provides `captureOnce`, `captureAgentOptions` and `captureDeviceProfiles` for a
-probe bridge. It requires options contract 10 and pins headless capture output
+probe bridge. It requires options contract 11 and pins headless capture output
 inside the probe workspace. It does not schedule, claim central leases, upload to
 a central service, generate/open HTML, or manage retention. The local SDK accepts
 only the probe's inherited FD3 handoff and returns a durable bound receipt.

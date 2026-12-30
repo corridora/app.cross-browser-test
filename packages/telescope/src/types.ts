@@ -211,6 +211,8 @@ export interface LaunchOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
@@ -255,6 +257,7 @@ export interface DefaultOptions {
   captureRequestBodies: boolean;
   captureResponseBodies: boolean;
   includePlaywrightReport: boolean;
+  traceContext: boolean;
   browserTelemetry: boolean;
   visualMetrics: boolean;
   browserTimings: BrowserTimingOptions | false;
@@ -339,6 +342,8 @@ export interface ArtifactDescriptor {
 export interface ResultManifest {
   schemaVersion: 1;
   testId: string;
+  /** W3C application trace generated for this browser capture, when propagated. */
+  traceId?: string;
   status: RunStatus;
   startedAt: string;
   finishedAt?: string;
@@ -1263,6 +1268,8 @@ export interface CLIOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
@@ -1459,6 +1466,8 @@ export interface TelescopeCaptureOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;

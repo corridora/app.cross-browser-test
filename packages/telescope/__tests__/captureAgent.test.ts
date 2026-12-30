@@ -17,7 +17,7 @@ function input(workDir: string): CaptureAgentInput {
     maxCaptureBytes: 1024,
     run: {
       id: randomUUID(),
-      optionsVersion: 10,
+      optionsVersion: 11,
       url: 'https://example.com/',
       browser: 'chromium',
       timeout: 1000,
@@ -115,12 +115,14 @@ describe('capture-only probe entry', () => {
           captureOptions: {
             device: 'CBT Android lower v1',
             flags: ['--lang=en'],
+            traceContext: true,
           },
         },
       }),
     ).toMatchObject({
       device: { viewport: { width: 360, height: 780 } },
       args: ['--lang=en'],
+      traceContext: true,
     });
   });
   it('executes once, hands off partial output, and retains it when acceptance is lost', async () => {

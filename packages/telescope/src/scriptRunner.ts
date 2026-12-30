@@ -459,10 +459,18 @@ export async function executeScript(
     }
     requestOwners.set(request, active?.result.id);
   };
-  const rememberRequestHeader = (request: Request): boolean => {
+  const rememberRequestHeader = (
+    request: Request,
+    headers = request.headers(),
+  ): boolean => {
     const owner = requestOwners.get(request);
-    const id = request.headers()['x-telescope-id'];
+    // Repeat views have no timing ID. Only use a parent from this capture,
+    // since an application-supplied header may recur across many requests.
+    const id = runner.options.repeatView
+      ? headers.traceparent
+      : headers['x-telescope-id'];
     if (!owner || !id) return false;
+    if (runner.options.repeatView && !runner.browserTrace?.owns(id)) return false;
     headerOwners.set(id, owner);
     return true;
   };
@@ -472,10 +480,7 @@ export async function executeScript(
     if (!owner) return;
     const task = request
       .allHeaders()
-      .then(headers => {
-        const id = headers['x-telescope-id'];
-        if (id) headerOwners.set(id, owner);
-      })
+      .then(headers => { rememberRequestHeader(request, headers); })
       .catch(() => undefined);
     headerTasks.add(task);
     void task.finally(() => headerTasks.delete(task));
@@ -949,7 +954,6 @@ function timedHarOwner(
     if (match.start > timestamp + tolerance) break;
     if (match.method === entry.request.method) owners.add(match.owner);
   }
-  // With the HTTP cache enabled there is no injected request identifier.
   // Preserve ambiguous entries in the session HAR rather than misattribute them.
   return owners.size === 1 ? owners.values().next().value : undefined;
 }
@@ -984,14 +988,14 @@ function finalizeStepArtifacts(
   for (const values of requestsByURL.values())
     values.sort((left, right) => left.start - right.start);
   const entriesByOwner = new Map<string, HarEntry[]>();
+  const idHeader = runner.options.repeatView ? 'traceparent' : 'x-telescope-id';
   for (const entry of har.log.entries) {
     const id = entry.request.headers.find(
-      header => header.name.toLowerCase() === 'x-telescope-id',
+      header => header.name.toLowerCase() === idHeader,
     )?.value;
-    const owner =
-      runner.options.repeatView || !id
-        ? timedHarOwner(entry, requestsByURL.get(entry.request.url) ?? [])
-        : headerOwners.get(id);
+    let owner = id ? headerOwners.get(id) : undefined;
+    if (!owner && (runner.options.repeatView || !id))
+      owner = timedHarOwner(entry, requestsByURL.get(entry.request.url) ?? []);
     if (!owner) continue;
     const entries = entriesByOwner.get(owner) ?? [];
     entries.push(entry);

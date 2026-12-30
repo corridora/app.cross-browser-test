@@ -360,6 +360,20 @@ Failed and Pending remain lists. Both Completed layouts use the same 25-row page
 CBT page compositions omit duplicate page-heading banners. Test progress links each
 completed child run with **View result** and provides **All results** for the current workspace.
 
+## W3C Trace Context
+
+Select **Advanced settings → General → Capture → W3C Trace Context** to
+correlate a browser test with application traces. The local run form also
+offers this checkbox. It starts unchecked and requires a Chromium-based browser.
+Switching to Firefox or Safari clears the setting.
+
+Enabling it sends `traceContext: true` with the test. The agent generates
+`traceparent` and `tracestate` for requests to the tested origin, checks each
+redirect and preserves existing trace headers. One trace ID covers both views
+of a repeat-view test. A private report can link to the matching application
+trace when the application records spans and the viewer has telemetry access.
+This option works independently of the Playwright report.
+
 ## Optional Playwright report
 
 Advanced settings → General → Capture includes **Include Playwright report**,
@@ -537,12 +551,13 @@ Bulk quotes multiply the configured charge by the URL count, but reserve no
 units at intake. The API durable backlog admits/charges each URL separately in
 24 acceptance-anchored hourly buckets, below ordinary queue priority. See
 [bulk usage](../../../public-docs/docs/cbt/bulk-testing.md). Deploy the bulk SQL
-migration and API before these UI controls. Current managed protocol stays 10.
+migration and API before these UI controls. Managed locations need options
+version 11 for W3C Trace Context.
 
 ## Native observations in private Insights
 
 General → Capture adds **Native browser timings** and **Browser security checks**,
-both off by default and gated on managed options version 10. The first submits
+both off by default and gated on the current managed options version. The first submits
 `browserTimings: {}`, the second `securityChecks: true`; saved/API/CLI structured
 configuration retains independently selected passive timing options.
 

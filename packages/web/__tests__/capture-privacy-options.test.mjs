@@ -2,11 +2,39 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseTelescopeCaptureOptions as parseHost, TELESCOPE_OPTIONS_VERSION as hostVersion } from '../src/lib/host/telescope-capture-options.ts';
 import { parseTelescopeCaptureOptions as parseShared, TELESCOPE_OPTIONS_VERSION as sharedVersion } from '../src/lib/shared/telescope-capture-options.ts';
+import { createTelescopeCaptureDraft, parseTelescopeCaptureDraft } from '../src/lib/host/telescope-capture-controls.ts';
+import { projectTelescopeConfiguration } from '../src/lib/host/telescope-result-access.ts';
+import { configurationRows, sanitizedConfiguration } from '../(app)/product/telescope/report/configuration.ts';
 import { managedAgentMetadata } from '../src/lib/server/local-controller.ts';
 
 test('both capture contracts advertise the diagnostics contract version', () => {
-  assert.equal(hostVersion, 10);
-  assert.equal(sharedVersion, 10);
+  assert.equal(hostVersion, 11);
+  assert.equal(sharedVersion, 11);
+});
+
+test('trace context is an explicit per-test choice across the form, transport and configuration', () => {
+  const draft = createTelescopeCaptureDraft();
+  assert.equal(draft.traceContext, false);
+  assert.equal(parseTelescopeCaptureDraft(draft, 'chrome').options.traceContext, undefined);
+  draft.traceContext = true;
+  assert.equal(parseTelescopeCaptureDraft(draft, 'chrome').options.traceContext, true);
+  assert.match(parseTelescopeCaptureDraft(draft, 'firefox').error, /Chromium/);
+  for (const parse of [parseHost, parseShared]) {
+    assert.deepEqual(parse({ traceContext: false }, 'safari'), {});
+    for (const browser of ['chrome', 'chromium', 'chrome-beta', 'canary', 'edge'])
+      assert.deepEqual(parse({ traceContext: true }, browser), { traceContext: true });
+    for (const browser of ['firefox', 'safari'])
+      assert.throws(() => parse({ traceContext: true }, browser), /Chromium/);
+    assert.deepEqual(parse({ traceContext: null }), {});
+    for (const traceContext of ['true', 1, {}])
+      assert.throws(() => parse({ traceContext }, 'chrome'));
+  }
+  const config = projectTelescopeConfiguration({
+    options: { traceContext: true, headers: { traceparent: 'private-value' } },
+  });
+  assert.equal(configurationRows(config).find(row => row.label === 'W3C Trace Context').value, 'Enabled');
+  assert.equal(sanitizedConfiguration(config).options.traceContext, true);
+  assert.doesNotMatch(JSON.stringify(config), /private-value/);
 });
 
 test('local capability discovery accepts only the current diagnostics contract', async () => {
@@ -14,11 +42,11 @@ test('local capability discovery accepts only the current diagnostics contract',
     TELESCOPE_LOCAL_CONTROLLER_URL: 'http://127.0.0.1:4321',
     TELESCOPE_LOCAL_TOKEN: 'fixture-controller-token-32-chars',
   };
-  for (const optionsVersion of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '2', undefined]) {
+  for (const optionsVersion of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, '2', '11', undefined]) {
     const metadata = await managedAgentMetadata(environment, async () =>
       Response.json({ optionsVersion, agentVersion: '1.2.2', devices: [] }),
     );
-    assert.equal(metadata.optionsVersion, optionsVersion === 10 ? 10 : 0);
+    assert.equal(metadata.optionsVersion, optionsVersion === 11 ? 11 : 0);
   }
 });
 
@@ -41,10 +69,10 @@ test('managed UI discovers public loopback capabilities without controller crede
   }, async (url, options) => {
     assert.equal(String(url), 'http://127.0.0.1:4321/health');
     assert.equal(options.headers, undefined);
-    return Response.json({ lighthouse: true, optionsVersion: 10 });
+    return Response.json({ lighthouse: true, optionsVersion: 11 });
   });
   assert.equal(metadata.lighthouse, true);
-  assert.equal(metadata.optionsVersion, 10);
+  assert.equal(metadata.optionsVersion, 11);
   for (const origin of ['https://example.com', 'http://127.0.0.1:4321/private']) {
     assert.equal((await managedAgentMetadata({ TELESCOPE_LOCAL_CONTROLLER_URL: origin }, async () => {
       assert.fail('Invalid controller origins must not be contacted');
