@@ -27,6 +27,12 @@ const MAX_TOTAL_FRAMES = 2000;
 const MAX_MEDIA_STEPS = 200;
 const MAX_PROCESSING_MS = 120000;
 
+/** Round input PTS up so each sample holds the latest frame at or before its timestamp.
+ * Nearest rounding can show almost half a sample interval of future content. */
+export function filmstripFilter(rate: string | number): string {
+  return `fps=${rate}:start_time=0:round=up:eof_action=pass`;
+}
+
 interface CalibrationTransition {
   sessionOffsetMs: number;
   uncertaintyMs: number;
@@ -503,7 +509,7 @@ export async function generateStepMedia(
           '0:v:0',
           '-an',
           '-vf',
-          `fps=${frameRateNumerator}/1000000:start_time=0:round=near:eof_action=pass,showinfo,scale=w='min(640,iw)':h=-2`,
+          `${filmstripFilter(`${frameRateNumerator}/1000000`)},showinfo,scale=w='min(640,iw)':h=-2`,
           '-frames:v',
           String(sampleCount),
           '-q:v',

@@ -4,7 +4,22 @@ import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
+import { filmstripFilter } from '../src/stepMedia.js';
 import { measureVisualProgress, writeVisualProgress } from '../src/visualMetrics.js';
+
+it('samples the last video frame at or before every filmstrip timestamp', async () => {
+  // Encode the source frame index as luma, then read one pixel from each sample.
+  for (const rate of [1, '2000000/1000000']) {
+    const { stdout } = await promisify(execFile)('ffmpeg', [
+      '-loglevel', 'error', '-f', 'lavfi', '-i',
+      "nullsrc=size=16x16:rate=25:duration=3,geq=lum='16+N':cb=128:cr=128",
+      '-vf', `${filmstripFilter(rate)},extractplanes=y,crop=1:1:0:0`,
+      '-f', 'rawvideo', '-',
+    ], { encoding: 'buffer', timeout: 5000 });
+    const indices = Array.from(stdout, value => value - 16);
+    expect(indices).toEqual(rate === 1 ? [0, 25, 50] : [0, 12, 25, 37, 50, 62]);
+  }
+});
 
 const rgb = (value: number) => new Uint8Array(32 * 32 * 3).fill(value);
 const series = (values: number[], times = values.map((_, index) => index * 100)) => values.map((value, index) => ({ms: times[index], rgb: rgb(value)}));

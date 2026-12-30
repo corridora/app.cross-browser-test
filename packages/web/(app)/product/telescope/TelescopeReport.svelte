@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mediaRuler } from './report/media-waterfall.ts';
 import {telescopeInsightSelection} from "../../../src/lib/host/telescope-summary.ts";
 import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics.ts";
   import { untrack } from 'svelte';
@@ -22,7 +23,7 @@ import { emulatedDeviceLabel } from "../../../src/lib/host/telescope-diagnostics
   import ReportBottlenecks from './report/ReportBottlenecks.svelte';
   import ReportConsole from './report/ReportConsole.svelte';
   import ReportConfiguration from './report/ReportConfiguration.svelte';
-  import { artifactUrl, captureFor, captureOriginEpoch, captureHasAlignedMedia, captureMediaMilestones, captureNativeEndMs, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
+  import { artifactUrl, captureFor, captureMediaHar, captureOriginEpoch, captureHasAlignedMedia, captureMediaMilestones, captureNativeEndMs, loadReportArtifacts, safePageUrl, safeArtifactUrl } from './report/data.ts';
   import { sampleReportArtifacts } from './report/fixtures.ts';
   import type { ReportArtifacts } from './report/types.ts';
   import { bytes, dateTime, downloadFile, milliseconds, reportTabs, statusTone } from './model.ts';
@@ -271,17 +272,19 @@ function showNativeTime(epochMs:number){
                 <Panel title="Network waterfall" subtitle="Inspect each request, connection phase, page milestone, timing, and header.">
                   {#snippet actions()}<ButtonGroup label="Waterfall downloads" compact>{#if capture.downloads.har}<a href={capture.downloads.har} download="pageload.har">Download HAR</a>{:else if capture.har}<button type="button" onclick={() => downloadFile(`${result.id}.har`,JSON.stringify(capture.har,null,2))}>Download HAR</button>{/if}</ButtonGroup>{/snippet}
                   {#if activeTab === 'waterfall'}
-                    <HarMediaWaterfall cursorMs={requestedMediaTime ?? undefined} expanded={requestedMediaTime !== null} milestones={captureMediaMilestones(capture)} har={capture.har} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
-                    frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename, completeness: frame.completeness }))}
-                    telemetry={capture.telemetry} originEpochMs={captureOriginEpoch(capture)}
-                    mediaAligned={captureHasAlignedMedia(capture)}
-                    videoSrc={capture.importedMedia ? null : capture.video} durationMs={captureNativeEndMs(capture)} captureKey={`${result.id}:${capture.artifactBase}`}
-                    mediaNote={[
-                      capture.visualProgress ? `RGB difference v1 · final recorded image · ${capture.visualProgress.status}. ${capture.visualProgress.reason ?? ''}` : '',
-                      capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',
-                      capture.step?.media?.status === 'unavailable' ? capture.step.media.reason || 'Aligned media is unavailable for this step.' : '',
-                      capture.step?.media?.alignment ? `Frame times are relative to this step. Alignment uncertainty: ±${Math.ceil(capture.step.media.alignment.uncertaintyMs)} ms.` : '',
-                    ].filter(Boolean).join(' ')}/>
+                    <div class="media-timeline" use:mediaRuler={[captureHasAlignedMedia(capture)]}>
+                      <HarMediaWaterfall cursorMs={requestedMediaTime ?? undefined} expanded={requestedMediaTime !== null} milestones={captureMediaMilestones(capture)} har={captureMediaHar(capture)} label={`Request waterfall for ${capture.step?.name ?? result.name}`}
+                      frames={capture.frames.map(frame => ({ ms: frame.ms, src: frame.src || frame.filename, completeness: frame.completeness }))}
+                      telemetry={capture.telemetry} originEpochMs={captureOriginEpoch(capture)}
+                      mediaAligned={captureHasAlignedMedia(capture)}
+                      videoSrc={capture.importedMedia ? null : capture.video} durationMs={captureNativeEndMs(capture)} captureKey={`${result.id}:${capture.artifactBase}`}
+                      mediaNote={[
+                        capture.visualProgress ? `RGB difference v1 · final recorded image · ${capture.visualProgress.status}. ${capture.visualProgress.reason ?? ''}` : '',
+                        capture.sample ? 'Illustrative sample frames; these are not a recording of a live run.' : '',
+                        capture.step?.media?.status === 'unavailable' ? capture.step.media.reason || 'Aligned media is unavailable for this step.' : '',
+                        capture.step?.media?.alignment ? `Frame times are relative to this step. Alignment uncertainty: ±${Math.ceil(capture.step.media.alignment.uncertaintyMs)} ms.` : '',
+                      ].filter(Boolean).join(' ')}/>
+                    </div>
                   {/if}
                 </Panel>
               {:else if tab.id === 'filmstrip'}<ReportMedia {capture}/>

@@ -1013,6 +1013,8 @@ export interface HarEntry {
  * HAR page timings
  */
 export interface HarPageTimings {
+  onContentLoad?: number;
+  onLoad?: number;
   _TTFB?: number;
   _LCP?: number;
 }
@@ -1023,6 +1025,8 @@ export interface HarPageTimings {
 export interface HarPage {
   id?: string;
   startedDateTime?: string;
+  /** Navigation epoch of a successfully calibrated single-page recording. */
+  _mediaStartEpochMs?: number;
   title?: string;
   pageTimings: HarPageTimings;
 }
