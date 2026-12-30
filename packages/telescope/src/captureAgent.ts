@@ -46,6 +46,7 @@ export function captureAgentOptions(input: CaptureAgentInput): LaunchOptions {
   const run = input.run;
   requireInput(
     run &&
+      typeof run.id === 'string' &&
       uuid.test(run.id) &&
       run.optionsVersion === TELESCOPE_OPTIONS_VERSION,
   );
@@ -99,19 +100,17 @@ export function captureAgentOptions(input: CaptureAgentInput): LaunchOptions {
       input.maxCaptureBytes > 0 &&
       input.maxCaptureBytes <= 536870912,
   );
-  const url = new URL(input.handoff.uploadUrl);
+  const { uploadUrl, token, fd } = input.handoff;
+  const url = new URL(uploadUrl);
+  // URL parsing alone normalizes alternate IPv4 spellings and dot segments.
   requireInput(
     url.protocol === 'http:' &&
       url.hostname === '127.0.0.1' &&
-      !!url.port &&
-      url.pathname === '/' &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash,
+      Number(url.port) > 0 &&
+      (uploadUrl === url.origin || uploadUrl === `${url.origin}/`),
   );
   requireInput(
-    input.handoff.fd === 3 && /^[A-Za-z0-9_-]{43}$/.test(input.handoff.token),
+    fd === 3 && typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token),
   );
   const raw = run.captureOptions ?? {};
   requireInput(

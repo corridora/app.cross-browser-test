@@ -42,17 +42,45 @@ describe('capture-only probe entry', () => {
       resultsDir: '/work/captures',
       managedContext: { testId: request.run.id, run: 1 },
     });
+    // The supervisor supplies an origin without a trailing slash.
+    expect(() =>
+      captureAgentOptions({
+        ...request,
+        handoff: { ...request.handoff, uploadUrl: 'http://127.0.0.1:43219' },
+      }),
+    ).not.toThrow();
     for (const url of [
       'https://example.com/',
       'http://localhost:43219/',
+      'http://127.1:43219/',
+      'http://2130706433:43219/',
+      'http://127.0.0.1/',
+      'http://127.0.0.1:0/',
+      'http://127.0.0.1:043219/',
+      'http://127.0.0.1:43219/other/..',
       'http://127.0.0.1:43219/other',
       'http://127.0.0.1:43219/?redirect=1',
+      'http://127.0.0.1:43219/#',
       'http://user@127.0.0.1:43219/',
     ])
       expect(() =>
         captureAgentOptions({
           ...request,
           handoff: { ...request.handoff, uploadUrl: url },
+        }),
+      ).toThrow();
+    for (const invalid of [
+      { fd: 4 },
+      { token: 'short' },
+      { token: ['a'.repeat(43)] },
+    ])
+      expect(() =>
+        captureAgentOptions({
+          ...request,
+          handoff: {
+            ...request.handoff,
+            ...invalid,
+          } as CaptureAgentInput['handoff'],
         }),
       ).toThrow();
     for (const key of [
