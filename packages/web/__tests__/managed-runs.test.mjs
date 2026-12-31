@@ -176,6 +176,22 @@ test("registered submissions use the fixed central route and its server-owned se
   assert.deepEqual(await response.json(), { run: { ...run, cancelRequested: false } });
 });
 
+test("managed submissions forward W3C trace context only on explicit opt-in", async () => {
+  for (const traceContext of [undefined, false, true]) {
+    const response = await relayManagedRun(
+      submit({ ...draft, traceContext }),
+      "runs",
+      managed,
+      signedSession,
+      async (_url, options) => {
+        assert.equal(JSON.parse(options.body).traceContext, traceContext || undefined);
+        return Response.json({ run });
+      },
+    );
+    assert.equal(response.status, 200);
+  }
+});
+
 test("managed submissions forward only boolean public-result preferences", async () => {
   for (const publicResult of [true, false]) {
     const response = await relayManagedRun(

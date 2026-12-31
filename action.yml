@@ -40,6 +40,9 @@ inputs:
   include-playwright-report:
     description: Capture an optional native Playwright trace, off by default.
     default: "false"
+  trace-context:
+    description: Send W3C traceparent and tracestate headers to the tested origin in Chromium-based browsers.
+    default: "false"
   browser-timings:
     description: Capture supported passive native browser timing observations, off by default.
     default: "false"
@@ -104,6 +107,7 @@ runs:
         CBT_TEST_TIMEOUT: ${{ inputs.test-timeout }}
         CBT_FRAME_RATE: ${{ inputs.frame-rate }}
         CBT_INCLUDE_PLAYWRIGHT_REPORT: ${{ inputs.include-playwright-report }}
+        CBT_TRACE_CONTEXT: ${{ inputs.trace-context }}
         CBT_BROWSER_TIMINGS: ${{ inputs.browser-timings }}
         CBT_SECURITY_CHECKS: ${{ inputs.security-checks }}
       run: node "$CBT_ACTION_PATH/scripts/github-action/main.mjs" capture

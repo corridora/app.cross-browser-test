@@ -211,6 +211,8 @@ export interface LaunchOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
@@ -255,6 +257,7 @@ export interface DefaultOptions {
   captureRequestBodies: boolean;
   captureResponseBodies: boolean;
   includePlaywrightReport: boolean;
+  traceContext: boolean;
   browserTelemetry: boolean;
   visualMetrics: boolean;
   browserTimings: BrowserTimingOptions | false;
@@ -339,6 +342,8 @@ export interface ArtifactDescriptor {
 export interface ResultManifest {
   schemaVersion: 1;
   testId: string;
+  /** W3C application trace generated for this browser capture, when propagated. */
+  traceId?: string;
   status: RunStatus;
   startedAt: string;
   finishedAt?: string;
@@ -1013,6 +1018,8 @@ export interface HarEntry {
  * HAR page timings
  */
 export interface HarPageTimings {
+  onContentLoad?: number;
+  onLoad?: number;
   _TTFB?: number;
   _LCP?: number;
 }
@@ -1023,6 +1030,8 @@ export interface HarPageTimings {
 export interface HarPage {
   id?: string;
   startedDateTime?: string;
+  /** Navigation epoch of a successfully calibrated single-page recording. */
+  _mediaStartEpochMs?: number;
   title?: string;
   pageTimings: HarPageTimings;
 }
@@ -1259,6 +1268,8 @@ export interface CLIOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
@@ -1455,6 +1466,8 @@ export interface TelescopeCaptureOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  /** Send W3C Trace Context to the tested origin in Chromium-based browsers. */
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;

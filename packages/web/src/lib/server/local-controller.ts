@@ -2,6 +2,7 @@ import { managedRunConfiguration, managedRunLocation } from "./managed-runs.ts";
 import { fetchLocalController, type ControllerOperation } from "./telemetry.ts";
 import { localBrowserInventory, type BrowserEnvironment } from "./browser-inventory.ts";
 import {
+  parseTelescopeCaptureOptions,
   TELESCOPE_OPTIONS_VERSION,
   type TelescopeDeviceProfile,
 } from "../shared/telescope-capture-options.ts";
@@ -42,6 +43,7 @@ const JOB_OPTIONS = new Set([
   "captureRequestBodies",
   "captureResponseBodies",
   "includePlaywrightReport",
+  "traceContext",
   "cookies",
   "loginRequest",
   "auth",
@@ -57,7 +59,7 @@ const JOB_OPTIONS = new Set([
   "userAgent",
   "agentExtra",
 ]);
-const RUN_LOCATION_OPTIONS = new Set(["url", "browser", "timeout"]);
+const RUN_LOCATION_OPTIONS = new Set(["url", "browser", "timeout", "traceContext"]);
 const DEFAULT_CENTRAL_URL = new URL("https://app.corridora.ai/cbt/results");
 
 function failure(status: number, message: string): Response {
@@ -314,6 +316,17 @@ async function jobBody(
   const allowedOptions = runLocation ? RUN_LOCATION_OPTIONS : JOB_OPTIONS;
   if (Object.keys(options).some((key) => !allowedOptions.has(key)))
     return failure(400, "Output, upload, and execution settings are managed by this server.");
+  if (options.traceContext !== undefined) {
+    try {
+      const parsed = parseTelescopeCaptureOptions(
+        { traceContext: options.traceContext },
+        typeof options.browser === "string" ? options.browser : undefined,
+      );
+      if (!parsed.traceContext) delete options.traceContext;
+    } catch {
+      return failure(400, "Choose a valid W3C Trace Context setting for this browser.");
+    }
+  }
   if (runLocation) {
     const { browsers } = localBrowserInventory(environment);
     if (!browsers.length)

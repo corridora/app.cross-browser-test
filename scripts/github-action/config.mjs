@@ -63,11 +63,18 @@ export function settings(env = process.env) {
     url.password
   )
     throw new Error("Use an HTTP(S) test URL without credentials.");
+  const selected = browsers(env.CBT_BROWSERS);
+  const traceContext = boolean(env.CBT_TRACE_CONTEXT, false, "trace-context");
+  if (
+    traceContext &&
+    selected.some((browser) => browser === "firefox" || browser === "safari")
+  )
+    throw new Error("W3C Trace Context requires a Chromium-based browser.");
   return {
     workspace,
     directory,
     url: url.href,
-    browsers: browsers(env.CBT_BROWSERS),
+    browsers: selected,
     install: env.CBT_INSTALL_COMMAND ?? "npm ci",
     build: env.CBT_BUILD_COMMAND ?? "npm run build --if-present",
     start: env.CBT_START_COMMAND ?? "npm start",
@@ -82,6 +89,7 @@ export function settings(env = process.env) {
       "test-timeout",
     ),
     frameRate: integer(env.CBT_FRAME_RATE, 1, 1, 10, "frame-rate"),
+    traceContext,
     browserTimings: boolean(env.CBT_BROWSER_TIMINGS, false, "browser-timings"),
     securityChecks: boolean(env.CBT_SECURITY_CHECKS, false, "security-checks"),
     includePlaywrightReport: boolean(

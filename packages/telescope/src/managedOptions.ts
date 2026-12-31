@@ -7,7 +7,7 @@ import type {
   TelescopeVariableContext,
 } from './types.js';
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 10;
+export const TELESCOPE_OPTIONS_VERSION = 11;
 export const TELESCOPE_CONNECTIONS = [
   'cable',
   'dsl',
@@ -28,6 +28,7 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   'captureRequestBodies',
   'captureResponseBodies',
   'includePlaywrightReport',
+  'traceContext',
   'browserTelemetry',
   'visualMetrics',
   'browserTimings',
@@ -459,6 +460,7 @@ export function parseTelescopeCaptureOptions(
       key === 'captureRequestBodies' ||
       key === 'captureResponseBodies' ||
       key === 'includePlaywrightReport' ||
+      key === 'traceContext' ||
       key === 'browserTelemetry' ||
       key === 'visualMetrics'
     ) {
@@ -621,6 +623,8 @@ export function parseTelescopeCaptureOptions(
     }
   }
   if (browser) {
+    if (result.traceContext && !CHROMIUM.has(browser))
+      fail('W3C Trace Context requires a Chromium-based browser.');
     if (
       (result.flags?.length || result.connectionType) &&
       !CHROMIUM.has(browser)

@@ -6,6 +6,31 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 
+async function checkFramePosition(page, ms) {
+  const geometry = await page.locator('.har-waterfall').evaluate(root => {
+    const rect = selector => root.querySelector(selector).getBoundingClientRect();
+    const ruler = rect('.wf-ruler');
+    const entries = root.querySelector('waterfall-chart').har.log.entries;
+    const origin = Date.parse(entries[0].startedDateTime);
+    const duration = Math.max(...entries.map(entry => Date.parse(entry.startedDateTime) - origin + entry.time));
+    return {
+      cursor: rect('.har-media-cursor').left,
+      start: ruler.left, width: ruler.width, duration,
+      tracks: ['.wf-bar-wrap', '.wf-grid-overlay', '.wf-events-overlay'].map(selector => {
+        const { left, width } = rect(selector);
+        return { left, width };
+      }),
+    };
+  });
+  // In this fixture the first request and the recorded frames share time zero.
+  const expected = geometry.start + ms / geometry.duration * geometry.width;
+  assert.ok(geometry.width > 0 && Math.abs(geometry.cursor - expected) < 1,
+    `At ${ms} ms, expected the marker at ${expected}px, got ${geometry.cursor}px`);
+  for (const track of geometry.tracks) {
+    assert.ok(Math.abs(track.left - geometry.start) < 1 && Math.abs(track.width - geometry.width) < 1);
+  }
+}
+
 test('saved report waterfall composes collapsible media for page, journey and missing captures', { timeout: 90_000 }, async t => {
   const api = createServer((_req, res) => { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":"unauthorized"}'); });
   api.listen(0, '127.0.0.1'); await once(api, 'listening');
@@ -42,6 +67,7 @@ test('saved report waterfall composes collapsible media for page, journey and mi
   await page.getByRole('button', { name: 'Seek to captured frame at 1.500 s' }).click();
   await page.waitForFunction(() => document.querySelector('.har-media-cursor')?.dataset.timeMs === '1500');
   await page.locator('.har-media-cursor').waitFor({ state: 'visible' });
+  await checkFramePosition(page, 1500);
   await page.getByRole('button', { name: 'Play filmstrip' }).click();
   await page.waitForFunction(() => Number(document.querySelector('input[aria-label="Media time"]').value) > 1600);
   await page.getByRole('button', { name: 'Collapse Video and filmstrip' }).click();
@@ -61,6 +87,12 @@ test('saved report waterfall composes collapsible media for page, journey and mi
   assert.equal(await page.getByRole('slider', { name: 'Media time' }).inputValue(), '500');
 
   await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await checkFramePosition(page, 500);
+  await page.locator('.wf-toggle-cols').click();
+  await page.locator('.wf-list-wrap.cols-expanded').waitFor();
+  await page.locator('.wf-list-wrap').evaluate(list => { list.scrollLeft = list.scrollWidth; });
+  await checkFramePosition(page, 500);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.goto(`${origin}/preview/cbt/result?example=missing&tab=waterfall`);
   await page.getByRole('button', { name: 'Expand Video and filmstrip' }).click();

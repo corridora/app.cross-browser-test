@@ -14,15 +14,15 @@
   import TelescopeCpuOptions from './TelescopeCpuOptions.svelte';
   import { TELESCOPE_MAX_RUN_COUNT, TELESCOPE_MAX_VIEWPORT_DIMENSION, TELESCOPE_MAX_CPU_THROTTLE } from '../shared/telescope-run-options.ts';
   import { TELESCOPE_CONNECTIONS, type TelescopeDeviceProfile } from './telescope-capture-options.ts';
-  import { addTelescopeChromeFlag, removeTelescopeChromeFlag, telescopeChromeFlagOptions, telescopeChromeFlags, type TelescopeCaptureDraft } from './telescope-capture-controls.ts';
+  import { addTelescopeChromeFlag, removeTelescopeChromeFlag, telescopeChromeFlagOptions, telescopeChromeFlags, traceContextHint, type TelescopeCaptureDraft } from './telescope-capture-controls.ts';
   let { draft = $bindable(), section, disabled = false, devices = [], illustrative = false,
     runCount = $bindable<number | undefined>(), timeout = $bindable<number | undefined>(),
     width = $bindable<number | undefined>(), height = $bindable<number | undefined>(),
-    cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true, frameRateMax = 10, nativeObservationsAvailable = true }: {
+    cpuThrottle = $bindable<number | undefined>(), cpuEmulationAvailable = true, frameRateMax = 10, nativeObservationsAvailable = true, traceContextAvailable = true }: {
     draft: TelescopeCaptureDraft; section: 'general' | 'throttling' | 'requests' | 'authentication' | 'browser' | 'scripting';
     disabled?: boolean; devices?: TelescopeDeviceProfile[]; illustrative?: boolean;
     runCount?: number; timeout?: number; width?: number; height?: number;
-    cpuThrottle?: number; cpuEmulationAvailable?: boolean; frameRateMax?: number; nativeObservationsAvailable?: boolean;
+    cpuThrottle?: number; cpuEmulationAvailable?: boolean; frameRateMax?: number; nativeObservationsAvailable?: boolean; traceContextAvailable?: boolean;
   } = $props();
   const uid = $props.id();
   let excludedHeader = $state('');
@@ -59,6 +59,8 @@
           <CheckboxField hintDisplay="tooltip" label="Runtime charts" bind:checked={draft.browserTelemetry} {disabled} hint="Capture supported page CPU, bandwidth, main-thread and long-task samples. Scope and unavailable collectors are recorded."/>
           <CheckboxField hintDisplay="tooltip" label="Native browser timings" bind:checked={draft.nativeTimings} disabled={disabled || !nativeObservationsAvailable} hint="Off by default. Capture supported main-document interaction, element, animation-frame, SPA and lifecycle observations. Lab summaries retain coverage limits."/>
           <CheckboxField hintDisplay="tooltip" label="Browser security checks" bind:checked={draft.securityChecks} disabled={disabled || !nativeObservationsAvailable} hint="Off by default. Review observed response policies, accepted cookie attributes, mixed content and CSP violations. Findings are private and do not prove exploitability."/>
+          <CheckboxField hintDisplay="tooltip" label="W3C Trace Context" bind:checked={draft.traceContext}
+            disabled={disabled || !traceContextAvailable} hint={traceContextHint}/>
           <CheckboxField hintDisplay="tooltip" label="Include Playwright report" bind:checked={draft.includePlaywrightReport} {disabled}
             hint="Off by default. Capture the default Playwright report"/>
           <CheckboxField hintDisplay="tooltip" label="Enable debug logging" bind:checked={draft.debug} {disabled} hint="Configuration credentials are excluded from debug logs."/>

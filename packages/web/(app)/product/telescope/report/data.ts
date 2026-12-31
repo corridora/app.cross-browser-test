@@ -222,12 +222,99 @@ export async function loadReportArtifacts(result: TelescopeResult, requestedStep
   return projectTelescopeArtifacts(root, isSystemAdmin);
 }
 
+type MediaEntry = Har['log']['entries'][number] & { pageref?: string; _stepStartOffsetMs?: number };
+
+/**
+ * Older single-page recordings trim calibration before frame zero, while
+ * Playwright times the HAR page from creation. Recover the omitted interval
+ * only when both recorded lifecycle events independently agree to within
+ * the rounding of performance.timing (whole ms) and Navigation Timing.
+ */
+function navigationMediaEpoch(capture: ReportCapture): number | null {
+  const first = capture.har?.log.entries[0] as MediaEntry | undefined;
+  const nav = capture.metrics?.navigationTiming;
+  if (
+    !first?.pageref || !nav || capture.step || capture.sample || capture.importedMedia ||
+    capture.visualProgress?.origin !== 'navigation' || Number.isFinite(first._stepStartOffsetMs)
+  ) return null;
+  const page = capture.har?.log.pages?.find(item => item.id === first.pageref);
+  if (!page) return null;
+  const pageStart = Date.parse(page.startedDateTime);
+  if (!Number.isFinite(pageStart)) return null;
+  if ('_mediaStartEpochMs' in page) return page._mediaStartEpochMs === pageStart ? pageStart : null;
+  const dcl = page.pageTimings?.onContentLoad;
+  const load = page.pageTimings?.onLoad;
+  if (dcl === undefined || load === undefined ||
+      ![dcl, load, nav.domContentLoadedEventStart, nav.loadEventStart].every(
+        ms => Number.isFinite(ms) && ms > 0,
+      )) return null;
+  const beforeDcl = dcl - nav.domContentLoadedEventStart;
+  const beforeLoad = load - nav.loadEventStart;
+  if (Math.abs(beforeDcl - beforeLoad) > 2) return null;
+  const shift = Math.round((beforeDcl + beforeLoad) / 2);
+  // Four 350 ms color holds precede navigation in legacy recordings. Short
+  // delays can be genuine time from starting the clip to starting navigation.
+  const epoch = shift >= 4 * 350 - 2 ? pageStart + shift : pageStart;
+  const request = Date.parse(first.startedDateTime);
+  return Number.isFinite(request) && epoch <= request + 2 ? epoch : null;
+}
+
+function stepStartEpoch(capture: ReportCapture): number | null {
+  const start = Date.parse(capture.scenario?.startedAt ?? '');
+  const offset = capture.step?.startOffsetMs;
+  return Number.isFinite(start) && typeof offset === 'number' && Number.isFinite(offset) && offset >= 0
+    ? start + offset : null;
+}
+
+/** Only the synchronized view uses the trimmed clock. Keep downloaded HAR evidence intact. */
+export function captureMediaHar(capture: ReportCapture): Har | null {
+  const { har, step } = capture;
+  const first = har?.log.entries[0] as MediaEntry | undefined;
+  if (!har || !first || capture.sample || capture.importedMedia) return har;
+  if (step && !step.media?.alignment) return har;
+  const page = har.log.pages?.find(item => item.id === first.pageref);
+  const origin = step ? stepStartEpoch(capture) : navigationMediaEpoch(capture);
+  if (origin === null) return har;
+
+  // Public HAR projections omit the agent's per-request offset. Step clips
+  // are already trimmed, so never add the full-session videoStartMs again.
+  const request = Date.parse(first.startedDateTime);
+  const measured = first._stepStartOffsetMs;
+  const offset = typeof measured === 'number' && Number.isFinite(measured)
+    ? measured : request - origin;
+  if (!Number.isFinite(offset)) return har;
+  const entries = step && offset !== measured
+    ? [{ ...first, _stepStartOffsetMs: offset }, ...har.log.entries.slice(1)]
+    : har.log.entries;
+
+  let pages = har.log.pages;
+  if (page && pages && step?.kind !== 'interaction') {
+    // The chart draws events relative to request one. A reused session page
+    // may describe another step, so prefer the selected navigation's jumps.
+    const pageTimings = { ...page.pageTimings };
+    if (!step) {
+      const lead = request - Date.parse(page.startedDateTime);
+      for (const key of ['onContentLoad', 'onLoad'] as const) {
+        const time = pageTimings[key];
+        if (time !== undefined && time >= 0) pageTimings[key] = time - lead;
+      }
+      if (pageTimings._lcp !== undefined && pageTimings._lcp >= 0) pageTimings._lcp -= offset;
+    }
+    for (const { label, ms } of captureMediaMilestones(capture)) {
+      if (label === 'DOMContentLoaded') pageTimings.onContentLoad = ms - offset;
+      if (label === 'Load') pageTimings.onLoad = ms - offset;
+      if (label === 'LCP') pageTimings._lcp = ms - offset;
+    }
+    const startedDateTime = step ? page.startedDateTime : new Date(origin).toISOString();
+    pages = pages.map(item => item === page ? { ...page, startedDateTime, pageTimings } : item);
+  }
+  return { ...har, log: { ...har.log, entries, pages } };
+}
+
 /** Wall-clock origin for mapping session diagnostics to a selected navigation or interaction. */
 export function captureOriginEpoch(capture: ReportCapture): number | null {
-  if (capture.scenario && capture.step && typeof capture.step.startOffsetMs === 'number') {
-    const start = Date.parse(capture.scenario.startedAt);
-    if (Number.isFinite(start)) return start + capture.step.startOffsetMs;
-  }
+  const aligned = stepStartEpoch(capture) ?? navigationMediaEpoch(capture);
+  if (aligned !== null) return aligned;
   const first = capture.har?.log.entries[0] as { pageref?: string } | undefined;
   const page = capture.har?.log.pages?.find(page => page.id === first?.pageref) ?? capture.har?.log.pages?.[0];
   const epoch = Date.parse(page?.startedDateTime ?? '');

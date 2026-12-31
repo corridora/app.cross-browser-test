@@ -110,6 +110,7 @@ export async function captureApplication(config, reportDirectory, launchTest) {
         timeout: config.timeout,
         frameRate: config.frameRate,
         includePlaywrightReport: config.includePlaywrightReport,
+        traceContext: config.traceContext,
         browserTimings: config.browserTimings ? {} : false,
         securityChecks: config.securityChecks,
         signal: abort.signal,

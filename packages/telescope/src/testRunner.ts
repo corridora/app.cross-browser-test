@@ -1,9 +1,10 @@
 import { renderObservationReport } from './observationReport.js';
 import { BrowserTimingCollector } from './browserTimings.js';
+import type { BrowserTrace } from './browserTrace.js';
 import { BrowserSecurityCollector } from './browserSecurity.js';
 import { BrowserTelemetryCollector } from './browserTelemetry.js';
 import { writeVisualProgress, alignNavigationRecording } from './visualMetrics.js';
-import { calibrateStepMedia, type StepMediaCalibration } from './stepMedia.js';
+import { calibrateStepMedia, filmstripFilter, type StepMediaCalibration } from './stepMedia.js';
 import { retainPlaywrightTrace } from './playwrightTrace.js';
 import { submitLoginRequest } from './loginRequest.js';
 import playwright from 'playwright';
@@ -132,8 +133,16 @@ class TestRunner {
   private browserTimings?: BrowserTimingCollector;
   private securityChecks?: BrowserSecurityCollector;
   private observationOutcome: 'completed'|'failed'|'cancelled' = 'completed';
-  private navigationMedia?: { calibration: StepMediaCalibration; offsetMs: number; startedMs: number; durationMs?: number };
+  private navigationMedia?: {
+    calibration: StepMediaCalibration;
+    offsetMs: number;
+    startedMs: number;
+    startedEpochMs: number;
+    durationMs?: number;
+  };
   private privacyFailure?: Error;
+  browserTrace?: BrowserTrace;
+  private recordedTraceId?: string;
   private browserProxy?: AgentBrowserProxy;
   private throttlingStarted = false;
   private releaseExecutionLease?: () => Promise<void>;
@@ -539,6 +548,12 @@ class TestRunner {
         await route.abort('blockedbyclient');
         return;
       }
+      // Reapplying CDP's headers through Playwright forwards them across
+      // redirects. Leave the per-hop overrides on the original request.
+      if (this.browserTrace && request.headers()[TELESCOPE_ID_HEADER]) {
+        await route.fallback();
+        return;
+      }
       const id = crypto.randomUUID();
       const original = await request.headersArray();
       const headers: Record<string, string> = {};
@@ -654,7 +669,12 @@ class TestRunner {
       const calibration = await calibrateStepMedia(this.page, started, this.options.signal);
       if (calibration.cleanupFailed) throw new Error('Visual calibration cleanup failed before navigation.');
       const now = performance.now();
-      this.navigationMedia = { calibration, offsetMs: now - started, startedMs: now };
+      this.navigationMedia = {
+        calibration,
+        offsetMs: now - started,
+        startedMs: now,
+        startedEpochMs: Date.now(),
+      };
     }
 
     try {
@@ -817,6 +837,7 @@ class TestRunner {
         this.options,
       );
       this.writeJSON('pageload.har', har);
+      this.recordedTraceId = this.browserTrace?.recordedId(har as HarData);
     } catch {
       this.privacyFailure = new Error(
         'Capture privacy filtering failed; no HAR was retained',
@@ -1085,7 +1106,7 @@ class TestRunner {
             '-i',
             this.videoRecordingFile,
             '-vf',
-            `fps=${frameRate}`,
+            filmstripFilter(frameRate),
             path.join(this.paths.filmstrip, 'frame_%08d.jpg'),
           ],
           { timeout: 30000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 },
@@ -1199,6 +1220,7 @@ class TestRunner {
     const manifest: ResultManifest = {
       schemaVersion: 1,
       testId: this.TESTID,
+      ...(this.recordedTraceId ? { traceId: this.recordedTraceId } : {}),
       status,
       startedAt: this.startedAt,
       ...(status !== 'running' ? { finishedAt: new Date().toISOString() } : {}),
@@ -1281,11 +1303,22 @@ class TestRunner {
     await this.closeContext();
     if (this.privacyFailure) throw this.privacyFailure;
     await this.stopThrottling();
+    // Only a successfully trimmed recording has the same zero as goto.
+    const media = this.navigationMedia;
+    const alignment = media && this.videoRecordingFile
+      ? await alignNavigationRecording(
+          this.videoRecordingFile,
+          this.paths.temporaryContext,
+          media.calibration,
+          media.offsetMs,
+          media.durationMs ?? performance.now() - media.startedMs,
+        )
+      : null;
     if (
       !this.isScripted &&
       existsSync(path.join(this.paths.results, 'pageload.har'))
     )
-      this.fillOutHar();
+      this.fillOutHar(alignment === null ? undefined : media?.startedEpochMs);
 
     // Get the directory of the current file for resolving relative paths
     // When running from source (Jest/ts-node): lib/testRunner.ts -> lib/ -> project root is ../
@@ -1309,11 +1342,6 @@ class TestRunner {
       }
     }
 
-    // Establish the real media origin before extracting timed frames.
-    let alignment: number | null = null;
-    if (this.navigationMedia && this.videoRecordingFile) alignment = await alignNavigationRecording(
-      this.videoRecordingFile, this.paths.temporaryContext, this.navigationMedia.calibration,
-      this.navigationMedia.offsetMs, this.navigationMedia.durationMs ?? performance.now() - this.navigationMedia.startedMs);
     // A persistent context can record additional blank/pop-up pages. Give the measured
     // page a stable name so reports never choose an unrelated recording by directory order.
     if (!this.isScripted && this.videoRecordingFile && existsSync(this.videoRecordingFile)) {
@@ -1552,16 +1580,36 @@ class TestRunner {
     return harEntries;
   }
 
-  fillOutHar(): void {
+  /** Add measured metrics and align the recorded page with its trimmed filmstrip. */
+  fillOutHar(mediaStartEpochMs?: number): void {
     const start = performance.now();
     //grab our har file
     const harData: HarData = JSON.parse(
       readFileSync(this.paths['results'] + '/pageload.har', 'utf8'),
     );
 
-    //first, TTFB
+    // Playwright starts the page clock before calibration. Rebase only the
+    // measured page and its relative events, preserving absolute request times.
+    const pageId = mediaStartEpochMs === undefined
+      ? undefined
+      : harData.log.entries.find(entry => entry.pageref)?.pageref;
+    const firstPage = pageId
+      ? harData.log.pages?.find(page => page.id === pageId)
+      : harData.log.pages?.[0];
+    if (mediaStartEpochMs !== undefined && pageId && firstPage?.startedDateTime) {
+      const offset = mediaStartEpochMs - Date.parse(firstPage.startedDateTime);
+      if (Number.isFinite(offset)) {
+        firstPage.startedDateTime = new Date(mediaStartEpochMs).toISOString();
+        firstPage._mediaStartEpochMs = mediaStartEpochMs;
+        for (const key of ['onContentLoad', 'onLoad'] as const) {
+          const time = firstPage.pageTimings[key];
+          if (time !== undefined && time >= 0)
+            firstPage.pageTimings[key] = time >= offset ? time - offset : -1;
+        }
+      }
+    }
+
     const navTiming = this.metrics?.navigationTiming;
-    const firstPage = harData.log.pages?.[0];
     if (navTiming && firstPage && Number.isFinite(navTiming.responseStart)) {
       const TTFB = navTiming.responseStart - (navTiming.navigationStart ?? 0);
       firstPage.pageTimings._TTFB = TTFB;

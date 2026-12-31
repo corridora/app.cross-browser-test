@@ -3,6 +3,9 @@
   import { goto } from '$app/navigation';
   import { base } from '$app/paths';
   import { page } from '$app/state';
+  import CheckboxField from '@corridora/design-system/components/CheckboxField.svelte';
+  import { supportsTelescopeTraceContext } from '../../src/lib/host/telescope-capture-options.ts';
+  import { traceContextHint } from '../../src/lib/host/telescope-capture-controls.ts';
   import Panel from '@corridora/design-system/components/Panel.svelte';
   import TextField from '@corridora/design-system/components/TextField.svelte';
   import NumberField from '@corridora/design-system/components/NumberField.svelte';
@@ -29,6 +32,9 @@
   let name = $state('');
   let browser = $state<string>(page.data.localBrowser ?? '');
   let timeout = $state<number | undefined>(30);
+  let traceContext = $state(false);
+  const traceContextAvailable = $derived(supportsTelescopeTraceContext(browser));
+  $effect(() => { if (!traceContextAvailable) traceContext = false; });
   const loggedIn = $derived(Boolean(page.data.session));
   const runLocation = $derived(page.data.runLocation === true);
   const workspace = useTelescope();
@@ -92,7 +98,7 @@
     try {
       const created = await request<{ job: LocalJob }>('jobs', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name, requestId: crypto.randomUUID(), options: { url: target, browser, timeout: (timeout ?? 30) * 1000 } }),
+        body: JSON.stringify({ name, requestId: crypto.randomUUID(), options: { url: target, browser, timeout: (timeout ?? 30) * 1000, ...(traceContext ? { traceContext } : {}) } }),
       });
       await goto(telescopeLocationHref(`/cbt/runs/${encodeURIComponent(created.job.id)}`, base));
     } catch (failure) { error = (failure as Error).message; }
@@ -131,6 +137,8 @@
               <SelectField label="Browser" bind:value={browser} options={browsers} required disabled={busy || !browsers.length}/>
               <NumberField label="Timeout (seconds)" bind:value={timeout} min={1} max={600} required/>
             </div>
+            <CheckboxField hintDisplay="tooltip" label="W3C Trace Context" bind:checked={traceContext}
+              disabled={busy || !traceContextAvailable} hint={traceContextHint}/>
             <ButtonGroup label="Run local test" align="start"><button type="submit" data-tone="primary" disabled={busy || !browserAvailable}>{busy ? 'Queuing…' : 'Run test'}</button></ButtonGroup>
           </form>
         </Panel>

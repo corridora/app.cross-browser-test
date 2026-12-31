@@ -20,7 +20,7 @@ export interface BrowserTimingOptions {
 
 // Snapshot of the shared managed CBT contract; keep changes synchronized.
 /** Versioned managed settings. Keep the agent and design-system contract snapshots in sync. */
-export const TELESCOPE_OPTIONS_VERSION = 10;
+export const TELESCOPE_OPTIONS_VERSION = 11;
 export const TELESCOPE_CONNECTIONS = [
   "cable",
   "dsl",
@@ -76,6 +76,7 @@ export interface TelescopeCaptureOptions {
   captureResponseBodies?: boolean;
   /** Capture a Playwright Trace Viewer report; disabled by default. */
   includePlaywrightReport?: boolean;
+  traceContext?: boolean;
   browserTelemetry?: boolean;
   visualMetrics?: boolean;
   browserTimings?: BrowserTimingOptions | false;
@@ -106,6 +107,7 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
   "captureRequestBodies",
   "captureResponseBodies",
   "includePlaywrightReport",
+  "traceContext",
   "browserTelemetry",
   "visualMetrics",
   "browserTimings",
@@ -131,6 +133,9 @@ export const TELESCOPE_CAPTURE_OPTION_KEYS = [
 ] as const;
 export class TelescopeOptionsError extends Error {}
 const CHROMIUM = new Set(["chrome", "chrome-beta", "chromium", "canary", "edge"]);
+export function supportsTelescopeTraceContext(browser: string): boolean {
+  return CHROMIUM.has(browser);
+}
 const FLAGS = new Set([
   "disable-extensions",
   "disable-background-networking",
@@ -424,6 +429,7 @@ export function parseTelescopeCaptureOptions(
       key === "captureRequestBodies" ||
       key === "captureResponseBodies" ||
       key === "includePlaywrightReport" ||
+      key === "traceContext" ||
       key === "browserTelemetry" ||
       key === "visualMetrics"
     ) {
@@ -550,6 +556,8 @@ export function parseTelescopeCaptureOptions(
   if (browser) {
     if ((result.flags?.length || result.connectionType) && !CHROMIUM.has(browser))
       fail("Chromium flags and network profiles require a Chromium-based browser.");
+    if (result.traceContext && !CHROMIUM.has(browser))
+      fail("W3C Trace Context requires a Chromium-based browser.");
     if (result.firefoxPrefs && browser !== "firefox") fail("Firefox preferences require Firefox.");
   }
   if (result.disableJS && result.customMetrics?.length)

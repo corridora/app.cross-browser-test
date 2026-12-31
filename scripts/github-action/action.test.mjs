@@ -45,6 +45,15 @@ test("defaults select only Chrome and force installation of the current stable c
   assert.throws(() => settings({ CBT_START_SERVER: "yes" }));
   assert.throws(() => settings({ CBT_FRAME_RATE: "100" }));
   assert.equal(settings({}).includePlaywrightReport, false);
+  assert.equal(settings({}).traceContext, false);
+  assert.equal(settings({ CBT_TRACE_CONTEXT: "false" }).traceContext, false);
+  assert.throws(() => settings({ CBT_TRACE_CONTEXT: "yes" }), /trace-context/);
+  for (const selected of ["chrome,firefox", "webkit", "safari"]) {
+    assert.throws(
+      () => settings({ CBT_BROWSERS: selected, CBT_TRACE_CONTEXT: "true" }),
+      /Chromium-based browser/,
+    );
+  }
   assert.equal(settings({}).browserTimings, false);
   assert.equal(settings({}).securityChecks, false);
   assert.throws(() => settings({ CBT_SECURITY_CHECKS: "yes" }));
@@ -92,6 +101,7 @@ test(
     const config = settings({
       GITHUB_WORKSPACE: directory,
       CBT_BROWSERS: "chromium",
+      CBT_TRACE_CONTEXT: "true",
       CBT_BROWSER_TIMINGS: "true",
       CBT_SECURITY_CHECKS: "true",
       CBT_URL: `http://127.0.0.1:${port}`,
@@ -124,6 +134,22 @@ test(
     assert.ok(zip.getEntry("config.json"));
     assert.ok(zip.getEntry("result.json"));
     assert.ok(zip.getEntry("pageload.har"));
+    const { options } = JSON.parse(zip.readAsText("config.json"));
+    assert.equal(options.traceContext, true);
+    const { traceId } = JSON.parse(zip.readAsText("result.json"));
+    assert.match(traceId, /^[0-9a-f]{32}$/);
+    const { log } = JSON.parse(zip.readAsText("pageload.har"));
+    const { request } = log.entries.find(
+      (entry) => entry.request.url === config.url,
+    );
+    const headers = Object.fromEntries(
+      request.headers.map(({ name, value }) => [name.toLowerCase(), value]),
+    );
+    assert.match(
+      headers.traceparent,
+      new RegExp(`^00-${traceId}-[a-f0-9]{16}-01$`),
+    );
+    assert.equal(headers.tracestate, "corridora=cbt");
     assert.ok(zip.getEntry("index.html"));
     assert.ok(zip.getEntry("browser-timings.json"));
     assert.ok(zip.getEntry("security-audit.json"));
@@ -150,6 +176,8 @@ test(
       allowLoopback: true,
     });
     assert.equal(received.length, 1);
+    assert.equal(received[0].headers.traceparent, undefined);
+    assert.equal(received[0].headers.tracestate, undefined);
     assert.equal(
       received[0].headers["x-corridora-ci-repository"],
       "fixture/application",

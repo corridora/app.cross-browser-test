@@ -542,6 +542,9 @@ test("run repetitions and extras use the selected workspace allowance", {
   await page.getByRole("checkbox", { name: "Repeat view", exact: true }).check();
   await page.getByRole("checkbox", { name: "Run Lighthouse audit", exact: true }).check();
   await page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true }).click();
+  const tracing = page.getByRole("checkbox", { name: "W3C Trace Context", exact: true });
+  assert.equal(await tracing.isChecked(), false);
+  await tracing.check();
   const charge = page.getByRole("region", { name: /^Test step breakdown/ });
   assert.equal(await charge.getByRole("button", { name: /^Expand Test step breakdown/ }).getAttribute("aria-expanded"), "false");
   await charge.getByRole("button", { name: /^Expand Test step breakdown/ }).click();
@@ -554,6 +557,7 @@ test("run repetitions and extras use the selected workspace allowance", {
   await page.getByRole("button", { name: "Run test", exact: true }).click();
   await page.waitForURL((url) => url.pathname === `/cbt/runs/${jobId}`);
   assert.equal(submitted.url, run.url);
+  assert.equal(submitted.traceContext, true);
   assert.equal(submitted.runCount, 2);
   assert.equal(submitted.repeatView, true);
   assert.equal(submitted.lighthouse, true);
@@ -609,10 +613,10 @@ async function startManagedUI(t, siteKey, operatorOnly = false, locationBase = "
     const realFetch = globalThis.fetch;
     globalThis.fetch = (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.href === 'http://127.0.0.1:4321/health') {
+      if (url.href === 'https://api.example.test/web/api/v1/cbt/location-capabilities') {
         const request = new Request(input, options);
-        if (request.headers.has('X-Telescope-Token')) throw new Error('Public health discovery must not send controller credentials.');
-        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 10, devices: [] }));
+        if (request.headers.get('authorization') !== 'Bearer fixture-only-managed-run-relay-token') throw new Error('Missing managed location credentials.');
+        return Promise.resolve(Response.json({ lighthouse: ${lighthouse}, optionsVersion: 11, devices: [] }));
       }
       const runsPath = '/web/api/v1/cbt/runs';
       if (url.href === 'https://api.example.test/web/api/v1/cbt/quota') {
@@ -1143,6 +1147,8 @@ test("a signed-in retry keeps the same request ID and links to the saved result"
   await page.getByRole("textbox", { name: "URL", exact: true }).fill(run.url);
   const advanced = page.getByRole("button", { name: /^(Expand|Collapse) Advanced settings$/, exact: true });
   await advanced.click();
+  const tracing = page.getByRole("checkbox", { name: "W3C Trace Context", exact: true });
+  await tracing.check();
   await page.getByRole("tab", { name: "Throttling", exact: true }).click();
   const cpu = page.getByRole("spinbutton", { name: "CPU slowdown" });
   await cpu.fill("2.5");
@@ -1159,6 +1165,9 @@ test("a signed-in retry keeps the same request ID and links to the saved result"
   ]);
   await browserOptions.getByRole("option", { name: "Safari (WebKit)", exact: true }).click();
   assert.equal(await cpu.isVisible(), false);
+  await page.getByRole("tab", { name: "General", exact: true }).click();
+  assert.equal(await tracing.isDisabled(), true);
+  assert.equal(await tracing.isChecked(), false);
   await button.click();
   await page.getByText("Temporarily unable to schedule this test.", { exact: true }).waitFor();
   await button.click();
@@ -1183,6 +1192,7 @@ test("a signed-in retry keeps the same request ID and links to the saved result"
   assert.equal(first.width, undefined);
   assert.equal(first.height, undefined);
   assert.equal(first.cpuThrottle, undefined);
+  assert.equal(first.traceContext, undefined);
   assert.equal(first.turnstile_token, undefined);
   assert.deepEqual(second, first);
 });

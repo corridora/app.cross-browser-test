@@ -30,6 +30,7 @@ export function configurationRows(config: ConfigJson): Array<{ label: string; va
     { label: 'Blocked Domains', value: options.blockDomains?.length ? options.blockDomains.join(', ') : null },
     { label: 'Block Patterns', value: options.block?.length ? options.block.join(', ') : null },
     { label: 'Host Overrides', value: options.overrideHost && Object.keys(options.overrideHost).length ? `${Object.keys(options.overrideHost).length} override(s)` : null },
+    { label: 'W3C Trace Context', value: typeof options.traceContext === 'boolean' ? options.traceContext ? 'Enabled' : 'Disabled' : null },
     { label: 'Custom Headers', value: headers && Object.keys(headers).length ? `${Object.keys(headers).length} header(s)` : null },
     { label: 'Firefox Prefs', value: prefs && Object.keys(prefs).length ? `${Object.keys(prefs).length} preference(s)` : null },
     { label: 'Browser Args', value: args?.length ? `${args.length} argument(s)` : null },
@@ -55,7 +56,7 @@ export function sanitizedConfiguration(config: ConfigJson): Record<string, unkno
   if (input.connectionType === false) options.connectionType = false;
   for (const key of ['cpuThrottle', 'width', 'height', 'frameRate', 'timeout'] as const)
     if (typeof input[key] === 'number' && Number.isFinite(input[key])) options[key] = input[key];
-  for (const key of ['disableJS', 'debug', 'html', 'openHtml', 'list', 'dry'] as const)
+  for (const key of ['disableJS', 'debug', 'html', 'openHtml', 'list', 'dry', 'traceContext'] as const)
     if (typeof input[key] === 'boolean') options[key] = input[key];
   for (const key of ['block', 'blockDomains'] as const)
     if (Array.isArray(input[key])) options[key] = input[key].filter(value => typeof value === 'string');

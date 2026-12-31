@@ -11,6 +11,7 @@ export const DEFAULT_OPTIONS: DefaultOptions = {
   captureRequestBodies: false,
   captureResponseBodies: false,
   includePlaywrightReport: false,
+  traceContext: false,
   browserTelemetry: false,
   visualMetrics: false,
   browserTimings: false,
