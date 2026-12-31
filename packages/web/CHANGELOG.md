@@ -48,7 +48,7 @@
 - 4ebb555: Hide CrUX field data, Cloudflare BEACON benchmarks, and detected technologies from report Insights.
 - c44d90a: Remove the INP column from the saved results table.
 - c1906cc: Use the shared responsive status pills so metric labels stay visible when space is tight.
-- c83ef2b: Use the stable design-system 1.1.7 build for CBT forms and saved reports.
+- Use the stable design-system 1.2.0 build for CBT forms and saved reports.
 - 9ee9a44: Show Test information and Screenshot as separate panels on the report Summary tab.
 - b0bbf2f: Keep native development history fixtures out of the WebPageTest runs tab and report that local preview uploads are unavailable.
 - 951fc37: Read bounded WebPageTest filmstrip and browser-trace projections. Preserve source visual percentages and variable frame timestamps, and play rendered MP4 independently when its offset is unknown.
