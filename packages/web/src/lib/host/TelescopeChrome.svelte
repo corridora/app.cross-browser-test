@@ -53,7 +53,7 @@
 
 <svelte:head><link rel="icon" type="image/svg+xml" href={cbtLogo} /></svelte:head>
 
-<div class="telescope-chrome" class:cbt-beta-screen={active === 'run' || active === 'results' || active === 'demo'}>
+<div class="telescope-chrome" class:cbt-beta-screen={active === 'run' || active === 'results'}>
   <a class="skip-link" href="#telescope-content">Skip to content</a>
   <MarketingHeader brandName="Corridora" {homeHref} homeLabel="Cross Browser Test (CBT) home"
     {navigation} {actions} navigationLabel="Cross Browser Test (CBT) navigation"
@@ -65,6 +65,12 @@
     {/snippet}
   </MarketingHeader>
   {@render notice?.()}
+  {#if active === 'demo'}
+    <aside class="demo-banner" aria-label="Demo result">
+      <strong>This is the Demo result.</strong>
+      <span>Sample data for exploring Cross Browser Test.</span>
+    </aside>
+  {/if}
   <main id="telescope-content" class:full-width={fullWidth} tabindex="-1">
     {@render children()}
   </main>
@@ -78,6 +84,17 @@
     min-height: 100dvh;
     background: var(--marketing-canvas);
     color: var(--ink);
+  }
+  .demo-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    border-block-end: 1px solid var(--line);
+    background: var(--info-bg);
+    color: var(--ink);
+    text-align: center;
   }
   main {
     flex: 1;
